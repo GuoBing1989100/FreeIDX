@@ -431,8 +431,31 @@ async function injectShell(
 // 否则 BrowserRouter 深链直访会拿到 JSON 404。/api、/files 保持 JSON；
 // 干净路径由本函数显式取 index.html 壳（爬虫分支已在 prerender() 处理），
 // 带扩展名的路径一律 404 —— 静态层是 not_found_handling="none"，不会拿 HTML 顶替缺失的 .js。
+/**
+ * 搜索引擎根目录验证文件（百度 / Bing）。
+ * 静态资源层对 `.html` 有「干净 URL」重写（历史上 307 到无扩展名，验证必然失败），
+ * 且这类文件必须**原样、200、固定内容**返回，最稳的做法是 Worker 直接应答，不进资产层。
+ */
+const SITE_VERIFY_FILES: Record<string, { body: string; type: string }> = {
+  '/baidu_verify_codeva-dYL2lJb6o3.html': {
+    body: '8c837c44bdc98bdf6e4fa98277962b6e',
+    type: 'text/html; charset=utf-8',
+  },
+  '/BingSiteAuth.xml': {
+    body: '<?xml version="1.0"?>\n<users>\n\t<user>148417420F64CBD66D2AED577EA5C3BA</user>\n</users>\n',
+    type: 'application/xml; charset=utf-8',
+  },
+};
+
 app.notFound(async (c) => {
   const p = c.req.path;
+  /* 站点验证文件：原样 200，优先于任何静态/壳页逻辑 */
+  const verifier = SITE_VERIFY_FILES[p];
+  if (verifier) {
+    return new Response(verifier.body, {
+      headers: { 'content-type': verifier.type, 'cache-control': 'public, max-age=3600' },
+    });
+  }
   if (p === '/api' || p === '/files' || p.startsWith('/api/') || p.startsWith('/files/')) {
     return handleNotFound(c);
   }
