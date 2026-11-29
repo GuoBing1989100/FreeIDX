@@ -123,6 +123,9 @@ describe('只读接口集成（T1-4 DoD）', () => {
     // 否则游客 uid=0 会与语言串错位，置顶块静默查空（只有徽章、不前置）。
     expect(top.sql).toMatch(/t\.uid = \?[\s\S]*t\.lang = \?/);
     expect(top.params).toEqual([0, 'zh']);
+    // 未标注语言（NULL/空串）的帖子必须参与语言页签：否则纯数字标题等无法识别的帖子
+    // 在任何语言筛选下都不可见 =「发了帖前台看不到」。
+    expect(top.sql).toMatch(/t\.lang IS NULL/);
   });
 
   it('digest=1 时不并置顶表', async () => {

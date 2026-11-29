@@ -211,8 +211,9 @@ async function queryThreadPage(
   /* 标签筛选：反规范化列精确匹配，',tag,' 子串命中（tags 为空串时天然不命中） */
   const tagCond = opts.tag ? ` AND instr(','||tags||',', ?) > 0` : '';
   const tagParams = opts.tag ? [`,${opts.tag},`] : [];
-  /* 内容语言筛选：等值命中（lang 为空串的存量帖不参与任何语言过滤，需先回填） */
-  const langCond = opts.lang ? ' AND lang = ?' : '';
+  /* 内容语言筛选：命中该语言；**未标注语言的存量/无法识别的帖子一律参与**（否则新发的纯数字标题帖
+     在任一语言页签下都不可见 —— 「发了帖前台看不到」的现场） */
+  const langCond = opts.lang ? " AND (lang = ? OR lang IS NULL OR lang = '')" : '';
   const langParams = opts.lang ? [opts.lang] : [];
   /*
    * ok 可见性下推（与 canSeeUnapproved 同口径）：
@@ -273,7 +274,7 @@ async function queryTopThreads(
      否则语言筛选下 t.uid 会绑到语言串、t.lang 会绑到 uid，置顶块直接查空 */
   const okCond = seeCheck ? ' AND t.ok <> -2' : ' AND (t.ok = 1 OR (t.uid = ? AND t.ok <> -2))';
   if (!seeCheck) params.push(viewerUid);
-  const langCond = lang ? ' AND t.lang = ?' : '';
+  const langCond = lang ? " AND (t.lang = ? OR t.lang IS NULL OR t.lang = '')" : '';
   if (lang) params.push(lang);
   const r = await db
     .prepare<ThreadRow>(
@@ -504,7 +505,7 @@ export function threadRoutes(): Hono<ReadEnv> {
       }
     }
     const match = conds.length ? `(${conds.join(' AND ')})` : '1=0';
-    const langCond = lang ? ' AND lang = ?' : '';
+    const langCond = lang ? " AND (lang = ? OR lang IS NULL OR lang = '')" : '';
     const langParams = lang ? [lang] : [];
     // ok 可见性下推（与列表同口径）：COUNT 与取数必须一致，否则 totalPage 与实际可翻页数不符
     const okCond = seeCheck ? ` AND ${T}.ok <> -2` : ` AND (${T}.ok = 1 OR (${T}.uid = ? AND ${T}.ok <> -2))`;
