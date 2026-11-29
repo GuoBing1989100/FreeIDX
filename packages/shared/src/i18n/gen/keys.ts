@@ -1827,6 +1827,7 @@ export type ApiKey =
   | 'pay.type.7'
   | 'pay.type.8'
   | 'pay.type.9'
+  | 'post.paidSummaryNote'
   | 'runlevel.adminOnly'
   | 'runlevel.allRo'
   | 'runlevel.closed'
