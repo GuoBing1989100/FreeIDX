@@ -15,6 +15,7 @@ import { AppError, ok } from '../../middleware/envelope';
 import type { D1b, Stmt } from '../../core/db';
 import type { Cache } from '../../core/cache';
 import { postMessageFmt } from '../../core/fmt';
+import { bumpListEpoch } from '../../core/cache/edge';
 import { canDeletePost, canUpdatePost, forumAccessMod, forumAccessUser } from '../../core/access';
 import { forumLangOf, loadSetting, loadViewer, reqIp } from '../../core/loaders';
 import { CheckStatus, checkOrNot, hasSeeCheck } from '../../core/check';
@@ -280,6 +281,8 @@ async function updatePost(c: Ctx): Promise<Response> {
   }
 
   await core.db.batch(batchStmts);
+  /* 标题/摘要/价格/审核态都可能变：推进列表代际，游客列表立刻换新副本 */
+  await bumpListEpoch(c.env);
   if (movedForum) await core.cache.del('forumlist');
   await associateAttachments({ db: core.db, env: c.env, uid: viewer.uid, tid, pid, isfirst, aids: attachAids });
   await emit(core, 'post:updated', { pid, tid, uid: Number(post.uid) });

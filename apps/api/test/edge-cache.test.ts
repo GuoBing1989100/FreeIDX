@@ -12,7 +12,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { app } from '../src/index';
 import { l0Clear } from '../src/core/cache';
-import { API_TTL } from '../src/core/cache/edge';
+import { API_TTL, bumpListEpoch } from '../src/core/cache/edge';
 import { fakeAssets, fakeCaches, fakeD1Sql, fakeKv, fakeR2, type SqlRule } from './helpers/fake-d1';
 
 const SETTING = JSON.stringify({
@@ -642,5 +642,30 @@ describe('边缘缓存：SPA 壳 HTML（人类页面导航）', () => {
     expect(run({ languages: ['zh-CN'], connection: { effectiveType: '3g' } })).not.toContain(FONT);
     // 非中文界面本来就不预载这套字体
     expect(run({ languages: ['en-US'] })).not.toContain(FONT);
+  });
+});
+
+describe('边缘缓存：列表代际（写后即时可见）', () => {
+  it('发帖推进代际后，同一个列表 URL 立刻 MISS 而不是继续吃旧副本', async () => {
+    const source = envFor();
+    const first = await hit('/api/threads', {}, source);
+    expect(first.res.headers.get('x-edge-cache')).toBe('MISS');
+    const second = await hit('/api/threads', {}, source);
+    expect(second.res.headers.get('x-edge-cache')).toBe('HIT');
+
+    // 模拟发帖：write 路径 bumpListEpoch 写新代际
+    await bumpListEpoch(source.env as never);
+
+    const third = await hit('/api/threads', {}, source);
+    expect(third.res.headers.get('x-edge-cache')).toBe('MISS');
+    // 旧代际的副本还在，但键不同 → 不会再被命中（按自身 TTL 自然过期）
+    expect(freshEntries().length).toBe(2);
+  });
+
+  it('非列表接口不带代际参数：键里不出现 fi-ep', async () => {
+    await hit('/api/rank/users');
+    const keys = [...edge.entries.keys()];
+    expect(keys.length).toBeGreaterThan(0);
+    expect(keys.every((k) => !/[?&]fi-ep=/.test(k))).toBe(true);
   });
 });

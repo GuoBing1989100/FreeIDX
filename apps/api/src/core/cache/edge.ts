@@ -141,20 +141,72 @@ function bucket(): Bucket | null {
 }
 
 /**
+ * 列表类接口的代际号：写后即时可见的实现。
+ *
+ * 背景：边缘缓存键只有 URL，而 Workers 内没有全网主动失效（cache.delete 只清本机柜）。
+ * 键固定时，游客要等 TTL(60s) + 陈旧窗口(120s) 才能看到新帖 —— 站长后台看得到、前台却「没发出去」。
+ * 做法：把代际号编进缓存键（`fi-ep`）：
+ *   - 代际号存 KV（`edge:list-epoch`，全局可见），发帖/回帖/编辑/审核后写一个时间戳；
+ *   - 本 isolate 记住该值 5s（`epochMemo`），把 KV 读摊到「每 5 秒一次」而不是每请求一次；
+ *   - 换键 = 旧副本自然作废，不枚举 URL、不依赖 cache.delete；旧条目按自身 TTL 过期。
+ * 代价：跨边缘节点的可见延迟 ≈ 一个 memo 窗口（≤5s），且不产生任何 D1 查询
+ * （守住「边缘缓存命中 = D1 零查询」的承诺；KV 读失败按 0 处理，只影响新鲜度不影响正确性）。
+ */
+const LIST_PATH: ReadonlyArray<RegExp> = [/^\/api\/threads$/, /^\/api\/forums\/\d+\/threads$/];
+const LIST_EPOCH_KEY = 'edge:list-epoch';
+/** 本 isolate 的代际值短存：5s 内的列表请求零 KV 读 */
+const EPOCH_MEMO_MS = 5_000;
+let epochMemo: { v: string; exp: number } | null = null;
+/** 上次写 KV 的时间：KV 同键每秒只能写一次，窗口内的连续发帖只更新本机代际 */
+let lastBumpAt = 0;
+
+/** 列表接口的当前代际（非列表接口恒为 0，不读 KV）；读失败退回 0，不影响正确性 */
+async function listEpochOf(env: Partial<Env> | undefined, path: string): Promise<number> {
+  if (!env?.CACHE || !LIST_PATH.some((re) => re.test(path))) return 0;
+  const now = Date.now();
+  if (epochMemo && epochMemo.exp > now) return Number(epochMemo.v) || 0;
+  let v = '0';
+  try {
+    v = (await env.CACHE.get(LIST_EPOCH_KEY)) ?? '0';
+  } catch {
+    v = '0';
+  }
+  epochMemo = { v, exp: now + EPOCH_MEMO_MS };
+  return Number(v) || 0;
+}
+
+/** 列表内容已变化（发帖/回帖/编辑/审核/删除）：推进代际号，让所有边缘节点尽快换缓存键 */
+export async function bumpListEpoch(env: Partial<Env> | undefined): Promise<void> {
+  if (!env?.CACHE) return;
+  const now = Date.now();
+  const ts = String(now);
+  /* 本 isolate 立刻换键；其它节点最迟一个 EPOCH_MEMO_MS 窗口后跟上 */
+  epochMemo = { v: ts, exp: now + EPOCH_MEMO_MS };
+  if (now - lastBumpAt < 1_000) return; // KV 同键 1 次/秒：连发时省略写，其它节点最多晚一个 memo 窗口
+  lastBumpAt = now;
+  try {
+    await env.CACHE.put(LIST_EPOCH_KEY, ts, { expirationTtl: 86_400 });
+  } catch (e) {
+    console.warn('[cache] bump list epoch failed:', e instanceof Error ? e.message : e);
+  }
+}
+
+/**
  * 键 URL：把 UA 分类塞进查询串参数 `fi-ua`（原查询保留）。
  * Cloudflare 缓存键只认 URL，不认 Vary，这是浏览器/爬虫共用一个 URL 时唯一的隔离手段。
  * `fi-lang`：API 响应内容会随语言协商而不同（i18n 中间件：cookie 偏好 > 浏览器 Accept-Language），
  * 故把协商出的语言编进键，避免不同语言用户互串缓存副本；两者都未命中共用缺省键。
  */
-function keyUrl(url: string, ua: UaClass, lang?: string): string {
+function keyUrl(url: string, ua: UaClass, lang?: string, epoch = 0): string {
   const u = new URL(url);
   u.searchParams.set('fi-ua', ua);
   if (lang) u.searchParams.set('fi-lang', lang);
+  if (epoch) u.searchParams.set('fi-ep', String(epoch));
   return u.toString();
 }
 
-function keyRequest(url: string, ua: UaClass, lang?: string, variant?: 'stale'): Request {
-  const u = new URL(keyUrl(url, ua, lang));
+function keyRequest(url: string, ua: UaClass, lang?: string, variant?: 'stale', epoch = 0): Request {
+  const u = new URL(keyUrl(url, ua, lang, epoch));
   if (variant) u.searchParams.set('fi-sw', variant);
   return new Request(u.toString(), { method: 'GET' });
 }
@@ -374,7 +426,9 @@ export function edgeCache() {
          在「fresh 反复过期 + 重放」的稳定态里越拖越旧。 */
       const isRevalidate = c.req.header('x-fi-revalidate') === '1';
       const swrWindow = binary ? undefined : SWR_STALE.find(([re]) => re.test(c.req.path))?.[1];
-      const key = keyRequest(raw.url, ua, lang);
+      /* 列表接口：代际号进键（写后立刻换键）。其余接口恒为 0，不多读一次缓存 */
+      const epoch = await listEpochOf(c.env, c.req.path);
+      const key = keyRequest(raw.url, ua, lang, undefined, epoch);
       const hit = await b.match(key);
       if (hit) {
         const out = withState(hit, 'HIT');
@@ -400,11 +454,11 @@ export function edgeCache() {
       /* fresh 副本已过期/不存在：看能不能先给一份 stale 副本（内容最多旧 swrWindow 秒）。
          命中即返回，真正的刷新丢进 waitUntil —— 用户不再为「副本刚过期」这件事付一次回源时间。 */
       if (swrWindow !== undefined && !isRevalidate) {
-        const staleHit = await b.match(keyRequest(raw.url, ua, lang, 'stale'));
+        const staleHit = await b.match(keyRequest(raw.url, ua, lang, 'stale', epoch));
         if (staleHit) {
           const out = withState(staleHit, 'HIT-STALE');
           out.headers.delete('cache-control');
-          revalidate(c, raw, keyUrl(raw.url, ua, lang));
+          revalidate(c, raw, keyUrl(raw.url, ua, lang, epoch));
           if (!CSRF_COOKIE.test(raw.headers.get('cookie') ?? '')) {
             c.res = out;
             setCookie(c, 'csrf', randomToken(), { path: '/', sameSite: 'Lax', secure: isHttpsRequest(c), httpOnly: false });
@@ -429,7 +483,7 @@ export function edgeCache() {
       /* 同时写一份 TTL = fresh + 陈旧窗口 的副本：它只在 fresh 过期后兜底，
          且只在 SWR 白名单接口上写，避免给长尾接口平白多一次缓存写。 */
       if (swrWindow !== undefined && ttl !== undefined)
-        wait(b.put(keyRequest(raw.url, ua, lang, 'stale'), cachedCopy(res.clone(), ttl + swrWindow)), maybeCtx(c));
+        wait(b.put(keyRequest(raw.url, ua, lang, 'stale', epoch), cachedCopy(res.clone(), ttl + swrWindow)), maybeCtx(c));
       c.res = withState(res, 'MISS');
       wait(b.put(key, copy), maybeCtx(c));
     },

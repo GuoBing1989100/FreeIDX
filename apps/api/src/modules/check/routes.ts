@@ -28,6 +28,7 @@ import {
 import { revokeAffectedUids, revokeForPostDelete, threadRevokeEntries, upgradeGroupByCredits, upgradeGroupsByCredits } from '../../core/points';
 import { getExtensions } from '../../core/extensions';
 import { scheduleSeo } from '../seo/generate';
+import { bumpListEpoch } from '../../core/cache/edge';
 import { core, getExecCtx, patchRuntime, readJson, type ReadEnv } from '../shared';
 
 type Ctx = Context<ReadEnv>;
@@ -107,6 +108,8 @@ export function checkRoutes(): Hono<ReadEnv> {
           db.prepare('UPDATE bbs_thread SET ok = ? WHERE tid = ?').bind(opt, id) as unknown as Stmt,
           db.prepare('UPDATE bbs_post SET ok = ? WHERE tid = ? AND isfirst = 1').bind(opt, id) as unknown as Stmt,
         ]);
+        /* 通过/打回直接决定列表能否看到这条：立即推进代际，不等边缘缓存窗口 */
+        await bumpListEpoch(c.env);
       }
     } else if (act === 1) {
       // 回帖：check_set_post_check（仅 isfirst=0；opt=-2 → 真删）
@@ -168,6 +171,7 @@ export function checkRoutes(): Hono<ReadEnv> {
           stmts.push(db.prepare('UPDATE bbs_thread SET posts = MAX(0, posts - 1) WHERE tid = ?').bind(p.tid) as unknown as Stmt);
         }
         await db.batch(stmts);
+        if (opt === 1) await bumpListEpoch(c.env);
       }
     } else {
       // 用户：check_set_user_check（opt=-2 → user_delete 级联）
