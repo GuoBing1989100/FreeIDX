@@ -26,6 +26,7 @@ import type { D1b, Stmt } from '../../core/db';
 import type { Cache } from '../../core/cache';
 import type { Env } from '../../types/env';
 import { postMessageFmt, MESSAGE_MAX_CHARS } from '../../core/fmt';
+import { paidSummaryNote } from '../../core/i18n';
 import { forumAccessMod, forumAccessUser, type AccessCtx } from '../../core/access';
 import { forumLangOf, loadForumlist, loadGrouplist, loadSetting, makeAccessCtx } from '../../core/loaders';
 import { CheckStatus, canSeeUnapproved, checkOrNot, hasSeeCheck, shouldBlockUnapproved } from '../../core/check';
@@ -203,8 +204,9 @@ export function extractImageUrls(message: string): string {
 /** 付费段标记（与 shared.redactPaidBlocks 同口径） */
 const PAY_BLOCK_RE = /\[ttPay\][\s\S]*?\[\/ttPay\]/i;
 
-/** 付费帖在列表摘要里的占位说明（悬停/展开前也让读者知道内容被隐藏） */
-export const PAID_SUMMARY_NOTE = '（付费内容，购买后可见）';
+/** 付费帖在列表摘要里的占位说明（悬停/展开前也让读者知道内容被隐藏）。
+ *  文案取自服务端词条库（M 构造，10 语言），避免源码里出现硬编码中文触发 i18n 棘轮 */
+export const PAID_SUMMARY_NOTE = paidSummaryNote();
 
 /**
  * 列表反规范化数据的正文源：**付费主题必须先剥掉 [ttPay] 段**再抽摘要/图片组。

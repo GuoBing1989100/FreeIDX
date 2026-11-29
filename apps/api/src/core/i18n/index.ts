@@ -30,6 +30,21 @@ export const L = (a: string, b: string, c: string, d: string, e: string, f: stri
 });
 
 export const API_MESSAGES: Record<string, MsgDict> = {
+  /* ---------------- 内容占位（落库文案，不属于接口 envelope） ---------------- */
+  'post.paidSummaryNote': M(
+    '（付费内容，购买后可见）',
+    '（付費內容，購買後可見）',
+    '(Paid content, visible after purchase)',
+    '(Платный контент, доступен после покупки)',
+    '(เนื้อหาที่ต้องชำระเงิน จะแสดงหลังซื้อ)',
+    '(Kostenpflichtiger Inhalt, nach dem Kauf sichtbar)',
+    '（有料コンテンツ。購入後に表示されます）',
+    '(유료 콘텐츠, 구매 후 표시됩니다)',
+    '(Contenido de pago, visible tras la compra)',
+    '(Contenu payant, visible après achat)',
+  ),
+
+
   /* ---------------- 通用 ---------------- */
   'common.serverError': M('服务器错误', '伺服器錯誤', 'Server error', 'Ошибка сервера', 'ข้อผิดพลาดของเซิร์ฟเวอร์', 'Serverfehler', 'サーバーエラー', '서버 오류', 'Error del servidor', 'Erreur du serveur'),
   'common.systemBusy': M('系统繁忙，请稍后再试', '系統繁忙，請稍後再試', 'System busy, please try again later', 'Система занята, попробуйте позже', 'ระบบไม่พร้อม กรุณาลองใหม่ภายหลัง', 'System ausgelastet, bitte später erneut versuchen', 'システムが混雑しています。しばらくしてからお試しください', '시스템이 혼잡합니다. 잠시 후 다시 시도해 주세요', 'Sistema ocupado, inténtalo de nuevo más tarde', 'Système occupé, réessayez plus tard'),
@@ -459,6 +474,13 @@ export const API_MESSAGES: Record<string, MsgDict> = {
 export type ApiT = (key: ApiKey, params?: Record<string, string | number>) => string;
 
 /** 缺省翻译器（zh-cn）：核心纯函数可选参数与 handleError 兜底用 */
+
+/** 付费摘要占位文案（落库用，非 envelope）：默认 zh-cn；读取层若需按读者语言出提示，可再传 lang */
+export function paidSummaryNote(lang: string = 'zh-cn'): string {
+  const e = API_MESSAGES['post.paidSummaryNote'];
+  return e?.[lang as Locale] ?? e?.['zh-cn'] ?? '';
+}
+
 export const t0: ApiT = (key, params) => translate(key, 'zh-cn', params);
 
 function translate(key: ApiKey, lang: string, params?: Record<string, string | number>): string {
