@@ -37,7 +37,7 @@ import { canSeeUnapproved, hasSeeCheck } from '../../core/check';
 import { loadExtConfig } from '../../core/ext-store';
 import { isEnabled, loadExtensionsState } from '../../core/extensions/registry';
 import { IDX_EXT_ID, IDX_MANIFEST } from '../../extensions/legacy-extensions';
-import { core, highlight, intParam, orderCol, totalPageOf, avatarAutoOf, redactHideBlocks, redactPaidBlocks, redactPaidPlain, type ReadEnv } from '../shared';
+import { applyHideVisibility, core, highlight, intParam, orderCol, totalPageOf, avatarAutoOf, redactHideBlocks, redactPaidBlocks, redactPaidPlain, type ReadEnv } from '../shared';
 
 interface ThreadRow {
   tid: number;
@@ -849,9 +849,9 @@ export function threadRoutes(): Hono<ReadEnv> {
         // 原文仅对有编辑权的人下发（对读者剥离 message，只给 message_fmt）
         ...(canUpd ? { message: p.message } : {}),
         messageFmt: highlight(
-          redactHideBlocks(
+          applyHideVisibility(
             p.isfirst === 1 && !purchased ? redactPaidBlocks(p.message_fmt ?? '', true) : (p.message_fmt ?? ''),
-            hiddenVisible ? false : true,
+            hiddenVisible,
           ),
           keyword,
         ),

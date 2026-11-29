@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { htmlToMarkdown, markdownPlainText, markdownToHtml } from '@freeidx/shared';
 import { postMessageFmt } from '../src/core/fmt';
-import { redactHideBlocks, redactPaidBlocks, redactPaidPlain, stripHideMarkers } from '../src/modules/shared';
+import { applyHideVisibility, redactHideBlocks, redactPaidBlocks, redactPaidPlain, stripHideMarkers } from '../src/modules/shared';
 import { extractSummary, listSource, summaryOf } from '../src/modules/write/core';
 
 describe('Markdown → HTML / 写时定稿', () => {
@@ -65,5 +65,20 @@ describe('[hide] 回复可见（数据出口）', () => {
     expect(redactPaidPlain('前 [hide]藏起来')).toBe('前 ');
     expect(redactPaidPlain('a [hide]x[/hide] b [ttPay]y[/ttPay] c')).toBe('a  b  c');
     expect(stripHideMarkers('[hide]x[/hide]')).toBe('x');
+  });
+});
+
+describe('[hide] 详情出口可见性（作者/已回复者必须看到正文）', () => {
+  const src = '<p>导语</p>[hide]<p>隐藏正文</p>[/hide]';
+  it('可见：去标记、保留正文', () => {
+    expect(applyHideVisibility(src, true)).toBe('<p>导语</p><p>隐藏正文</p>');
+  });
+  it('不可见：正文剥离，只留空标记给前端渲染锁定框', () => {
+    expect(applyHideVisibility(src, false)).toBe('<p>导语</p>[hide][/hide]');
+  });
+  it('回归：作者本人不应被自己写的 [hide] 吞掉', () => {
+    const out = applyHideVisibility('<p>a</p>[hide]<p>SECRET</p>[/hide]<p>b</p>', true);
+    expect(out).toContain('SECRET');
+    expect(out).not.toContain('[hide]');
   });
 });

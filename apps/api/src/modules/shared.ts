@@ -203,6 +203,16 @@ export function redactHideBlocks(fmt: string, keepMarkers = false): string {
   return fmt.replace(/\[hide\][\s\S]*?\[\/hide\]/gi, keepMarkers ? '[hide][/hide]' : '');
 }
 
+/**
+ * 详情出口的 [hide] 处理（**唯一正确口径**）：
+ *  - 可见（作者本人 / 已回复者）→ 去掉 [hide] 标记、**保留正文**；
+ *  - 不可见（游客 / 未回复）→ 保留一对空标记，由前端渲染成锁定框。
+ * 曾把两者写反（visible 时传 keepMarkers=false → 整段被删），导致作者自己也看不到自己的隐藏内容。
+ */
+export function applyHideVisibility(fmt: string, visible: boolean): string {
+  return visible ? stripHideMarkers(fmt) : redactHideBlocks(fmt, true);
+}
+
 /** 仅去掉回复可见标记（免费帖历史数据兜底，正文保留） */
 export function stripHideMarkers(fmt: string): string {
   return fmt.replace(/\[\/?hide\]/gi, '');
