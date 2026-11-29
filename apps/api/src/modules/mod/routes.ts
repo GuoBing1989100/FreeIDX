@@ -145,6 +145,7 @@ export function modRoutes(): Hono<ReadEnv> {
     const notices: { recvuid: number; message: string }[] = [];
     /** 真删的 tid（runtime threads 回退 + SEO 失效）；软删除只进 seoTids（主题对公众不可见） */
     const purgedTids: number[] = [];
+    let purgedCounted = 0; // 真删的主题里「仍在计数中」的条数（被打回的主题已扣过，不重复扣）
     /** 真删主题内附件的 R2 key（batch 后尽力而为清理） */
     const purgeAttachKeys: string[] = [];
     const seoTids: number[] = [];
@@ -225,7 +226,7 @@ export function modRoutes(): Hono<ReadEnv> {
 
           // 软删除不发版务通知（通知挂在真删路径）
         } else {
-          await threadPurgeStmts(db, thread, stmts);
+          if (await threadPurgeStmts(db, thread, stmts)) purgedCounted++;
           // 积分回扣条目与附件 R2 key 须在删除语句执行前读取
           revokeEntries.push(...(await threadRevokeEntries(db, tid, Number(thread.uid))));
           purgeAttachKeys.push(...(await attachKeysByTid(db, tid)));
@@ -303,7 +304,7 @@ export function modRoutes(): Hono<ReadEnv> {
     if (touchedForumlist) await cache.del('forumlist');
 
 
-    if (purgedTids.length) await patchRuntime({ db, cache }, { threads: -purgedTids.length });
+    if (purgedCounted) await patchRuntime({ db, cache }, { threads: -purgedCounted });
     if (seoTids.length) await invalidateSeo({ db, cache }, c, seoTids);
 
     const rt = await getExtensions(cache, db, undefined, { preloadConfigs: false });

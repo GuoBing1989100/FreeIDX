@@ -6,6 +6,7 @@
  * 附件 R2 对象由调用方在 batch 前用 attachKeysBy* 收集、batch 后经 purgeR2Objects 尽力删除。
  */
 import type { D1b, Stmt } from './db';
+import { CheckStatus } from './check';
 import { attachObjectKeys } from '../modules/attach/core';
 
 /** 今日统计口径（B5）：daily cron 于每日 03:00 UTC 重置 today*；「当日」= 距最近一次重置以来的窗口。 */
@@ -23,16 +24,18 @@ export async function threadPurgeStmts(
   db: D1b,
   t: { tid: number; fid: number; uid: number },
   stmts: Stmt[],
-): Promise<void> {
+): Promise<boolean> {
   const authorCounts = await db
     .prepare<{ uid: number; c: number }>('SELECT uid, COUNT(*) AS c FROM bbs_post WHERE tid = ? AND isfirst = 0 GROUP BY uid')
     .bind(t.tid)
     .all();
   // B5：当日创建的主题真删时回退 forum.todaythreads（与 threads 回退合并为同条 UPDATE）
   const th = await db
-    .prepare<{ create_date: number }>('SELECT create_date FROM bbs_thread WHERE tid = ?')
+    .prepare<{ create_date: number; ok: number }>('SELECT create_date, ok FROM bbs_thread WHERE tid = ?')
     .bind(t.tid)
-    .first<{ create_date: number }>();
+    .first<{ create_date: number; ok: number }>();
+  /* 「已计入」口径：被拒绝（ok=-1）的主题在打回时已经扣过计数，真删时不能再扣，否则负增长 */
+  const counted = th !== null && Number(th.ok) !== CheckStatus.REJECTED;
   const isToday = th !== null && Number(th.create_date) >= dailyResetBoundary(Math.floor(Date.now() / 1000));
   stmts.push(
     db.prepare('DELETE FROM bbs_post WHERE tid = ?').bind(t.tid) as unknown as Stmt,
@@ -46,13 +49,18 @@ export async function threadPurgeStmts(
     db.prepare('DELETE FROM bbs_post_like WHERE tid = ?').bind(t.tid) as unknown as Stmt,
     db.prepare('DELETE FROM bbs_paylist WHERE tid = ?').bind(t.tid) as unknown as Stmt,
     db.prepare('DELETE FROM bbs_thread WHERE tid = ?').bind(t.tid) as unknown as Stmt,
-    db.prepare(`UPDATE bbs_forum SET threads = threads - 1${isToday ? ', todaythreads = todaythreads - 1' : ''} WHERE fid = ?`).bind(t.fid) as unknown as Stmt,
-    db.prepare('UPDATE bbs_user SET threads = threads - 1 WHERE uid = ?').bind(t.uid) as unknown as Stmt,
   );
+  if (counted) {
+    stmts.push(
+      db.prepare(`UPDATE bbs_forum SET threads = threads - 1${isToday ? ', todaythreads = todaythreads - 1' : ''} WHERE fid = ?`).bind(t.fid) as unknown as Stmt,
+      db.prepare('UPDATE bbs_user SET threads = threads - 1 WHERE uid = ?').bind(t.uid) as unknown as Stmt,
+    );
+  }
   for (const row of authorCounts.results) {
     const u = Number(row.uid);
     if (u > 0) stmts.push(db.prepare('UPDATE bbs_user SET posts = posts - ? WHERE uid = ?').bind(Number(row.c), u) as unknown as Stmt);
   }
+  return counted;
 }
 
 /**

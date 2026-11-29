@@ -75,3 +75,37 @@ describe('POST /api/check（回帖过审补列）', () => {
     expect(calls.some((c) => /DELETE FROM bbs_thread|DELETE FROM bbs_post/.test(c.sql))).toBe(false);
   });
 });
+describe('POST /api/check（主题计数随审核态回退/补回）', () => {
+  const threadRule = (ok: number): SqlRule => ({
+    test: /SELECT ok, create_date, fid, uid FROM bbs_thread WHERE tid = \?/,
+    first: { ok, create_date: Math.floor(Date.now() / 1000), fid: 1, uid: 7 },
+  });
+
+  it('act=0 opt=-1：已发布主题被打回 → forum/user threads 各 -1（不含 todaythreads 之外的漂移）', async () => {
+    const rs = [...rules(), threadRule(1), { test: /UPDATE bbs_forum/, rows: [] }, { test: /UPDATE bbs_user SET threads/, rows: [] }];
+    const { env, calls } = makeEnv(rs);
+    const res = await app.request('/api/check', { method: 'POST', headers: headers(), body: JSON.stringify({ act: 0, id: 9, opt: -1 }) }, env);
+    expect(((await res.json()) as { code: number }).code).toBe(Code.OK);
+    const forum = calls.find((c) => /UPDATE bbs_forum SET threads = threads - 1/.test(c.sql));
+    expect(forum?.params).toEqual([1]);
+    const user = calls.find((c) => /UPDATE bbs_user SET threads = threads \+ \?/.test(c.sql));
+    expect(user?.params).toEqual([-1, 7]);
+  });
+
+  it('act=0 opt=1：被打回的主题重新通过 → counts 补回 +1', async () => {
+    const rs = [...rules(), threadRule(-1), { test: /UPDATE bbs_forum/, rows: [] }, { test: /UPDATE bbs_user SET threads/, rows: [] }];
+    const { env, calls } = makeEnv(rs);
+    const res = await app.request('/api/check', { method: 'POST', headers: headers(), body: JSON.stringify({ act: 0, id: 9, opt: 1 }) }, env);
+    expect(((await res.json()) as { code: number }).code).toBe(Code.OK);
+    const forum = calls.find((c) => /UPDATE bbs_forum SET threads = threads \+ 1/.test(c.sql));
+    expect(forum?.params).toEqual([1]);
+  });
+
+  it('act=0 opt=1：待审主题通过 → 计数不变（发帖时已计入）', async () => {
+    const rs = [...rules(), threadRule(0), { test: /UPDATE bbs_forum/, rows: [] }];
+    const { env, calls } = makeEnv(rs);
+    const res = await app.request('/api/check', { method: 'POST', headers: headers(), body: JSON.stringify({ act: 0, id: 9, opt: 1 }) }, env);
+    expect(((await res.json()) as { code: number }).code).toBe(Code.OK);
+    expect(calls.some((c) => /UPDATE bbs_forum SET threads =/.test(c.sql))).toBe(false);
+  });
+});

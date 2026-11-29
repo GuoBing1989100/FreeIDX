@@ -45,7 +45,7 @@ function baseRules(threads: Record<string, unknown>[] = [th()]): SqlRule[] {
     // 批量读主题
     { test: /FROM bbs_thread WHERE tid IN/, rows: threads },
     // 主题真删的当日判定（threadPurgeStmts B5：create_date → todaythreads 回退与否）
-    { test: /SELECT create_date FROM bbs_thread WHERE tid = \?/, first: { create_date: 1700000000 } },
+    { test: /SELECT create_date, ok FROM bbs_thread WHERE tid = \?/, first: { create_date: 1700000000, ok: 1 } },
     // 级联删作者聚合（仅回帖 isfirst=0）
     { test: /SELECT uid, COUNT\(\*\) AS c FROM bbs_post WHERE tid = \? AND isfirst = 0 GROUP BY uid/, rows: [{ uid: 2, c: 2 }, { uid: 3, c: 1 }] },
     // 真删回扣楼层列表（tt_credits threadRevokeEntries）

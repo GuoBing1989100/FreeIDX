@@ -29,6 +29,7 @@ import { revokeAffectedUids, revokeForPostDelete, threadRevokeEntries, upgradeGr
 import { getExtensions } from '../../core/extensions';
 import { scheduleSeo } from '../seo/generate';
 import { bumpListEpoch } from '../../core/cache/edge';
+import { dailyResetBoundary } from '../../core/purge';
 import { core, getExecCtx, patchRuntime, readJson, type ReadEnv } from '../shared';
 
 type Ctx = Context<ReadEnv>;
@@ -56,7 +57,7 @@ export async function purgeThread(
     throw new AppError(Code.NO_PERMISSION, c.get('t')('common.permDenied'));
   }
   const stmts: Stmt[] = [];
-  await threadPurgeStmts(db, t, stmts);
+  const counted = await threadPurgeStmts(db, t, stmts);
   // 积分回扣条目与附件 key 须在删除语句执行前读取
   const revokeEntries = await threadRevokeEntries(db, tid, Number(t.uid));
   const attachKeys = await attachKeysByTid(db, tid);
@@ -70,7 +71,9 @@ export async function purgeThread(
       for (const gc of ups) await rt.bus.emit('user:group-changed', gc);
     }
   }
-  await patchRuntime({ db, cache }, { threads: -1 });
+  /* 被拒绝主题打回时已扣过计数：真删不再重复扣 runtime，否则首页「主题总数」负漂 */
+  if (counted) await patchRuntime({ db, cache }, { threads: -1 });
+  else await bumpListEpoch(c.env);
   await cache.del('forumlist');
   await scheduleSeo({ db, cache }, c, tid, 'del');
   purgeR2Objects(c.env, await getExecCtx(c), attachKeys);
@@ -104,10 +107,34 @@ export function checkRoutes(): Hono<ReadEnv> {
         const forumlist = await loadForumlist(cache, db);
         await purgeThread(db, cache, c, id, grouplist, { ctx: makeAccessCtx(v, forumlist, grouplist) });
       } else {
+        /* 计数口径：发帖时已计入；被打回（ok=-1）视作「未发布」→ 扣回计数，再次通过时补回。
+           否则已被拒绝的帖子会长期把版块/用户的主题数留在虚高状态（真删时又不再扣）。 */
+        const prev = await db
+          .prepare<{ ok: number; create_date: number; fid: number; uid: number }>(
+            'SELECT ok, create_date, fid, uid FROM bbs_thread WHERE tid = ?',
+          )
+          .bind(id)
+          .first<{ ok: number; create_date: number; fid: number; uid: number }>();
         await db.batch([
           db.prepare('UPDATE bbs_thread SET ok = ? WHERE tid = ?').bind(opt, id) as unknown as Stmt,
           db.prepare('UPDATE bbs_post SET ok = ? WHERE tid = ? AND isfirst = 1').bind(opt, id) as unknown as Stmt,
         ]);
+        const wasCounted = Number(prev?.ok) !== CheckStatus.REJECTED;
+        const willCount = opt !== CheckStatus.REJECTED;
+        if (prev && wasCounted !== willCount) {
+          const delta = willCount ? 1 : -1;
+          const sign = delta > 0 ? '+' : '-';
+          const createdToday = Number(prev.create_date) >= dailyResetBoundary(Math.floor(Date.now() / 1000));
+          await db.batch([
+            db
+              .prepare(
+                `UPDATE bbs_forum SET threads = threads ${sign} 1${createdToday ? `, todaythreads = todaythreads ${sign} 1` : ''} WHERE fid = ?`,
+              )
+              .bind(prev.fid) as unknown as Stmt,
+            db.prepare('UPDATE bbs_user SET threads = threads + ? WHERE uid = ?').bind(delta, prev.uid) as unknown as Stmt,
+          ]);
+          await patchRuntime({ db, cache }, createdToday ? { threads: delta, todaythreads: delta } : { threads: delta });
+        }
         /* 通过/打回直接决定列表能否看到这条：立即推进代际，不等边缘缓存窗口 */
         await bumpListEpoch(c.env);
       }

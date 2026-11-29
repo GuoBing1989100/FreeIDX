@@ -334,7 +334,7 @@ async function deletePost(c: Ctx): Promise<Response> {
     // 主题级联删（复用 core/purge.threadPurgeStmts：按作者聚合回退 user.posts + 社交/购买孤儿清理 + 当日计数回退）。
     // `isfirst = 0`：首帖不计入 user.posts（发帖只 threads+1），否则作者计数会每删一贴多减 1 并漂成负数。
     const stmts: Stmt[] = [];
-    await threadPurgeStmts(core.db, { tid, fid, uid: Number(thread.uid) }, stmts);
+    const counted = await threadPurgeStmts(core.db, { tid, fid, uid: Number(thread.uid) }, stmts);
     // 积分回扣条目与附件 key 须在删除前读取楼层/附件
     const revokeEntries = await threadRevokeEntries(core.db, tid, Number(thread.uid));
     const attachKeys = await attachKeysByTid(core.db, tid);
@@ -345,7 +345,8 @@ async function deletePost(c: Ctx): Promise<Response> {
     for (const up of await upgradeGroupsByCredits(core, revokeAffectedUids(revokeEntries), ctx.grouplist)) {
       await emit(core, 'user:group-changed', { uid: up.uid, oldGid: up.oldGid, newGid: up.newGid });
     }
-    await patchRuntime(core, { threads: -1 });
+    if (counted) await patchRuntime(core, { threads: -1 });
+    else await bumpListEpoch(c.env);
     await core.cache.del('forumlist');
     await emit(core, 'post:deleted', { pid, tid, uid: postUid });
     await emit(core, 'thread:deleted', { tid, fid });
