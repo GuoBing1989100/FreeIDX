@@ -7,12 +7,14 @@ import { apiErrorMessage } from '../../../lib/errors';
 import { idParam, posInt } from '../../../lib/params';
 import { AttachRows } from '../../../components/AttachRows';
 import { Avatar } from '../../../components/Avatar';
-import type { ComposerSubmit, QuotedSummary } from '../../../components/Composer';
+import type { ComposerChange, ComposerSubmit, QuotedSummary } from '../../../components/Composer';
 import { LazyComposer, preloadComposer } from '../../../components/ComposerAsync';
 import { Icon } from '../../../components/icons';
 import { InsertCode, useInsertCodes } from '../../../components/InsertCode';
 import { Pagination } from '../../../components/Pagination';
 import { PmButton } from '../../../components/PmButton';
+import { PostBody } from '../../../components/PostBody';
+import { renderHideHtml } from '../../../lib/restricted-html';
 import { PostCard } from '../../../components/PostCard';
 import { RelatedThreads } from '../../../components/RelatedThreads';
 import { ThreadSkeleton } from '../../../components/ThreadSkeleton';
@@ -471,8 +473,9 @@ export function ThreadPage() {
   const reply = useMutation({
     mutationFn: (vars: ComposerSubmit & { quotepid: number }) =>
       createReply(tid, {
-        message: vars.html,
-        doctype: 0,
+        // Markdown 模式把源码交给服务端（doctype=2 时由其转 HTML）；富文本仍是净化后的 HTML
+        message: vars.doctype === 2 ? vars.markdown : vars.html,
+        doctype: vars.doctype,
         quotepid: vars.quotepid > 0 ? vars.quotepid : undefined,
         attachAids: vars.attachAids,
         turnstileToken: vars.turnstileToken,
@@ -481,16 +484,16 @@ export function ThreadPage() {
       await qc.cancelQueries({ queryKey });
       const prev = qc.getQueryData<ThreadDetail>(queryKey);
       if (prev && me) {
-        const temp: PostItem = {
+        const temp = {
           pid: -Date.now(),
           tid,
           uid: me.uid,
           username: me.username,
           avatar: me.avatar,
           isfirst: 0,
-          doctype: 0,
+          doctype: (vars.doctype === 2 ? 2 : 0) as PostItem['doctype'],
           quotepid: vars.quotepid,
-          message: vars.html,
+          message: vars.doctype === 2 ? vars.markdown : vars.html,
           // 乐观项不写未净化 HTML：服务端写时定稿 sanitize，直接用编辑器原文注入 DOM 会绕过净化。
           // 提交后 onSettled 以服务端真值刷新。
           messageFmt: '',
@@ -504,7 +507,7 @@ export function ThreadPage() {
           likes: 0,
           liked: false,
           quoted: quoted ? { pid: quoted.pid, username: quoted.username, messageSnippet: quoted.snippet } : undefined,
-        };
+        } satisfies PostItem;
         qc.setQueryData<ThreadDetail>(queryKey, { ...prev, posts: { ...prev.posts, list: [...prev.posts.list, temp] } });
       }
       return { prev };
@@ -526,10 +529,10 @@ export function ThreadPage() {
   });
 
   const edit = useMutation({
-    mutationFn: (vars: { pid: number; change: { html: string; attachAids: number[]; subject?: string }; contentBuy?: number; contentBuyType?: number }) =>
+    mutationFn: (vars: { pid: number; change: ComposerChange & { subject?: string }; contentBuy?: number; contentBuyType?: number }) =>
       updatePost(vars.pid, {
-        message: vars.change.html,
-        doctype: 0,
+        message: vars.change.doctype === 2 ? vars.change.markdown : vars.change.html,
+        doctype: vars.change.doctype,
         attachAids: vars.change.attachAids,
         // 首帖编辑可改标题（服务端仅 isfirst 生效）；楼层编辑不带该字段
         ...(vars.change.subject !== undefined ? { subject: vars.change.subject } : {}),
@@ -540,7 +543,15 @@ export function ThreadPage() {
       await qc.cancelQueries({ queryKey });
       // 只更新纯文本 message；messageFmt 保留服务端已净化的旧值，避免乐观阶段把未净化 HTML 直接渲染
       const prev = mutateList((list) =>
-        list.map((p) => (p.pid === vars.pid ? { ...p, message: vars.change.html } : p)),
+        list.map((p) =>
+          p.pid === vars.pid
+            ? {
+                ...p,
+                message: vars.change.doctype === 2 ? vars.change.markdown : vars.change.html,
+                doctype: (vars.change.doctype === 2 ? 2 : 0) as PostItem['doctype'],
+              }
+            : p,
+        ),
       );
       return { prev };
     },
@@ -607,7 +618,14 @@ export function ThreadPage() {
     }
     const html = `<p>${text.split(/\n+/).map(esc).join('</p><p>')}</p>`;
     try {
-      await reply.mutateAsync({ html, attachAids: [], turnstileToken: quickTs, quotepid: quoted?.pid ?? 0 });
+      await reply.mutateAsync({
+        html,
+        markdown: '',
+        doctype: 0,
+        attachAids: [],
+        turnstileToken: quickTs,
+        quotepid: quoted?.pid ?? 0,
+      });
       setQuick('');
     } catch (e) {
       setQuickErr(e instanceof Error ? e.message : t('submit_failed'));
@@ -984,7 +1002,9 @@ export function ThreadPage() {
                       onChange={(e) => setOpSubject(e.target.value)}
                     />
                     <LazyComposer
-                      initialHtml={op.message ?? ''}
+                      initialHtml={op.doctype === 2 ? '' : (op.message ?? '')}
+                      initialMarkdown={op.doctype === 2 ? (op.message ?? '') : ''}
+                      initialDoctype={op.doctype}
                       submitLabel={t('save')}
                       busy={edit.isPending}
                       allowSell={canSell && opSellOn}
@@ -994,7 +1014,7 @@ export function ThreadPage() {
                         return edit
                           .mutateAsync({
                             pid: op.pid,
-                            change: { html: c.html, attachAids: c.attachAids, subject },
+                            change: { html: c.html, markdown: c.markdown, doctype: c.doctype, attachAids: c.attachAids, subject },
                             // 收费设置（非 allowsell 组不带此二参，服务端忽略）
                             ...(canSell ? { contentBuy: opSellOn ? Number(opSellNum || 0) : 0, contentBuyType: opSellType } : {}),
                           })
@@ -1045,7 +1065,7 @@ export function ThreadPage() {
                   </div>
                 ) : (
                   <>
-                    <article
+                    <PostBody
                       id="thread-first-post"
                       className="post-body break-words text-sm leading-[1.7]"
                       onClick={(e) => {
@@ -1061,10 +1081,16 @@ export function ThreadPage() {
                           e.preventDefault();
                           setPaylistPage(1);
                           setPaylistOpen(true);
+                          return;
+                        }
+                        /* 回复可见锁定块的「去回复」按钮：滚到回帖框并聚焦 */
+                        if (target.closest('[data-focus-reply]')) {
+                          e.preventDefault();
+                          focusReply();
                         }
                       }}
-                      dangerouslySetInnerHTML={{
-                        __html: renderPayHtml(op.messageFmt, {
+                      html={renderHideHtml(
+                        renderPayHtml(op.messageFmt, {
                           contentBuy: th.contentBuy,
                           type: th.contentBuyType,
                           purchased: d.purchased,
@@ -1072,7 +1098,8 @@ export function ThreadPage() {
                           sitename: setting?.sitename || 'FreeIDX',
                           t,
                         }),
-                      }}
+                        { visible: d?.hiddenVisible ?? true, title: t('hide_locked_title'), btn: t('hide_locked_btn') },
+                      )}
                     />
                     {/* 标签行（idx_tag：样式取自 light 扩展定义表，可跳标签筛选） */}
                     {th.tags && (
@@ -1236,7 +1263,15 @@ export function ThreadPage() {
             >
               <ul className="m-0 list-none">
                 {hotPosts.data.list.map((p) => (
-                  <PostCard key={`hot-${p.pid}`} post={p} floor={0} onLike={onLikePost} likeBusy={postLike.isPending} onQuickAt={light.threadQuickAt && !advanced ? onQuickAt : undefined} />
+                  <PostCard
+                    key={`hot-${p.pid}`}
+                    post={p}
+                    floor={0}
+                    hiddenVisible={d?.hiddenVisible ?? true}
+                    onLike={onLikePost}
+                    likeBusy={postLike.isPending}
+                    onQuickAt={light.threadQuickAt && !advanced ? onQuickAt : undefined}
+                  />
                 ))}
               </ul>
             </Card>
@@ -1264,6 +1299,7 @@ export function ThreadPage() {
                         key={p.pid}
                         post={p}
                         floor={(d.posts.page - 1) * PageSize.POST_PAGE + i + 1}
+                        hiddenVisible={d?.hiddenVisible ?? true}
                         canReply={perms?.allowpost}
                         seeCheck={perms?.seeCheck}
                         onReply={onReplyClick}
@@ -1613,7 +1649,14 @@ export function ThreadPage() {
                       {fmtDate(replyHead.createDate)} · {t('landlord_label')}
                     </span>
                   </div>
-                  <div className="post-body mt-1 break-words text-sm leading-[1.7]" dangerouslySetInnerHTML={{ __html: replyHead.messageFmt }} />
+                  <PostBody
+                    className="post-body mt-1 break-words text-sm leading-[1.7]"
+                    html={renderHideHtml(replyHead.messageFmt, {
+                      visible: d?.hiddenVisible ?? true,
+                      title: t('hide_locked_title'),
+                      btn: t('hide_locked_btn'),
+                    })}
+                  />
                 </div>
               </div>
               {replyItems.length ? (
@@ -1642,7 +1685,14 @@ export function ThreadPage() {
                           </span>
                           <span className="shrink-0">{fmtDate(x.createDate)}</span>
                         </div>
-                        <div className="post-body mt-1 break-words text-sm leading-[1.7]" dangerouslySetInnerHTML={{ __html: x.messageFmt }} />
+                        <PostBody
+                          className="post-body mt-1 break-words text-sm leading-[1.7]"
+                          html={renderHideHtml(x.messageFmt, {
+                            visible: d?.hiddenVisible ?? true,
+                            title: t('hide_locked_title'),
+                            btn: t('hide_locked_btn'),
+                          })}
+                        />
                       </div>
                     </li>
                   ))}

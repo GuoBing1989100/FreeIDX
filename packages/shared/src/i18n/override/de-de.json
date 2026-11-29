@@ -540,7 +540,20 @@
   "ban_until_label": "Entsperrung: {date}",
   "ban_reason_label": "Grund: {reason}",
   "ban_permanent": "Dauerhaft",
-  "compose_muted_hint": "Ihr Konto ist stummgeschaltet; Beiträge und Antworten sind vorübergehend deaktiviert."
+  "compose_muted_hint": "Ihr Konto ist stummgeschaltet; Beiträge und Antworten sind vorübergehend deaktiviert.",
+  "composer_mode_rich": "Rich-Text",
+  "composer_mode_md": "Markdown",
+  "md_preview": "Vorschau",
+  "md_bold_ph": "fett",
+  "md_italic_ph": "kursiv",
+  "md_list": "Liste",
+  "md_list_ph": "Eintrag",
+  "insert_hide": "Nach Antwort sichtbar",
+  "hide_placeholder": "Inhalt nach Antwort sichtbar",
+  "hide_locked_title": "Antworten Sie, um diesen Inhalt zu sehen",
+  "hide_locked_btn": "Antworten",
+  "code_copy": "Kopieren",
+  "code_copied": "Kopiert"
  },
  "admin": {
   "site_text_i18n_title": "{field} in mehreren Sprachen",

@@ -540,7 +540,20 @@
   "ban_until_label": "Hora de desbloqueo: {date}",
   "ban_reason_label": "Motivo: {reason}",
   "ban_permanent": "Permanente",
-  "compose_muted_hint": "Tu cuenta está silenciada; publicar y responder están deshabilitados temporalmente."
+  "compose_muted_hint": "Tu cuenta está silenciada; publicar y responder están deshabilitados temporalmente.",
+  "composer_mode_rich": "Texto enriquecido",
+  "composer_mode_md": "Markdown",
+  "md_preview": "Vista previa",
+  "md_bold_ph": "negrita",
+  "md_italic_ph": "cursiva",
+  "md_list": "Lista",
+  "md_list_ph": "elemento",
+  "insert_hide": "Responder para ver",
+  "hide_placeholder": "contenido visible al responder",
+  "hide_locked_title": "Responda para ver este contenido",
+  "hide_locked_btn": "Responder",
+  "code_copy": "Copiar",
+  "code_copied": "Copiado"
  },
  "admin": {
   "site_text_i18n_title": "{field} en varios idiomas",

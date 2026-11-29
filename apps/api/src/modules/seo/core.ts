@@ -30,7 +30,7 @@ import { escAttr, iconLinkTags } from '../../core/fmt';
 import type { ExtensionsRuntime } from '../../core/extensions/registry';
 import { classifyUserAgent, matchPolicyCrawler, pageRoute } from '../../core/crawler';
 import { canonicalBase } from '../../core/site';
-import { redactPaidBlocks, stripPaidMarkers } from '../shared';
+import { redactHideBlocks, redactPaidBlocks, stripPaidMarkers } from '../shared';
 import type { Env } from '../../types/env';
 
 type ReadEnv = { Bindings: Env; Variables: { db: D1b; cache: Cache; runlevel: number } };
@@ -198,7 +198,7 @@ async function buildFallback(
       `${new Date(th.create_date * 1000).toISOString().slice(0, 10)}</time> · ${escAttr(t('seo.replies', { n: th.posts }))}</p>` +
       `<div>${
         Number(th.content_buy) > 0
-          ? redactPaidBlocks(first?.message_fmt ?? '')
+          ? redactHideBlocks(redactPaidBlocks(first?.message_fmt ?? ''))
           : stripPaidMarkers(first?.message_fmt ?? '')
       }</div></article>` +
       `<p><a href="${escAttr(rt.replace(/\/thread\/\d+/, `/thread/${tid}/p/2`))}">${escAttr(t('seo.nextPage'))}</a></p></main>`;

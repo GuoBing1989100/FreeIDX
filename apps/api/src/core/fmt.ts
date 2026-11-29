@@ -1,9 +1,10 @@
 /**
  * 写时定稿（T2-5）：发帖/回帖内容的写时定稿与 HTML 化。
  * 仅写路径（发帖/回帖/编辑）调用；读路径直接取库中 message_fmt，严禁二次过滤（§8.3 硬规则）。
- * doctype：0=HTML 白名单、1=txt 转义、2=md、3=ubb（2/3 无源码转换器 → 回落转义通道，前端兼容渲染）。
+ * doctype：0=HTML 白名单、1=txt 转义、2=md（marked 转 HTML 后过白名单）、3=ubb（无转换器 → 回落转义通道）。
  */
 import { xnHtmlSafe } from './sanitize';
+import { markdownToHtml } from '@freeidx/shared';
 
 /** 正文截取上限 2028000：UTF-8 按码点计 */
 export const MESSAGE_MAX_CHARS = 2_028_000;
@@ -154,6 +155,8 @@ export function postMessageFmt(input: MessageInput, gid: number, quoteHtml = '')
   let fmt = htmlSpecialChars(message); // 默认通道（2/3 及兜底）
   if (input.doctype === 0) fmt = gid === 1 ? message : xnHtmlSafe(message);
   else if (input.doctype === 1) fmt = xnTxtToHtml(message);
+  /* Markdown：转换后仍过白名单（原文 HTML 在转换期已转义，这里防的是转换器自身产出的属性） */
+  else if (input.doctype === 2) fmt = xnHtmlSafe(markdownToHtml(message));
 
   if ((input.quotepid ?? 0) > 0) fmt = quoteHtml + fmt;
   /* 图片属性在定稿最后一步补：引用块里的图同样生效，且不依赖前端编辑器是否带属性 */

@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import type { PostItem } from '@freeidx/shared';
 import { fmtDate, fmtIp } from '../lib/api';
 import { useT } from '../lib/i18n';
+import { renderHideHtml } from '../lib/restricted-html';
 import { useLight } from '../store/theme';
 import { AttachRows } from './AttachRows';
 import { Avatar } from './Avatar';
@@ -10,6 +11,7 @@ import { Icon } from './icons';
 import { VBadge } from './VBadge';
 import type { ComposerChange } from './Composer';
 import { LazyComposer } from './ComposerAsync';
+import { PostBody } from './PostBody';
 
 /** 楼层操作图标（右侧灰图标，hover 变蓝） */
 const action =
@@ -38,8 +40,11 @@ export function PostCard(props: {
   likeBusy?: boolean;
   /** 楼层快捷 @ 提及（thread_quick_at）：存在即渲染 @ 钮，点击回填快捷回复框 */
   onQuickAt?: (post: PostItem) => void;
+  /** 回复可见：作者/已回复者为 true（true 时渲染隐藏段内容，false 渲染「回复后可见」提示） */
+  hiddenVisible?: boolean;
 }) {
   const p = props.post;
+  const hiddenVisible = props.hiddenVisible === true;
   const t = useT();
   const light = useLight();
   const [editing, setEditing] = useState(false);
@@ -219,7 +224,9 @@ export function PostCard(props: {
         {editing ? (
           <div className="mt-2">
             <LazyComposer
-              initialHtml={p.message ?? ''}
+              initialHtml={p.doctype === 2 ? '' : (p.message ?? '')}
+              initialMarkdown={p.doctype === 2 ? (p.message ?? '') : ''}
+              initialDoctype={p.doctype}
               submitLabel={t('save')}
               busy={busy}
               onSubmit={(c) => void saveEdit(c)}
@@ -228,7 +235,14 @@ export function PostCard(props: {
             {err && <p className="mt-2 text-xs text-destructive">{err}</p>}
           </div>
         ) : (
-          <div className="post-body mt-1 break-words text-sm leading-[1.7]" dangerouslySetInnerHTML={{ __html: p.messageFmt }} />
+          <PostBody
+            className="post-body mt-1 break-words text-sm leading-[1.7]"
+            html={renderHideHtml(p.messageFmt, {
+              visible: hiddenVisible,
+              title: t('hide_locked_title'),
+              btn: t('hide_locked_btn'),
+            })}
+          />
         )}
 
         {p.attaches && p.attaches.length > 0 && (

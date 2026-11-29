@@ -5,8 +5,12 @@
  */
 export interface ComposeDraft {
   subject: string;
-  /** TipTap 产出的 HTML */
+  /** TipTap 产出的 HTML（富文本模式正文） */
   html: string;
+  /** Markdown 模式正文（doctype=2）；旧草稿无此字段时按空串处理 */
+  markdown: string;
+  /** 0=富文本，2=Markdown */
+  doctype: number;
   /** 手选内容语言；''=自动识别 */
   lang: string;
   tags: string[];
@@ -36,6 +40,8 @@ export function readComposeDraft(uid: number): ComposeDraft | null {
     return {
       subject: typeof o.subject === 'string' ? o.subject : '',
       html: typeof o.html === 'string' ? o.html : '',
+      markdown: typeof o.markdown === 'string' ? o.markdown : '',
+      doctype: o.doctype === 2 ? 2 : 0,
       lang: typeof o.lang === 'string' ? o.lang : '',
       tags: Array.isArray(o.tags) ? o.tags.filter((x): x is string => typeof x === 'string') : [],
       fid: typeof o.fid === 'number' && o.fid > 0 ? o.fid : 0,

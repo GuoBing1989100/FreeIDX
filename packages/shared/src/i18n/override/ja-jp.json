@@ -541,7 +541,20 @@
   "ban_until_label": "解除日時：{date}",
   "ban_reason_label": "理由：{reason}",
   "ban_permanent": "永久",
-  "compose_muted_hint": "アカウントは投稿禁止のため、現在スレッド作成・返信ができません。"
+  "compose_muted_hint": "アカウントは投稿禁止のため、現在スレッド作成・返信ができません。",
+  "composer_mode_rich": "リッチテキスト",
+  "composer_mode_md": "Markdown",
+  "md_preview": "プレビュー",
+  "md_bold_ph": "太字",
+  "md_italic_ph": "斜体",
+  "md_list": "リスト",
+  "md_list_ph": "項目",
+  "insert_hide": "返信で表示",
+  "hide_placeholder": "返信後に見える内容",
+  "hide_locked_title": "この内容は返信すると表示されます",
+  "hide_locked_btn": "返信する",
+  "code_copy": "コピー",
+  "code_copied": "コピーしました"
  },
  "admin": {
   "site_text_i18n_title": "{field}の多言語設定",

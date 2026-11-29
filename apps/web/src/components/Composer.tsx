@@ -10,7 +10,7 @@ import { EditorContent, useEditor, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { Image as TiptapImage } from '@tiptap/extension-image';
 import Placeholder from '@tiptap/extension-placeholder';
-import { toVideoEmbed } from '@freeidx/shared';
+import { hardenPreviewHtml, htmlToMarkdown, markdownPlainText, markdownToHtml, toVideoEmbed } from '@freeidx/shared';
 import { deleteAttachment, uploadAttachment } from '../lib/api';
 import { apiErrorMessage } from '../lib/errors';
 import { fileToWebpThumb } from '../lib/image';
@@ -20,7 +20,12 @@ import { VideoEmbed } from './VideoEmbed';
 import { Button } from './ui';
 
 export interface ComposerChange {
+  /** 富文本模式产出的 HTML（服务端 doctype=0） */
   html: string;
+  /** Markdown 模式的原文（服务端 doctype=2；富文本模式下为最近一次 Markdown 缓冲） */
+  markdown: string;
+  /** 0=HTML 富文本，2=Markdown（提交时原样透传给后端） */
+  doctype: number;
   attachAids: number[];
 }
 /** 提交载荷：发帖/回帖挂了人机验证时带上一次性 token（token 300s 过期且 siteverify 一次即消耗） */
@@ -43,6 +48,10 @@ const EMOJI_COUNT = 126;
 
 interface ComposerProps {
   initialHtml?: string;
+  /** 编辑 Markdown 主题时回填原文（与 initialHtml 二选一，按 initialDoctype 决定初始模式） */
+  initialMarkdown?: string;
+  /** 初始模式来源：2=Markdown，其余=富文本（编辑既有帖子时取 op.doctype） */
+  initialDoctype?: number;
   quoted?: QuotedSummary | null;
   placeholder?: string;
   submitLabel?: string;
@@ -104,6 +113,8 @@ export function Composer(props: ComposerProps) {
   const t = useT();
   const {
     initialHtml = '',
+    initialMarkdown = '',
+    initialDoctype,
     quoted,
     placeholder = t('body_placeholder'),
     submitLabel = t('publish_btn'),
@@ -120,6 +131,16 @@ export function Composer(props: ComposerProps) {
 
   const attachRef = useRef<UploadItem[]>([]);
   const [attach, setAttach] = useState<UploadItem[]>([]);
+  /** 编辑模式：rich=TipTap 富文本（doctype 0）；md=纯 Markdown 源码（doctype 2） */
+  const [mode, setMode] = useState<'rich' | 'md'>(initialDoctype === 2 ? 'md' : 'rich');
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  /** Markdown 源码缓冲：切到富文本时保留，切回来接着写 */
+  const [md, setMd] = useState(initialMarkdown ?? '');
+  const mdRef = useRef(md);
+  mdRef.current = md;
+  const [preview, setPreview] = useState(false);
+  const taRef = useRef<HTMLTextAreaElement>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const [tsToken, setTsToken] = useState('');
@@ -133,8 +154,64 @@ export function Composer(props: ComposerProps) {
      用 ref 转发每次渲染的最新实现，避免粘贴/拖入落空。 */
   const pasteImagesRef = useRef<(files: File[]) => void>(() => undefined);
 
-  const emit = (editor: Editor | null, list: UploadItem[]) => {
-    onChangeRef.current?.({ html: editor ? editor.getHTML() : '', attachAids: list.map((a) => a.aid) });
+  const emit = (editor: Editor | null, list: UploadItem[], mdText?: string) => {
+    onChangeRef.current?.({
+      html: editor ? editor.getHTML() : '',
+      markdown: mdText ?? mdRef.current,
+      doctype: modeRef.current === 'md' ? 2 : 0,
+      attachAids: list.map((a) => a.aid),
+    });
+  };
+
+  /** 切模式：内容单向转换一次（md→HTML 渲染；HTML→md 走 shared 的宽松转换），不丢已写内容 */
+  const switchMode = (next: 'rich' | 'md') => {
+    if (next === mode || !editor) return;
+    if (next === 'md') {
+      const src = htmlToMarkdown(editor.getHTML());
+      mdRef.current = src;
+      setMd(src);
+    } else {
+      editor.commands.setContent(markdownToHtml(mdRef.current), { emitUpdate: false });
+      setTimeout(() => emit(editor, attachRef.current), 0);
+    }
+    setMode(next);
+    modeRef.current = next;
+    setPreview(false);
+    try {
+      localStorage.setItem('freeidx:composer-mode', next);
+    } catch {
+      /* 隐私模式忽略 */
+    }
+  };
+
+  /** Markdown 工具条：在选区两端包裹语法（无选区时插入占位词并选中它） */
+  const wrapMd = (before: string, after = before, placeholder = '') => {
+    const ta = taRef.current;
+    const text = mdRef.current;
+    const start = ta?.selectionStart ?? text.length;
+    const end = ta?.selectionEnd ?? text.length;
+    const picked = text.slice(start, end) || placeholder;
+    const next = `${text.slice(0, start)}${before}${picked}${after}${text.slice(end)}`;
+    mdRef.current = next;
+    setMd(next);
+    queueMicrotask(() => {
+      if (!ta) return;
+      ta.focus();
+      const at = start + before.length;
+      ta.setSelectionRange(at, at + picked.length);
+    });
+    emit(editor, attachRef.current, next);
+  };
+
+  /** Markdown 工具条：插入整块（前后补空行，避免粘到上一段） */
+  const insertMdBlock = (block: string) => {
+    const ta = taRef.current;
+    const text = mdRef.current;
+    const at = ta?.selectionStart ?? text.length;
+    const next = `${text.slice(0, at)}\n${block}\n${text.slice(at)}`;
+    mdRef.current = next;
+    setMd(next);
+    emit(editor, attachRef.current, next);
   };
 
   /**
@@ -182,6 +259,16 @@ export function Composer(props: ComposerProps) {
     appliedHtmlRef.current = initialHtml;
     editor.commands.setContent(initialHtml, { emitUpdate: false });
   }, [editor, initialHtml]);
+
+  /** 编辑目标切换（同一页面复用组件）：Markdown 原文与模式一起回填 */
+  const appliedMdRef = useRef(initialMarkdown ?? '');
+  useEffect(() => {
+    const next = initialMarkdown ?? '';
+    if (next === appliedMdRef.current) return;
+    appliedMdRef.current = next;
+    mdRef.current = next;
+    setMd(next);
+  }, [initialMarkdown]);
 
   const insertLink = () => {
     if (!editor) return;
@@ -269,11 +356,17 @@ export function Composer(props: ComposerProps) {
 
   const submit = async () => {
     if (!editor) return;
+    const isMd = modeRef.current === 'md';
     const html = editor.getHTML();
-    const text = html.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim();
-    // 纯视频帖（正文只有一个播放器）也算有内容，不能被「请输入内容」拦下
-    const hasVideo = /<iframe[^>]*\bsrc="[^"]+"/i.test(html);
-    if (!text && !hasVideo) {
+    const markdown = mdRef.current;
+    /* 判空口径：Markdown 模式下图片/代码/标记也算内容，不能因为「纯文本为空」被拦 */
+    const text = isMd
+      ? markdownPlainText(markdown)
+      : html.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim();
+    const hasMedia = isMd
+      ? /!\[[^\]]*\]\([^)]+\)|```|\[hide\]|\[ttPay\]/.test(markdown)
+      : /<iframe[^>]*\bsrc="[^"]+"/i.test(html);
+    if (!text && !hasMedia) {
       setError(t('please_input_message'));
       return;
     }
@@ -284,7 +377,13 @@ export function Composer(props: ComposerProps) {
     }
     setError('');
     try {
-      await onSubmit?.({ html, attachAids: attach.map((a) => a.aid), turnstileToken: tsToken });
+      await onSubmit?.({
+        html,
+        markdown,
+        doctype: isMd ? 2 : 0,
+        attachAids: attach.map((a) => a.aid),
+        turnstileToken: tsToken,
+      });
     } catch (e) {
       setError(apiErrorMessage(e, t('submit_failed')));
     } finally {
@@ -311,7 +410,24 @@ export function Composer(props: ComposerProps) {
           {t('reply')} <span className="font-medium">#{quoted.pid}</span> {quoted.username}：{quoted.snippet}
         </blockquote>
       )}
-      <div className="flex flex-wrap gap-1 border-b border-zh-line px-2 py-1.5">
+      <div className="flex flex-wrap items-center gap-1 border-b border-zh-line px-2 py-1.5">
+        {/* 模式切换：富文本（TipTap）/ Markdown 源码。切换时内容做一次格式转换，不丢已写内容 */}
+        <div className="mr-1 flex overflow-hidden rounded-[4px] border border-input-line">
+          {(['rich', 'md'] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              className={`px-2 py-0.5 text-xs transition-colors ${
+                mode === m ? 'bg-brand text-white' : 'bg-card text-muted-foreground hover:text-brand'
+              }`}
+              onClick={() => switchMode(m)}
+            >
+              {m === 'rich' ? t('composer_mode_rich') : t('composer_mode_md')}
+            </button>
+          ))}
+        </div>
+        {mode === 'rich' && (
+          <>
         <button type="button" className={`${btn} ${T('bold')}`} disabled={!editor} onClick={() => editor?.chain().focus().toggleBold().run()}>
           {t('bold_label')}
         </button>
@@ -366,9 +482,66 @@ export function Composer(props: ComposerProps) {
             {t('insert_paid_content')}
           </button>
         )}
+        {/* 插入回复可见（[hide] 标记段）：与 Markdown 模式同一切口，服务端按回复态脱敏 */}
+        <button
+          type="button"
+          className={btn}
+          disabled={!editor}
+          onClick={() => {
+            editor?.chain().focus().insertContent(`[hide]${t('hide_placeholder')}[/hide]`).run();
+            emit(editor, attachRef.current);
+          }}
+        >
+          {t('insert_hide')}
+        </button>
+          </>
+        )}
+        {mode === 'md' && (
+          <>
+            <button type="button" className={btn} onClick={() => wrapMd('**', '**', t('md_bold_ph'))}>
+              <strong>B</strong>
+            </button>
+            <button type="button" className={btn} onClick={() => wrapMd('*', '*', t('md_italic_ph'))}>
+              <em>I</em>
+            </button>
+            <button type="button" className={btn} onClick={() => wrapMd('`', '`', 'code')}>
+              {t('inline_code')}
+            </button>
+            <button type="button" className={btn} onClick={() => insertMdBlock('```\n' + t('code_block') + '\n```')}>
+              {t('code_block')}
+            </button>
+            <button type="button" className={btn} onClick={() => insertMdBlock(`![](https://)`)}>
+              {t('insert_image')}
+            </button>
+            <button type="button" className={btn} onClick={() => wrapMd('[', '](https://)', t('link_label'))}>
+              {t('link_label')}
+            </button>
+            <button type="button" className={btn} onClick={() => insertMdBlock('> ' + t('quote'))}>
+              {t('quote')}
+            </button>
+            <button type="button" className={btn} onClick={() => insertMdBlock('- ' + t('md_list_ph'))}>
+              {t('md_list')}
+            </button>
+            <button type="button" className={btn} onClick={() => wrapMd('[hide]', '[/hide]', t('hide_placeholder'))}>
+              {t('insert_hide')}
+            </button>
+            {allowSell && (
+              <button type="button" className={btn} onClick={() => wrapMd('[ttPay]', '[/ttPay]', t('paid_content_placeholder'))}>
+                {t('insert_paid_content')}
+              </button>
+            )}
+            <button
+              type="button"
+              className={`${btn} ${preview ? 'bg-[rgba(41,151,247,0.1)] text-brand' : ''}`}
+              onClick={() => setPreview((v) => !v)}
+            >
+              {t('md_preview')}
+            </button>
+          </>
+        )}
       </div>
       {/* 表情面板（高 145px 滚动，hover 放大 1.5） */}
-      {emojiOpen && editor && (
+      {emojiOpen && mode === 'rich' && editor && (
         <div className="qqface-panel mx-3 mt-2 grid grid-cols-9 gap-1.5 rounded-[5px] bg-lt-aid p-2.5" role="group" aria-label={t('emoji_label')}>
           {Array.from({ length: EMOJI_COUNT }, (_, i) => i + 1).map((n) => (
             <button
@@ -386,7 +559,29 @@ export function Composer(props: ComposerProps) {
           ))}
         </div>
       )}
-      <EditorContent editor={editor} />
+      {mode === 'rich' ? (
+        <EditorContent editor={editor} />
+      ) : preview ? (
+        /* Markdown 预览：与提交后的服务端渲染同源（shared.markdownToHtml），另做一层伪协议降级 */
+        <div
+          className={`${editorHeightClass} post-body px-3 py-2 text-sm leading-6 break-words`}
+          dangerouslySetInnerHTML={{ __html: hardenPreviewHtml(markdownToHtml(md)) }}
+        />
+      ) : (
+        <textarea
+          ref={taRef}
+          value={md}
+          onChange={(e) => {
+            const v = e.target.value;
+            mdRef.current = v;
+            setMd(v);
+            emit(editor, attachRef.current, v);
+          }}
+          placeholder={placeholder}
+          spellCheck={false}
+          className={`${editorHeightClass} w-full resize-y rounded-none border-0 bg-card px-3 py-2 font-mono text-sm leading-6 text-foreground outline-none break-words`}
+        />
+      )}
       {attach.length > 0 && (
         <div className="flex flex-wrap gap-2 px-3 pb-2">
           {attach.map((a) => (

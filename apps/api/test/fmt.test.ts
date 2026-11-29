@@ -24,10 +24,13 @@ describe('doctype 通道', () => {
       '&lt;x&gt;&nbsp;&amp;&nbsp;y<br>z',
     );
   });
-  it('doctype=2/3（md/ubb）无源码转换器 → 转义通道，前端兼容渲染', () => {
-    expect(postMessageFmt({ message: '# 标题\n**b**', doctype: 2 }, 10).message_fmt).toBe(
-      '# 标题\n**b**',
-    );
+  it('doctype=2 = Markdown：转 HTML 后过白名单（标题/加粗生效，原文 HTML 转义）', () => {
+    const r = postMessageFmt({ message: '# 标题\n\n**b**\n\n<script>x</script>', doctype: 2 }, 10);
+    expect(r.message_fmt).toContain('<h1>标题</h1>');
+    expect(r.message_fmt).toContain('<strong>b</strong>');
+    expect(r.message_fmt).not.toContain('<script>');
+  });
+  it('doctype=3（ubb）仍无转换器 → 转义通道，前端兼容渲染', () => {
     expect(postMessageFmt({ message: '[b]x[/b]', doctype: 3 }, 10).message_fmt).toBe('[b]x[/b]');
   });
 });

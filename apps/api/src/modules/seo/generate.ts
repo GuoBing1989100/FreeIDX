@@ -14,7 +14,7 @@ import { createApiT } from '../../core/i18n';
 import { getExtensions } from '../../core/extensions';
 import { escAttr } from '../../core/fmt';
 import { canonicalBaseFromSetting } from '../../core/site';
-import { getExecCtx, redactPaidBlocks, stripPaidMarkers, type ReadEnv } from '../shared';
+import { getExecCtx, redactHideBlocks, redactPaidBlocks, stripPaidMarkers, type ReadEnv } from '../shared';
 import { newPageMeta, renderFallbackHtml } from './core';
 
 interface SeoDeps {
@@ -79,7 +79,7 @@ export async function generateThreadSeoHtml(deps: SeoDeps, tid: number): Promise
       // 静态页无购买态：付费主题剥离段内正文，免费主题仅去掉历史残留标记
       `<div>${
         Number(th.content_buy) > 0
-          ? redactPaidBlocks(first?.message_fmt ?? '')
+          ? redactHideBlocks(redactPaidBlocks(first?.message_fmt ?? ''))
           : stripPaidMarkers(first?.message_fmt ?? '')
       }</div></article>` +
       (th.posts > 0 ? `<p><a href="${escAttr(`${site}/thread/${tid}/p/2`)}">${escAttr(t('seo.nextPage'))}</a></p>` : '') +

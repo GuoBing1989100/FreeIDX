@@ -31,7 +31,7 @@ import { loadForumlist, loadGrouplist, loadSetting } from '../../core/loaders';
 import { canSeeUnapproved, hasSeeCheck } from '../../core/check';
 import { cursorCond } from '../../core/db/paginate';
 import { POST_PAGE_COLS, THREAD_DETAIL_COLS, THREAD_LIST_COLS, USER_PUBLIC_COLS } from '../../core/db/columns';
-import { loadRuntime, redactPaidBlocks } from '../../modules/shared';
+import { loadRuntime, redactHideBlocks, redactPaidBlocks, redactPaidPlain } from '../../modules/shared';
 import { L } from '../../core/i18n';
 
 /** 工具业务错误：server 层统一转成 MCP `isError`（让模型自行纠正参数），不占用 JSON-RPC 错误码 */
@@ -148,7 +148,11 @@ function threadBrief(t: ThreadRow): Record<string, unknown> {
     lastReplyAt: unix(Number(t.last_date)),
     lastReplyBy: String(t.lastusername ?? ''),
     ...(t.tags ? { tags: String(t.tags) } : {}),
-    ...(t.summary ? { summary: clip(String(t.summary), 200) } : {}),
+    // 摘要列同样是付费墙的一部分：存量行可能带着 [ttPay] 段落，交给模型前再脱一次敏
+    ...((() => {
+      const summary = redactPaidPlain(String(t.summary ?? ''));
+      return summary ? { summary: clip(summary, 200) } : {};
+    })()),
     ...(Number(t.content_buy) > 0 ? { paid: true } : {}),
   };
 }
@@ -304,7 +308,11 @@ async function threadGet(args: Record<string, unknown>, ctx: McpCallCtx): Promis
     .all();
   const attachments = attachmentsOf(attachR.results);
 
-  const body = first ? (purchased ? (first.message_fmt ?? '') : redactPaidBlocks(first.message_fmt ?? '', true)) : '';
+  const body = first
+    ? purchased
+      ? redactHideBlocks(first.message_fmt ?? '')
+      : redactHideBlocks(redactPaidBlocks(first.message_fmt ?? '', true))
+    : '';
   return {
     text: JSON.stringify(
       {

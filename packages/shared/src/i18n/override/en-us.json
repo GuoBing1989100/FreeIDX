@@ -540,7 +540,20 @@
   "ban_until_label": "Unban time: {date}",
   "ban_reason_label": "Reason: {reason}",
   "ban_permanent": "Permanent",
-  "compose_muted_hint": "Your account is muted; posting and replying are temporarily disabled."
+  "compose_muted_hint": "Your account is muted; posting and replying are temporarily disabled.",
+  "composer_mode_rich": "Rich text",
+  "composer_mode_md": "Markdown",
+  "md_preview": "Preview",
+  "md_bold_ph": "bold text",
+  "md_italic_ph": "italic text",
+  "md_list": "List",
+  "md_list_ph": "list item",
+  "insert_hide": "Reply to view",
+  "hide_placeholder": "content hidden until reply",
+  "hide_locked_title": "Reply to this thread to view this content",
+  "hide_locked_btn": "Reply now",
+  "code_copy": "Copy",
+  "code_copied": "Copied"
  },
  "admin": {
   "site_text_i18n_title": "{field} translations",

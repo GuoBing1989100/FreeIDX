@@ -243,6 +243,8 @@ export interface ThreadDetail {
   favorited: boolean;
   /** tt_credits：付费内容是否可见（作者本人 / 已购 / content_buy=0 或无 [ttPay] 段时为 true） */
   purchased: boolean;
+  /** 回复可见：作者本人或已回复过本帖的登录用户为 true；false 时正文里的 [hide] 段只剩空标记 */
+  hiddenVisible: boolean;
   /** thread_postlist_before：同版块上一篇（tid 更小者；无则 null 或不下发） */
   prev?: { tid: number; subject: string } | null;
   /** 同版块下一篇（tid 更大者；无则 null 或不下发） */

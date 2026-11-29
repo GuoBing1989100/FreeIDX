@@ -113,9 +113,13 @@ export function ComposePage() {
   const [selTags, setSelTags] = useState<string[]>([]);
   /* 内容语言：'' = 自动识别（按标题+正文），用户可手动覆盖；正文由 Composer onChange 回传 */
   const [body, setBody] = useState('');
+  /** Markdown 模式正文与当前模式（doctype 2=Markdown）：随草稿一起存取 */
+  const [mdText, setMdText] = useState('');
+  const [doctype, setDoctype] = useState(0);
   const [langSel, setLangSel] = useState('');
   /* 草稿（本地暂存，见 lib/compose-draft）：restoredHtml 仅在恢复时更新一次，作为 Composer 的初始正文 */
   const [restoredHtml, setRestoredHtml] = useState('');
+  const [restoredMd, setRestoredMd] = useState('');
   /** 最近一次自动保存时间（0=本次尚未保存，不显示提示） */
   const [draftAt, setDraftAt] = useState(0);
   /** 已恢复草稿的 uid（0=尚未恢复）：同一浏览器切换账号时各恢各的稿 */
@@ -124,7 +128,8 @@ export function ComposePage() {
   const publishedRef = useRef(false);
   /** 「发表主题」并入内容语言行后，页面按钮经该 ref 触发 Composer 内部提交 */
   const submitRef = useRef<(() => void) | null>(null);
-  const detected = detectContentLang(`${subject} ${body}`);
+  /* 内容语言检测：Markdown 模式用纯文本（代码围栏/语法符号会干扰检测） */
+  const detected = detectContentLang(`${subject} ${plainText(doctype === 2 ? mdText : body)}`);
   const [tab, setTab] = useState<'fn' | 'file'>('fn');
   /* 分类弹窗（#staticBackdrop：一级 → 二级两步单选） */
   const [fidDlg, setFidDlg] = useState(false);
@@ -154,8 +159,9 @@ export function ComposePage() {
       createThread({
         fid,
         subject,
-        message: change.html,
-        doctype: 0,
+        // Markdown 模式把原样源码交给服务端（doctype=2 由 PostMessageFmt 转 HTML）
+        message: change.doctype === 2 ? change.markdown : change.html,
+        doctype: change.doctype,
         attachAids: change.attachAids,
         // 收费设置（未开启组服务端静默忽略）
         contentBuy: sellOn ? Number(sellNum || 0) : 0,
@@ -181,10 +187,13 @@ export function ComposePage() {
     if (!loaded || !me || restoredRef.current === me.uid) return;
     restoredRef.current = me.uid;
     const d = readComposeDraft(me.uid);
-    if (!d || (!d.subject.trim() && !plainText(d.html))) return;
+    if (!d || (!d.subject.trim() && !plainText(d.html) && !plainText(d.markdown))) return;
     setSubject(d.subject);
     setRestoredHtml(d.html);
+    setRestoredMd(d.markdown);
     setBody(d.html);
+    setMdText(d.markdown);
+    setDoctype(d.doctype);
     setLangSel(d.lang);
     setSelTags(d.tags);
     if (d.fid > 0) setPickedFid(d.fid);
@@ -198,7 +207,7 @@ export function ComposePage() {
      内容被清空时连同草稿一起清掉（否则下次进页面会把已删掉的内容又恢复出来）。 */
   useEffect(() => {
     if (!loaded || !me || !restoredRef.current || publishedRef.current) return;
-    const empty = !subject.trim() && !plainText(body);
+    const empty = !subject.trim() && !plainText(body) && !plainText(mdText);
     const timer = window.setTimeout(() => {
       if (publishedRef.current) return;
       if (empty) {
@@ -210,6 +219,8 @@ export function ComposePage() {
         writeComposeDraft(me.uid, {
           subject,
           html: body,
+          markdown: mdText,
+          doctype,
           lang: langSel,
           tags: selTags,
           fid: pickedFid,
@@ -220,7 +231,7 @@ export function ComposePage() {
       );
     }, 800);
     return () => window.clearTimeout(timer);
-  }, [loaded, me, subject, body, langSel, selTags, pickedFid, sellOn, sellNum, sellType]);
+  }, [loaded, me, subject, body, mdText, doctype, langSel, selTags, pickedFid, sellOn, sellNum, sellType]);
 
   // bootstrap 未完成前 me 必为 null，先等加载，避免首帧闪「请先登录」
   if (!loaded) return null;
@@ -362,7 +373,13 @@ export function ComposePage() {
               submitRef={submitRef}
               /* 恢复本地草稿：只在恢复发生的那一刻变化一次，之后由用户编辑接管 */
               initialHtml={restoredHtml}
-              onChange={(c) => setBody(c.html)}
+              initialMarkdown={restoredMd}
+              initialDoctype={doctype}
+              onChange={(c) => {
+                setBody(c.html);
+                setMdText(c.markdown);
+                setDoctype(c.doctype);
+              }}
               onSubmit={submit}
               placeholder={t('content_placeholder')}
             />

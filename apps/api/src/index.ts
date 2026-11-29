@@ -83,6 +83,32 @@ app.use('*', async (c, next) => {
 });
 
 /**
+ * 基础安全响应头（全站，含壳页 / 预渲染 / 静态资源）：
+ *  - nosniff：阻止浏览器按内容嗅探 MIME（上传的 .js/.txt 被当脚本执行的老问题）；
+ *  - Referrer-Policy：跨站只带 origin，避免帖内链接把完整 URL（含 tid/uid）带给第三方；
+ *  - X-Frame-Options：禁止被外站 iframe 套壳（点击劫持）；站内视频是「页面内嵌 iframe」，不受影响；
+ *  - Permissions-Policy：默认关掉摄像头/麦克风/定位，需要时由具体功能再申请；
+ *  - HSTS 只对 https 响应下发（本地 http 预览不写死浏览器）。
+ * CSP 暂不下发：Turnstile / AdSense / 主题自定义脚本的来源不可枚举，硬上会打断登录与广告；
+ * 与「先修确定的洞、再谈策略」的取舍一致，后续可按站点配置逐项放开。
+ */
+app.use('*', async (c, next) => {
+  await next();
+  try {
+    const h = c.res.headers;
+    if (!h.has('X-Content-Type-Options')) h.set('X-Content-Type-Options', 'nosniff');
+    if (!h.has('Referrer-Policy')) h.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+    if (!h.has('X-Frame-Options')) h.set('X-Frame-Options', 'SAMEORIGIN');
+    if (!h.has('Permissions-Policy')) h.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    if (c.req.url.startsWith('https://') && !h.has('Strict-Transport-Security')) {
+      h.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
+  } catch {
+    /* Cache API 命中的响应头可能带 immutable guard：加不上就跳过，不影响响应本身 */
+  }
+});
+
+/**
  * CORS 只挂 /api（历史上是 `'*'`）：壳页与静态资源都是同源访问，跨域头对它们毫无意义，
  * 却会带来两个真实副作用 ——
  *   ① `Vary: Origin` 让 CDN/浏览器把壳页视为按 Origin 变化，直接挡掉壳页的边缘缓存；

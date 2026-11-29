@@ -540,7 +540,20 @@
   "ban_until_label": "解封時間：{date}",
   "ban_reason_label": "原因：{reason}",
   "ban_permanent": "永久",
-  "compose_muted_hint": "帳號處於禁言狀態，暫時無法發文或回覆。"
+  "compose_muted_hint": "帳號處於禁言狀態，暫時無法發文或回覆。",
+  "composer_mode_rich": "富文字",
+  "composer_mode_md": "Markdown",
+  "md_preview": "預覽",
+  "md_bold_ph": "粗體文字",
+  "md_italic_ph": "斜體文字",
+  "md_list": "列表",
+  "md_list_ph": "清單項",
+  "insert_hide": "回覆可見",
+  "hide_placeholder": "回覆後可見的內容",
+  "hide_locked_title": "此處內容需回覆本帖後可見",
+  "hide_locked_btn": "去回覆",
+  "code_copy": "複製",
+  "code_copied": "已複製"
  },
  "admin": {
   "site_text_i18n_title": "{field}多語言",

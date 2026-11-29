@@ -195,6 +195,34 @@ export function redactPaidBlocks(fmt: string, keepMarkers = false): string {
   return fmt.replace(/\[ttPay\][\s\S]*?\[\/ttPay\]/gi, keepMarkers ? '[ttPay][/ttPay]' : '');
 }
 
+/**
+ * 回复可见段（[hide]…[/hide]）脱敏：与付费段同口径——**正文绝不随未满足条件的响应下发**，
+ * keepMarkers=true 保留空标记供前台渲染「回复后可见」提示框，false 连标记一起移除（SEO/搜索摘要）。
+ */
+export function redactHideBlocks(fmt: string, keepMarkers = false): string {
+  return fmt.replace(/\[hide\][\s\S]*?\[\/hide\]/gi, keepMarkers ? '[hide][/hide]' : '');
+}
+
+/** 仅去掉回复可见标记（免费帖历史数据兜底，正文保留） */
+export function stripHideMarkers(fmt: string): string {
+  return fmt.replace(/\[\/?hide\]/gi, '');
+}
+
+/**
+ * 纯文本兜底脱敏（读取侧第二道墙）：列表 summary 是**写时定稿的纯文本**，
+ * 存量行可能带着 [ttPay] 段正文；若段落被 300 字上限截断而缺少闭合标记，
+ * 从开标记删到结尾，避免「半个付费段」继续露头。
+ */
+export function redactPaidPlain(text: string): string {
+  return text
+    .replace(/\[ttPay\][\s\S]*?\[\/ttPay\]/gi, '')
+    .replace(/\[ttPay\][\s\S]*$/i, '')
+    .replace(/\[\/?ttPay\]/gi, '')
+    .replace(/\[hide\][\s\S]*?\[\/hide\]/gi, '')
+    .replace(/\[hide\][\s\S]*$/i, '')
+    .replace(/\[\/?hide\]/gi, '');
+}
+
 /** 仅去掉付费标记、保留正文（content_buy=0 的免费主题，历史数据可能残留标记） */
 export function stripPaidMarkers(fmt: string): string {
   return fmt.replace(/\[\/?ttPay\]/gi, '');

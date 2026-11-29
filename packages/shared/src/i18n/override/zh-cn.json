@@ -540,7 +540,20 @@
   "ban_until_label": "解封时间：{date}",
   "ban_reason_label": "原因：{reason}",
   "ban_permanent": "永久",
-  "compose_muted_hint": "账号处于禁言状态，暂时无法发帖或回帖。"
+  "compose_muted_hint": "账号处于禁言状态，暂时无法发帖或回帖。",
+  "composer_mode_rich": "富文本",
+  "composer_mode_md": "Markdown",
+  "md_preview": "预览",
+  "md_bold_ph": "粗体文字",
+  "md_italic_ph": "斜体文字",
+  "md_list": "列表",
+  "md_list_ph": "列表项",
+  "insert_hide": "回复可见",
+  "hide_placeholder": "回复后可见的内容",
+  "hide_locked_title": "此处内容需要回复本帖后可见",
+  "hide_locked_btn": "去回复",
+  "code_copy": "复制",
+  "code_copied": "已复制"
  },
  "admin": {
   "site_text_i18n_title": "{field}多语言",

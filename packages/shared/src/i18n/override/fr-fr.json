@@ -540,7 +540,20 @@
   "ban_until_label": "Date de levée : {date}",
   "ban_reason_label": "Motif : {reason}",
   "ban_permanent": "Permanent",
-  "compose_muted_hint": "Votre compte est réduit au silence ; la publication et les réponses sont temporairement désactivées."
+  "compose_muted_hint": "Votre compte est réduit au silence ; la publication et les réponses sont temporairement désactivées.",
+  "composer_mode_rich": "Texte enrichi",
+  "composer_mode_md": "Markdown",
+  "md_preview": "Aperçu",
+  "md_bold_ph": "gras",
+  "md_italic_ph": "italique",
+  "md_list": "Liste",
+  "md_list_ph": "élément",
+  "insert_hide": "Répondre pour voir",
+  "hide_placeholder": "contenu visible après réponse",
+  "hide_locked_title": "Répondez pour voir ce contenu",
+  "hide_locked_btn": "Répondre",
+  "code_copy": "Copier",
+  "code_copied": "Copié"
  },
  "admin": {
   "site_text_i18n_title": "{field} en plusieurs langues",

@@ -540,7 +540,20 @@
   "ban_until_label": "เวลาปลดล็อก: {date}",
   "ban_reason_label": "เหตุผล: {reason}",
   "ban_permanent": "ถาวร",
-  "compose_muted_hint": "บัญชีอยู่ระหว่างถูกห้ามพูดคุย จึงยังโพสต์หรือตอบกลับไม่ได้"
+  "compose_muted_hint": "บัญชีอยู่ระหว่างถูกห้ามพูดคุย จึงยังโพสต์หรือตอบกลับไม่ได้",
+  "composer_mode_rich": "ข้อความจัดรูปแบบ",
+  "composer_mode_md": "Markdown",
+  "md_preview": "ดูตัวอย่าง",
+  "md_bold_ph": "ตัวหนา",
+  "md_italic_ph": "ตัวเอียง",
+  "md_list": "รายการ",
+  "md_list_ph": "รายการ",
+  "insert_hide": "ตอบแล้วจึงเห็น",
+  "hide_placeholder": "เนื้อหาที่เห็นหลังตอบ",
+  "hide_locked_title": "ตอบกระทู้เพื่อดูเนื้อหานี้",
+  "hide_locked_btn": "ตอบกลับ",
+  "code_copy": "คัดลอก",
+  "code_copied": "คัดลอกแล้ว"
  },
  "admin": {
   "site_text_i18n_title": "{field} หลายภาษา",

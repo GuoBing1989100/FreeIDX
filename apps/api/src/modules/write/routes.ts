@@ -10,7 +10,7 @@
  * 人机验证：发帖/回帖在参数解析后立刻校验 Turnstile token（附录 B 覆盖 登录/注册/发帖/回帖/找回密码/发码），早于任何 D1 读写。
  */
 import { Hono, type Context } from 'hono';
-import { Code, detectContentLang, normalizeContentLang, type CreatePostReq, type CreateThreadReq } from '@freeidx/shared';
+import { Code, detectContentLang, markdownToHtml, normalizeContentLang, type CreatePostReq, type CreateThreadReq } from '@freeidx/shared';
 import { AppError, ok } from '../../middleware/envelope';
 import type { D1b, Stmt } from '../../core/db';
 import type { Cache } from '../../core/cache';
@@ -32,7 +32,8 @@ import {
   createThreadCore,
   emit,
   extractImageUrls,
-  extractSummary,
+  listSource,
+  summaryOf,
   loadAuthorRow,
   makeWriteActor,
   upgradeAfterGrant,
@@ -152,11 +153,11 @@ async function updatePost(c: Ctx): Promise<Response> {
   const tid = Number(post.tid);
   const isfirst = Number(post.isfirst) === 1;
   const thread = await core.db
-    .prepare<{ fid: number; closed: number; top: number; subject: string; uid: number; lang: string }>(
-      'SELECT fid,closed,top,subject,uid,lang FROM bbs_thread WHERE tid = ?',
+    .prepare<{ fid: number; closed: number; top: number; subject: string; uid: number; lang: string; content_buy: number }>(
+      'SELECT fid,closed,top,subject,uid,lang,content_buy FROM bbs_thread WHERE tid = ?',
     )
     .bind(tid)
-    .first<{ fid: number; closed: number; top: number; subject: string; uid: number; lang: string }>();
+    .first<{ fid: number; closed: number; top: number; subject: string; uid: number; lang: string; content_buy: number }>();
   if (!thread) throw new AppError(Code.NOT_FOUND, t('common.threadNotFound'));
   const fid = Number(thread.fid);
   if (!ctx.forumlist[fid]) throw new AppError(Code.NOT_FOUND, t('common.forumNotFound'));
@@ -231,23 +232,34 @@ async function updatePost(c: Ctx): Promise<Response> {
     // 收费设置：仅 allowsell 组提交收费字段时生效；
     // 「否」/空数/非法数 → 清 content_buy = 0（清空分支不回落 content_buy_type）。
     // 对非首帖编辑不误清所在主题价格——本项目按「仅首帖生效」处理；未提交该字段则不动。
+    /** 编辑后生效的收费价（本次提交了新价则以新价为准，否则沿用库内值）——
+        摘要/图片组必须按「编辑后」的价格决定是否剥离付费段，不能只看旧值。 */
+    let effBuy = Number(thread.content_buy) || 0;
     if (b.contentBuy !== undefined && Number(ctx.grouplist[viewer.gid]?.allowsell ?? 0) === 1) {
       const rawBuy = Math.trunc(Number(b.contentBuy));
       if (Number.isFinite(rawBuy) && rawBuy > 0) {
         const type = [1, 2, 3].includes(Number(b.contentBuyType)) ? Number(b.contentBuyType) : 1;
+        effBuy = Math.min(rawBuy, 9_999_999);
         batchStmts.push(
           core.db
             .prepare('UPDATE bbs_thread SET content_buy = ?, content_buy_type = ? WHERE tid = ?')
-            .bind(Math.min(rawBuy, 9_999_999), type, tid) as unknown as Stmt,
+            .bind(effBuy, type, tid) as unknown as Stmt,
         );
       } else {
+        effBuy = 0;
         batchStmts.push(core.db.prepare('UPDATE bbs_thread SET content_buy = 0 WHERE tid = ?').bind(tid) as unknown as Stmt);
       }
     }
-    // 列表图片组：首帖正文变更后重提取（列表缩略图随编辑同步）
-    batchStmts.push(core.db.prepare('UPDATE bbs_thread SET image_urls = ? WHERE tid = ?').bind(extractImageUrls(message), tid) as unknown as Stmt);
-    // 列表摘要：首帖正文变更后重提取（列表摘要随编辑同步）
-    batchStmts.push(core.db.prepare('UPDATE bbs_thread SET summary = ? WHERE tid = ?').bind(extractSummary(message), tid) as unknown as Stmt);
+    /* Markdown 主题：反规范化数据从渲染后的 HTML 抽取（原文没有 <img>，标题也未成块） */
+    const renderSrc = doctype === 2 ? markdownToHtml(message) : message;
+    // 列表图片组：首帖正文变更后重提取（列表缩略图随编辑同步）；付费帖从剥掉付费段的正文取图
+    batchStmts.push(
+      core.db.prepare('UPDATE bbs_thread SET image_urls = ? WHERE tid = ?').bind(extractImageUrls(listSource(renderSrc, effBuy)), tid) as unknown as Stmt,
+    );
+    // 列表摘要：同上，付费主题先剥 [ttPay] 段 / 回复可见段，避免首页摘要泄露受限正文
+    batchStmts.push(
+      core.db.prepare('UPDATE bbs_thread SET summary = ? WHERE tid = ?').bind(summaryOf(renderSrc, effBuy), tid) as unknown as Stmt,
+    );
   }
 
   // 编辑后重置审核：

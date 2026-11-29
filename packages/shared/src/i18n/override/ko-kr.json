@@ -540,7 +540,20 @@
   "ban_until_label": "해제 시간: {date}",
   "ban_reason_label": "사유: {reason}",
   "ban_permanent": "영구",
-  "compose_muted_hint": "계정이 글쓰기 금지 상태여서 현재 글/댓글을 작성할 수 없습니다."
+  "compose_muted_hint": "계정이 글쓰기 금지 상태여서 현재 글/댓글을 작성할 수 없습니다.",
+  "composer_mode_rich": "리치 텍스트",
+  "composer_mode_md": "Markdown",
+  "md_preview": "미리보기",
+  "md_bold_ph": "굵은 글씨",
+  "md_italic_ph": "기울임",
+  "md_list": "목록",
+  "md_list_ph": "목록 항목",
+  "insert_hide": "댓글 후 공개",
+  "hide_placeholder": "댓글 후 공개될 내용",
+  "hide_locked_title": "이 내용은 댓글을 남기면 볼 수 있습니다",
+  "hide_locked_btn": "댓글 쓰기",
+  "code_copy": "복사",
+  "code_copied": "복사됨"
  },
  "admin": {
   "site_text_i18n_title": "{field} 다국어",

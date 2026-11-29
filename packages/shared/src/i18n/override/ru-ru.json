@@ -541,7 +541,20 @@
   "ban_until_label": "Время разблокировки: {date}",
   "ban_reason_label": "Причина: {reason}",
   "ban_permanent": "Навсегда",
-  "compose_muted_hint": "Аккаунт лишён права писать: публикация и ответы временно недоступны."
+  "compose_muted_hint": "Аккаунт лишён права писать: публикация и ответы временно недоступны.",
+  "composer_mode_rich": "Форматированный",
+  "composer_mode_md": "Markdown",
+  "md_preview": "Просмотр",
+  "md_bold_ph": "жирный",
+  "md_italic_ph": "курсив",
+  "md_list": "Список",
+  "md_list_ph": "пункт",
+  "insert_hide": "Скрыто до ответа",
+  "hide_placeholder": "скрытый до ответа текст",
+  "hide_locked_title": "Ответьте, чтобы увидеть этот текст",
+  "hide_locked_btn": "Ответить",
+  "code_copy": "Копировать",
+  "code_copied": "Скопировано"
  },
  "admin": {
   "site_text_i18n_title": "«{field}» на других языках",

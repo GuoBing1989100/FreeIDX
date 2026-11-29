@@ -40,7 +40,8 @@ import { banMessage } from '../../core/ban';
 import { associateAttachments } from '../attach/routes';
 import { localizeRemoteImages } from '../attach/remote';
 import { deleteThreadSeoHtml, generateThreadSeoHtml } from '../seo/generate';
-import { patchRuntime, redactPaidBlocks } from '../shared';
+import { markdownToHtml } from '@freeidx/shared';
+import { patchRuntime, redactHideBlocks, redactPaidBlocks, stripHideMarkers, stripPaidMarkers } from '../shared';
 import type { ApiT } from '../../core/i18n';
 
 export interface WriteDeps {
@@ -199,6 +200,33 @@ export function extractImageUrls(message: string): string {
   return out.join(',');
 }
 
+/** 付费段标记（与 shared.redactPaidBlocks 同口径） */
+const PAY_BLOCK_RE = /\[ttPay\][\s\S]*?\[\/ttPay\]/i;
+
+/** 付费帖在列表摘要里的占位说明（悬停/展开前也让读者知道内容被隐藏） */
+export const PAID_SUMMARY_NOTE = '（付费内容，购买后可见）';
+
+/**
+ * 列表反规范化数据的正文源：**付费主题必须先剥掉 [ttPay] 段**再抽摘要/图片组。
+ * 摘要与 image_urls 是写时定稿、随列表下发给所有人的纯文本，一旦从原始正文抽取，
+ * 未登录/未购者即可在首页读到付费段落（本函数是这道墙的唯一入口，勿在别处直接抽原文）。
+ */
+export function listSource(message: string, contentBuy: number): string {
+  const src = contentBuy > 0 ? redactPaidBlocks(message, false) : stripPaidMarkers(message);
+  /* 回复可见段同样与「读帖的人」相关，摘要列对所有人下发 → 一律剥离，只留免费部分 */
+  return stripHideMarkers(redactHideBlocks(src, false));
+}
+
+/** 列表摘要（thread_summary_word）：付费主题截断到留出占位说明的长度后再补说明 */
+export function summaryOf(message: string, contentBuy: number): string {
+  const body = extractSummary(listSource(message, contentBuy));
+  if (contentBuy > 0 && PAY_BLOCK_RE.test(message)) {
+    const head = body.slice(0, Math.max(0, SUMMARY_STORE_MAX - PAID_SUMMARY_NOTE.length - 1)).trim();
+    return head ? `${head} ${PAID_SUMMARY_NOTE}` : PAID_SUMMARY_NOTE;
+  }
+  return body;
+}
+
 /** 列表摘要存储上限（前台按配置再截断，此处留足余量） */
 const SUMMARY_STORE_MAX = 300;
 
@@ -340,8 +368,10 @@ export async function createThreadCore(
   // 2) 主题（content_buy 随创建同批写入；tags 仅接受后台定义的标签；image_urls ≤9 张）
   const lightCfg = parseLightConfig(await loadExtConfig(deps.cache, deps.db, LIGHT_EXT_ID));
   const tags = normalizeTags(draft.tags, new Set(lightCfg.tags.map((x) => x.name)));
-  const imageUrls = extractImageUrls(message);
-  const summary = extractSummary(message);
+  /* Markdown 主题：列表反规范化数据要从**渲染后的 HTML** 抽取（原文里没有 <img>，标题也没成块） */
+  const renderSrc = doctype === 2 ? markdownToHtml(message) : message;
+  const imageUrls = extractImageUrls(listSource(renderSrc, contentBuy));
+  const summary = summaryOf(renderSrc, contentBuy);
   /* 内容语言（写时定稿）：版块有效语言（自身绑定或继承父版块）非空则强制该语言，
      忽略用户选择与自动检测；否则显式选择优先，再否则按标题+正文自动检测。 */
   const lang = forumLangOf(ctx.forumlist, fid) || normalizeContentLang(draft.lang) || detectContentLang(`${subject} ${message}`);

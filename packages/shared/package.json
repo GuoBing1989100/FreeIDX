@@ -13,5 +13,8 @@
   },
   "devDependencies": {
     "typescript": "^5.9.2"
+  },
+  "dependencies": {
+    "marked": "^15.0.12"
   }
 }
