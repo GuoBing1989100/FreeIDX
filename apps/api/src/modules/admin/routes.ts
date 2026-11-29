@@ -32,6 +32,10 @@ const EDITABLE: readonly string[] = [
   'forum_orderby',
   'update_views_on',
   'upload_max_size',
+  /* 防灌水频率闸（秒，0=关闭）：发帖间隔 / 回帖间隔 / 同主题连续回帖间隔 */
+  'post_interval',
+  'reply_interval',
+  'reply_same_interval',
   'lang',
   'admin_lang',
   /* 积分奖励三键（本项目新增「积分」后台页；grantForPost 读 creditThread/Reply/DailyFirst） */
@@ -67,7 +71,15 @@ const I18N_KEYS = new Set([
 ]);
 
 /** 非负整数键（积分奖励值，0=关闭） */
-const INT_KEYS = new Set(['credit_thread', 'credit_reply', 'credit_daily_first', 'content_lang']);
+const INT_KEYS = new Set([
+  'credit_thread',
+  'credit_reply',
+  'credit_daily_first',
+  'content_lang',
+  'post_interval',
+  'reply_interval',
+  'reply_same_interval',
+]);
 const BOOL_KEYS = new Set([
   'user_create_on',
   'user_create_email_on',

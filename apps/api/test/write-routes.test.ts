@@ -10,6 +10,8 @@ const SETTING = JSON.stringify({
   runlevel: 5, sitename: 'FreeIDX', brief: 'b', url: 'http://localhost', kw: '', desc: '',
   user_create_on: 1, user_create_email_on: 0, user_resetpw_on: 1,
   forum_orderby: 0, update_views_on: 1, upload_max_size: 1048576, lang: 'zh-cn',
+  /* 频率闸在集成用例里关闭：同一用例会连续发多条 */
+  post_interval: 0, reply_interval: 0, reply_same_interval: 0,
 });
 
 // gid=1 管理组：全权限；LEVEL 组仅用于升组判定（本用例不触发升组）

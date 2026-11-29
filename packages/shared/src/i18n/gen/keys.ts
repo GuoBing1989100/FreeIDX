@@ -1369,6 +1369,12 @@ export type AdminKey =
   | 'setting_loading'
   | 'setting_logo'
   | 'setting_logo_hint'
+  | 'setting_post_interval'
+  | 'setting_post_interval_hint'
+  | 'setting_reply_interval'
+  | 'setting_reply_interval_hint'
+  | 'setting_reply_same_interval'
+  | 'setting_reply_same_interval_hint'
   | 'setting_save_success'
   | 'setting_site_desc'
   | 'setting_site_url'
@@ -1878,4 +1884,5 @@ export type ApiKey =
   | 'write.subjectTooLong'
   | 'write.threadClosed'
   | 'write.threadCreateFailed'
-  | 'write.threadCreated';
+  | 'write.threadCreated'
+  | 'write.tooFast';

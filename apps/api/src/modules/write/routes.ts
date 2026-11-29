@@ -22,6 +22,7 @@ import { CheckStatus, checkOrNot, hasSeeCheck } from '../../core/check';
 import { attachKeysByPid, attachKeysByTid, postPurgeStmts, purgeR2Objects, threadPurgeStmts } from '../../core/purge';
 import { ipToLong } from '../../core/auth/session';
 import { verifyTurnstile } from '../../core/turnstile';
+import { guardFlood } from './flood';
 import { revokeAffectedUids, revokeForPostDelete, threadRevokeEntries, upgradeGroupsByCredits } from '../../core/points';
 import { associateAttachments } from '../attach/routes';
 import { localizeRemoteImages } from '../attach/remote';
@@ -87,6 +88,8 @@ async function createThread(c: Ctx): Promise<Response> {
   const core: Core = { db: c.get('db'), cache: c.get('cache') };
   const actor = await requireLogin(core, c);
   const b = await readJson<CreateThreadReq>(c);
+  const st = await loadSetting(core.cache, core.db);
+  await guardFlood(core.cache, actor.viewer.uid, 'thread', st.postInterval, t);
   // 人机验证只存在于浏览器入口；MCP 入口用令牌档位 + 每分钟限流替代（extensions/mcp/auth.ts）
   if (!(await verifyTurnstile(c.env, b.turnstileToken, reqIp(c)))) throw new AppError(Code.CAPTCHA_FAILED, t('auth.captchaFailed'));
   const r = await createThreadCore(
@@ -118,6 +121,9 @@ async function createReply(c: Ctx): Promise<Response> {
   const actor = await requireLogin(core, c);
   const tid = intParam(c.req.param('tid'));
   const b = await readJson<CreatePostReq>(c);
+  const st = await loadSetting(core.cache, core.db);
+  await guardFlood(core.cache, actor.viewer.uid, 'reply', st.replyInterval, t);
+  await guardFlood(core.cache, actor.viewer.uid, `reply:${tid}`, st.replySameInterval, t);
   if (!(await verifyTurnstile(c.env, b.turnstileToken, reqIp(c)))) throw new AppError(Code.CAPTCHA_FAILED, t('auth.captchaFailed'));
   const r = await createReplyCore(
     await writeDeps(c),

@@ -124,6 +124,10 @@ export function SettingPage() {
       update_views_on: bool01(raw.update_views_on ?? 1),
       /* 缺省 1（开启、默认全部语言），与后端 loaders 的归一缺省同口径 */
       content_lang: num(raw.content_lang, 1),
+      /* 防灌水频率闸（秒，0=关闭） */
+      post_interval: num(raw.post_interval, 60),
+      reply_interval: num(raw.reply_interval, 20),
+      reply_same_interval: num(raw.reply_same_interval, 10),
       upload_max_size: num(raw.upload_max_size, 20 * 1024 * 1024),
       lang: str(raw.lang, 'en-us'),
       admin_lang: str(raw.admin_lang, str(raw.lang, 'en-us')),
@@ -599,6 +603,49 @@ export function SettingPage() {
               { value: 2, text: t('content_lang_mode_ui', '开启（默认跟随界面语言）') },
             ]}
             onChange={(v) => set('content_lang', Number(v))}
+          />
+        </SettingField>
+        {/* 防灌水频率闸：0=关闭对应限制 */}
+        <SettingField
+          label={t('setting_post_interval', '发帖间隔')}
+          htmlFor="s-post-interval"
+          hint={t('setting_post_interval_hint', '同一用户两次发帖最短间隔（秒），0 = 不限制；默认 60')}
+        >
+          <Input
+            id="s-post-interval"
+            type="number"
+            min={0}
+            step={1}
+            value={String(form.post_interval ?? 60)}
+            onChange={(e) => set('post_interval', Number(e.target.value))}
+          />
+        </SettingField>
+        <SettingField
+          label={t('setting_reply_interval', '回帖间隔')}
+          htmlFor="s-reply-interval"
+          hint={t('setting_reply_interval_hint', '同一用户两次回帖最短间隔（秒），0 = 不限制；默认 20')}
+        >
+          <Input
+            id="s-reply-interval"
+            type="number"
+            min={0}
+            step={1}
+            value={String(form.reply_interval ?? 20)}
+            onChange={(e) => set('reply_interval', Number(e.target.value))}
+          />
+        </SettingField>
+        <SettingField
+          label={t('setting_reply_same_interval', '同主题连回间隔')}
+          htmlFor="s-reply-same-interval"
+          hint={t('setting_reply_same_interval_hint', '同一用户在同一主题内连续回帖的最短间隔（秒），0 = 不限制；默认 10')}
+        >
+          <Input
+            id="s-reply-same-interval"
+            type="number"
+            min={0}
+            step={1}
+            value={String(form.reply_same_interval ?? 10)}
+            onChange={(e) => set('reply_same_interval', Number(e.target.value))}
           />
         </SettingField>
         <SettingField

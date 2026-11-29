@@ -339,6 +339,12 @@ export interface SiteSetting {
   forumOrderby: 0 | 1; // 0 顶贴时间 1 发帖时间
   updateViewsOn: boolean;
   uploadMaxSize: number;
+  /** 同用户两次发主题最小间隔（秒，0=不限） */
+  postInterval: number;
+  /** 同用户两次回帖最小间隔（秒，0=不限） */
+  replyInterval: number;
+  /** 同用户在同一主题连续回帖的最小间隔（秒，0=不限） */
+  replySameInterval: number;
   lang: string;
   /** 后台界面语言（后台设置 admin_lang，与前台站点 lang 相互独立；缺省回落 lang） */
   adminLang: string;

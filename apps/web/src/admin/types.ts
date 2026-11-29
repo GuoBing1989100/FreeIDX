@@ -471,6 +471,10 @@ export interface AdminSettingInput {
   forum_orderby?: number;
   update_views_on?: number;
   content_lang?: number;
+  /** 防灌水频率闸（秒，0=关闭） */
+  post_interval?: number;
+  reply_interval?: number;
+  reply_same_interval?: number;
   upload_max_size?: number;
   lang?: string;
   /** 后台界面语言（与前台站点 lang 相互独立；缺省回落 lang） */

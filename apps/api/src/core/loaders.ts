@@ -214,6 +214,10 @@ export async function loadSetting(cache: Cache, db: D1b): Promise<SiteSetting> {
       forumOrderby: raw.forum_orderby === 1 ? 1 : 0,
       updateViewsOn: !!raw.update_views_on,
       uploadMaxSize: Number(raw.upload_max_size ?? 20971520),
+      /* 防灌水频率闸（秒；缺省即推荐值，0 = 关闭该条限制） */
+      postInterval: Number(raw.post_interval ?? 60) || 0,
+      replyInterval: Number(raw.reply_interval ?? 20) || 0,
+      replySameInterval: Number(raw.reply_same_interval ?? 10) || 0,
       lang: String(raw.lang ?? 'en-us'),
       /* 后台界面语言（与前台站点语言相互独立；缺省跟随站点语言） */
       adminLang: String(raw.admin_lang ?? raw.lang ?? 'en-us'),
