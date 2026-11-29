@@ -421,7 +421,7 @@ export async function createThreadCore(
 
   await patchRuntime(deps, { threads: 1, todaythreads: 1 });
   /* 列表代际：游客首页/版块列表立刻换键（否则要等 60s+120s 的边缘缓存窗口） */
-  await bumpListEpoch(deps.env);
+  await bumpListEpoch(deps.cache);
   await deps.cache.del('forumlist');
   await associateAttachments({ db: deps.db, env: deps.env, uid: viewer.uid, tid, pid, isfirst: true, aids: attachAids });
   await emit(core, 'thread:created', { tid, fid, uid: viewer.uid });
@@ -562,7 +562,7 @@ export async function createReplyCore(
   await deps.db.batch(replyStmts);
 
   await patchRuntime(deps, { posts: 1, todayposts: 1 });
-  await bumpListEpoch(deps.env);
+  await bumpListEpoch(deps.cache);
   await deps.cache.del('forumlist');
   await deps.cache.del(`user:${viewer.uid}`);
   await associateAttachments({ db: deps.db, env: deps.env, uid: viewer.uid, tid, pid, isfirst: false, aids: attachAids });

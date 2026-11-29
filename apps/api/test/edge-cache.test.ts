@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { app } from '../src/index';
 import { l0Clear } from '../src/core/cache';
 import { API_TTL, bumpListEpoch } from '../src/core/cache/edge';
+import { Cache } from '../src/core/cache';
 import { fakeAssets, fakeCaches, fakeD1Sql, fakeKv, fakeR2, type SqlRule } from './helpers/fake-d1';
 
 const SETTING = JSON.stringify({
@@ -654,7 +655,7 @@ describe('边缘缓存：列表代际（写后即时可见）', () => {
     expect(second.res.headers.get('x-edge-cache')).toBe('HIT');
 
     // 模拟发帖：write 路径 bumpListEpoch 写新代际
-    await bumpListEpoch(source.env as never);
+    await bumpListEpoch(new Cache(source.env as never, (source.env as unknown as { DB: never }).DB));
 
     const third = await hit('/api/threads', {}, source);
     expect(third.res.headers.get('x-edge-cache')).toBe('MISS');

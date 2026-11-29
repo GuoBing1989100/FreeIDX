@@ -46,6 +46,13 @@ const KEY_POLICIES: Record<string, KeyPolicy> = {
   runtime: { ttl: 10, layers: ['L0', 'L2'] },
 
   /**
+   * 主题列表边缘缓存的代际号（cache/edge.ts 的 LIST_EPOCH_KEY）：
+   * 写路径 set → 列表缓存键换代。L0 5s（各 isolate 每 5s 最多读一次 L2），L2(D1) 是强一致权威值，
+   * 不用 KV：KV 最终一致，跨节点可能陈旧数十秒，做不到「发帖后立刻可见」。
+   */
+  'edge:list-epoch': { ttl: 5, layers: ['L0', 'L2'] },
+
+  /**
    * 在线人数（bootstrap 随下发）：COUNT(bbs_session) 是全表扫描，而登录用户的 bootstrap
    * 不吃边缘缓存（响应含 me），此前每次刷新都真打一遍。
    * 「当前在线」容忍 ±30s（与 touchSession 的 60s 刷新节流同量级），故只挂 L0：

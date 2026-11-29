@@ -73,7 +73,7 @@ export async function purgeThread(
   }
   /* 被拒绝主题打回时已扣过计数：真删不再重复扣 runtime，否则首页「主题总数」负漂 */
   if (counted) await patchRuntime({ db, cache }, { threads: -1 });
-  else await bumpListEpoch(c.env);
+  else await bumpListEpoch(cache);
   await cache.del('forumlist');
   await scheduleSeo({ db, cache }, c, tid, 'del');
   purgeR2Objects(c.env, await getExecCtx(c), attachKeys);
@@ -136,7 +136,7 @@ export function checkRoutes(): Hono<ReadEnv> {
           await patchRuntime({ db, cache }, createdToday ? { threads: delta, todaythreads: delta } : { threads: delta });
         }
         /* 通过/打回直接决定列表能否看到这条：立即推进代际，不等边缘缓存窗口 */
-        await bumpListEpoch(c.env);
+        await bumpListEpoch(cache);
       }
     } else if (act === 1) {
       // 回帖：check_set_post_check（仅 isfirst=0；opt=-2 → 真删）
@@ -198,7 +198,7 @@ export function checkRoutes(): Hono<ReadEnv> {
           stmts.push(db.prepare('UPDATE bbs_thread SET posts = MAX(0, posts - 1) WHERE tid = ?').bind(p.tid) as unknown as Stmt);
         }
         await db.batch(stmts);
-        if (opt === 1) await bumpListEpoch(c.env);
+        if (opt === 1) await bumpListEpoch(cache);
       }
     } else {
       // 用户：check_set_user_check（opt=-2 → user_delete 级联）

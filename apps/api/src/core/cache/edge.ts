@@ -146,46 +146,48 @@ function bucket(): Bucket | null {
  * 背景：边缘缓存键只有 URL，而 Workers 内没有全网主动失效（cache.delete 只清本机柜）。
  * 键固定时，游客要等 TTL(60s) + 陈旧窗口(120s) 才能看到新帖 —— 站长后台看得到、前台却「没发出去」。
  * 做法：把代际号编进缓存键（`fi-ep`）：
- *   - 代际号存 KV（`edge:list-epoch`，全局可见），发帖/回帖/编辑/审核后写一个时间戳；
- *   - 本 isolate 记住该值 5s（`epochMemo`），把 KV 读摊到「每 5 秒一次」而不是每请求一次；
+ *   - 代际号存 D1 `bbs_cache`（L2，强一致）+ 本 isolate L0 5s，不用 KV
+ *     （KV 读是最终一致、跨节点可能陈旧数十秒，用它做「即时可见」会失真）；
+ *   - 发帖/回帖/编辑/审核后写新时间戳：本节点立刻换键，其它节点最迟 5s（L0 过期重读 L2）跟上；
  *   - 换键 = 旧副本自然作废，不枚举 URL、不依赖 cache.delete；旧条目按自身 TTL 过期。
- * 代价：跨边缘节点的可见延迟 ≈ 一个 memo 窗口（≤5s），且不产生任何 D1 查询
- * （守住「边缘缓存命中 = D1 零查询」的承诺；KV 读失败按 0 处理，只影响新鲜度不影响正确性）。
+ * 代价：每个 isolate 每 5 秒最多 1 次 D1 读，列表请求本身仍是边缘命中（D1 不做列表查询）；
+ * 缓存读写失败一律 fail-soft，退回代际 0（只影响新鲜度，不影响正确性）。
  */
 const LIST_PATH: ReadonlyArray<RegExp> = [/^\/api\/threads$/, /^\/api\/forums\/\d+\/threads$/];
 const LIST_EPOCH_KEY = 'edge:list-epoch';
-/** 本 isolate 的代际值短存：5s 内的列表请求零 KV 读 */
-const EPOCH_MEMO_MS = 5_000;
-let epochMemo: { v: string; exp: number } | null = null;
-/** 上次写 KV 的时间：KV 同键每秒只能写一次，窗口内的连续发帖只更新本机代际 */
-let lastBumpAt = 0;
 
-/** 列表接口的当前代际（非列表接口恒为 0，不读 KV）；读失败退回 0，不影响正确性 */
-async function listEpochOf(env: Partial<Env> | undefined, path: string): Promise<number> {
-  if (!env?.CACHE || !LIST_PATH.some((re) => re.test(path))) return 0;
-  const now = Date.now();
-  if (epochMemo && epochMemo.exp > now) return Number(epochMemo.v) || 0;
-  let v = '0';
-  try {
-    v = (await env.CACHE.get(LIST_EPOCH_KEY)) ?? '0';
-  } catch {
-    v = '0';
-  }
-  epochMemo = { v, exp: now + EPOCH_MEMO_MS };
-  return Number(v) || 0;
+/** 是否为列表类接口（决定缓存键是否带代际参数） */
+export function isListPath(path: string): boolean {
+  return LIST_PATH.some((re) => re.test(path));
 }
 
-/** 列表内容已变化（发帖/回帖/编辑/审核/删除）：推进代际号，让所有边缘节点尽快换缓存键 */
-export async function bumpListEpoch(env: Partial<Env> | undefined): Promise<void> {
-  if (!env?.CACHE) return;
-  const now = Date.now();
-  const ts = String(now);
-  /* 本 isolate 立刻换键；其它节点最迟一个 EPOCH_MEMO_MS 窗口后跟上 */
-  epochMemo = { v: ts, exp: now + EPOCH_MEMO_MS };
-  if (now - lastBumpAt < 1_000) return; // KV 同键 1 次/秒：连发时省略写，其它节点最多晚一个 memo 窗口
-  lastBumpAt = now;
+/** 本 isolate 的代际号短存：5s 内零读；负值（代际尚未建立）也缓存，避免每次列表请求都打一次 D1 */
+const EPOCH_MEMO_MS = 5000;
+let epochMemo: { v: number; at: number } | null = null;
+
+/** 列表接口的当前代际（非列表接口恒为 0，不读缓存） */
+async function listEpochOf(cache: CacheLike | undefined, path: string): Promise<number> {
+  if (!cache || !isListPath(path)) return 0;
+  if (epochMemo && Date.now() - epochMemo.at < EPOCH_MEMO_MS) return epochMemo.v;
   try {
-    await env.CACHE.put(LIST_EPOCH_KEY, ts, { expirationTtl: 86_400 });
+    const v = Number((await cache.get<number>(LIST_EPOCH_KEY)) ?? 0) || 0;
+    epochMemo = { v, at: Date.now() };
+    return v;
+  } catch {
+    epochMemo = { v: 0, at: Date.now() };
+    return 0;
+  }
+}
+
+type CacheLike = { get<T>(key: string): Promise<T | null>; set<T>(key: string, value: T): Promise<void> };
+
+/** 列表内容已变化（发帖/回帖/编辑/审核/删除）：推进代际号，让所有边缘节点换缓存键 */
+export async function bumpListEpoch(cache: CacheLike | undefined): Promise<void> {
+  if (!cache) return;
+  try {
+    const v = Date.now();
+    epochMemo = { v, at: Date.now() };
+    await cache.set(LIST_EPOCH_KEY, v);
   } catch (e) {
     console.warn('[cache] bump list epoch failed:', e instanceof Error ? e.message : e);
   }
@@ -197,15 +199,17 @@ export async function bumpListEpoch(env: Partial<Env> | undefined): Promise<void
  * `fi-lang`：API 响应内容会随语言协商而不同（i18n 中间件：cookie 偏好 > 浏览器 Accept-Language），
  * 故把协商出的语言编进键，避免不同语言用户互串缓存副本；两者都未命中共用缺省键。
  */
-function keyUrl(url: string, ua: UaClass, lang?: string, epoch = 0): string {
+function keyUrl(url: string, ua: UaClass, lang?: string, epoch: number | null = null): string {
   const u = new URL(url);
   u.searchParams.set('fi-ua', ua);
   if (lang) u.searchParams.set('fi-lang', lang);
-  if (epoch) u.searchParams.set('fi-ep', String(epoch));
+  // 列表接口始终带 `fi-ep`（0 也带）：否则「代际尚未建立」时用的无参旧键，
+  // 会把上线前缓存的旧副本继续命中，看起来就像「改了以后新帖不显示」。
+  if (epoch !== null) u.searchParams.set('fi-ep', String(epoch));
   return u.toString();
 }
 
-function keyRequest(url: string, ua: UaClass, lang?: string, variant?: 'stale', epoch = 0): Request {
+function keyRequest(url: string, ua: UaClass, lang?: string, variant?: 'stale', epoch: number | null = null): Request {
   const u = new URL(keyUrl(url, ua, lang, epoch));
   if (variant) u.searchParams.set('fi-sw', variant);
   return new Request(u.toString(), { method: 'GET' });
@@ -427,7 +431,7 @@ export function edgeCache() {
       const isRevalidate = c.req.header('x-fi-revalidate') === '1';
       const swrWindow = binary ? undefined : SWR_STALE.find(([re]) => re.test(c.req.path))?.[1];
       /* 列表接口：代际号进键（写后立刻换键）。其余接口恒为 0，不多读一次缓存 */
-      const epoch = await listEpochOf(c.env, c.req.path);
+      const epoch = isListPath(c.req.path) ? await listEpochOf(c.get('cache'), c.req.path) : null;
       const key = keyRequest(raw.url, ua, lang, undefined, epoch);
       const hit = await b.match(key);
       if (hit) {

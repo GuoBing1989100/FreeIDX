@@ -282,7 +282,7 @@ async function updatePost(c: Ctx): Promise<Response> {
 
   await core.db.batch(batchStmts);
   /* 标题/摘要/价格/审核态都可能变：推进列表代际，游客列表立刻换新副本 */
-  await bumpListEpoch(c.env);
+  await bumpListEpoch(core.cache);
   if (movedForum) await core.cache.del('forumlist');
   await associateAttachments({ db: core.db, env: c.env, uid: viewer.uid, tid, pid, isfirst, aids: attachAids });
   await emit(core, 'post:updated', { pid, tid, uid: Number(post.uid) });
@@ -346,7 +346,7 @@ async function deletePost(c: Ctx): Promise<Response> {
       await emit(core, 'user:group-changed', { uid: up.uid, oldGid: up.oldGid, newGid: up.newGid });
     }
     if (counted) await patchRuntime(core, { threads: -1 });
-    else await bumpListEpoch(c.env);
+    else await bumpListEpoch(core.cache);
     await core.cache.del('forumlist');
     await emit(core, 'post:deleted', { pid, tid, uid: postUid });
     await emit(core, 'thread:deleted', { tid, fid });
