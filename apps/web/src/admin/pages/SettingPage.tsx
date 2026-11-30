@@ -31,6 +31,7 @@ import {
 } from '../api';
 import type { AdminSettingInput, AdminSettingMap } from '../types';
 import { buildFaviconPayload } from '../favicon-payload';
+import { buildLogoDataUrl } from '../logo-payload';
 import { useAdminT } from '../t';
 import { NameI18nModal } from '../NameI18nModal';
 import { useAdminAction } from '../use-action';
@@ -216,13 +217,9 @@ export function SettingPage() {
            不再让每个首访用户下载原图（见 admin/favicon-payload.ts） */
         setFaviconUrl((await uploadSiteFavicon(await buildFaviconPayload(file))).favicon_url);
       } else {
-        const data = await new Promise<string>((resolve, reject) => {
-          const fr = new FileReader();
-          fr.onload = () => resolve(String(fr.result));
-          fr.onerror = () => reject(new Error(t('forum_icon_read_err', '图片读取失败')));
-          fr.readAsDataURL(file);
-        });
-        setLogoUrl((await uploadSiteLogo(data)).logo_url);
+        /* 先在浏览器里等比缩到 96px 高：原图直传会让每次刷新都下载上百 KB（实测 116KB/1.3s），
+           顶栏却只按 42px 显示，是"刷新先闪旧字标"的另一半原因（见 admin/logo-payload.ts） */
+        setLogoUrl((await uploadSiteLogo(await buildLogoDataUrl(file))).logo_url);
       }
       setIconMsg('');
       await refresh(); // 顶栏 logo / 标签页 favicon 读全局 setting，同步刷新

@@ -7,6 +7,7 @@
  */
 import defaultLogo from '../assets/brand-wordmark.svg';
 import { cx } from '../lib/cx';
+import { getBrandSnapshot } from '../store/auth';
 
 export function SiteLogo({
   setting,
@@ -15,7 +16,8 @@ export function SiteLogo({
   setting?: { logo_url?: string | null; sitename?: string | null } | null;
   className?: string;
 }) {
-  const uploaded = String(setting?.logo_url ?? '').trim();
+  // bootstrap 回来前 setting 为 null：先用本地品牌快照，避免刷新时闪一下内置字标
+  const uploaded = String(setting?.logo_url ?? getBrandSnapshot()?.logoUrl ?? '').trim();
   return (
     <img
       src={uploaded || defaultLogo}

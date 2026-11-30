@@ -57,6 +57,75 @@ function writeNavSnapshot(forumlist: ForumNode[], grouplist: GroupRow[]): void {
   }
 }
 
+/**
+ * 品牌快照（localStorage）：logo / favicon / 站点名——首帧就要用，等不到 bootstrap。
+ *
+ * 为什么需要：SiteLogo 拿不到 setting 时渲染内置字标，于是每次刷新顶栏先闪一下
+ * 「FreeIDX」源码字标，bootstrap 回来才换成后台上传的 logo（用户看到的就是"刷新变回原版 LOGO"）。
+ * 这三项都是站点公开信息（游客也拿得到、改得极低频），同步持久化后首帧直接是正确 logo。
+ * TTL 7 天，超期按无快照处理；后台改 logo 后下一次 bootstrap 立即覆盖。
+ */
+const BRAND_SNAPSHOT_KEY = 'freeidx:brand-snapshot';
+const BRAND_SNAPSHOT_TTL = 7 * 86400;
+
+export interface BrandSnapshot {
+  sitename: string;
+  logoUrl: string;
+  faviconUrl: string;
+}
+
+function readBrandSnapshot(): BrandSnapshot | null {
+  try {
+    const raw = localStorage.getItem(BRAND_SNAPSHOT_KEY);
+    if (!raw) return null;
+    const s = JSON.parse(raw) as { v?: number; ts?: number; sitename?: string; logoUrl?: string; faviconUrl?: string };
+    if (s?.v !== 1) return null;
+    const age = Math.floor(Date.now() / 1000) - Number(s.ts ?? 0);
+    if (!Number.isFinite(age) || age < 0 || age > BRAND_SNAPSHOT_TTL) return null;
+    return { sitename: String(s.sitename ?? ''), logoUrl: String(s.logoUrl ?? ''), faviconUrl: String(s.faviconUrl ?? '') };
+  } catch {
+    return null;
+  }
+}
+
+function writeBrandSnapshot(setting: { sitename?: string; logo_url?: string | null; favicon_url?: string | null }): void {
+  try {
+    localStorage.setItem(
+      BRAND_SNAPSHOT_KEY,
+      JSON.stringify({
+        v: 1,
+        ts: Math.floor(Date.now() / 1000),
+        sitename: String(setting.sitename ?? ''),
+        logoUrl: String(setting.logo_url ?? ''),
+        faviconUrl: String(setting.favicon_url ?? ''),
+      }),
+    );
+  } catch {
+    /* 写入失败只是下次首帧少一层兜底，不影响功能 */
+  }
+}
+
+/**
+ * 壳页注入的品牌（Worker injectShell 写 window.__FI_BRAND__）：首次访问、无本地快照时也零闪。
+ * 优先级：壳页注入 > 本地快照 > 内置字标。
+ */
+function readInjectedBrand(): BrandSnapshot | null {
+  try {
+    const b = (window as unknown as { __FI_BRAND__?: { sitename?: string; logo?: string } }).__FI_BRAND__;
+    if (!b || (!b.logo && !b.sitename)) return null;
+    return { sitename: String(b.sitename ?? ''), logoUrl: String(b.logo ?? ''), faviconUrl: '' };
+  } catch {
+    return null;
+  }
+}
+
+const brandSnapshot = readInjectedBrand() ?? readBrandSnapshot();
+
+/** 首帧可用的品牌信息：bootstrap 未回来时给 SiteLogo / favicon 用，避免闪回内置字标 */
+export function getBrandSnapshot(): BrandSnapshot | null {
+  return brandSnapshot;
+}
+
 /** 模块求值期同步读取（main.tsx 在 render 前 import 本模块 → 首帧即可用） */
 const navSnapshot = readNavSnapshot();
 
@@ -163,6 +232,8 @@ export const useAuth = create<AuthState>((set, get) => ({
         });
         // 回填版块树快照：下次首帧（含刷新/新开标签）左栏直接出内容，不再等 bootstrap
         writeNavSnapshot(d.forumlist ?? [], d.grouplist ?? []);
+        // 回填品牌快照：下次刷新首帧直接是后台上传的 logo / favicon，不再闪内置字标
+        writeBrandSnapshot(d.setting ?? {});
       } catch (e) {
         // 原始错误只在这里能看到：超时（ApiTimeoutError）、断网（TypeError）与服务端 5xx
         // 都可能是同一条「系统繁忙」之外的现场信息，控制台留痕便于用户/站长自查

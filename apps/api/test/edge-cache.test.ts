@@ -599,6 +599,15 @@ describe('边缘缓存：SPA 壳 HTML（人类页面导航）', () => {
     expect(html).toContain('<link rel="icon" href="/files/site/favicon.png?v=1">');
   });
 
+  /* 刷新时顶栏先闪一下内置「FreeIDX」字标，是前端等 bootstrap 才拿到 logo 的副作用。
+     壳页把站点名 + 后台上传的 logo 内联下发，前端首帧就能画对（首次访问也零闪）。 */
+  it('壳页注入品牌：站点名 + logo_url（前端首帧直接用，不必等 bootstrap）', async () => {
+    const env = envWithSetting({ sitename: 'Dog区', logo_url: '/files/site/logo-abc.png?v=7' });
+    const html = await (await hit('/', {}, env as never)).res.text();
+    const boot = /<script>(window\.__FI_THEME__[\s\S]*?)<\/script>/.exec(html)?.[1] ?? '';
+    expect(boot).toContain('window.__FI_BRAND__={"sitename":"Dog区","logo":"/files/site/logo-abc.png?v=7"}');
+  });
+
   it('favicon 多尺寸：标签页只取 32×32，另派生 192 与 apple-touch-icon（同一版本号）', async () => {
     const env = envWithSetting({ favicon_url: '/files/site/favicon-32.png?v=99' });
     const html = await (await hit('/', {}, env as never)).res.text();

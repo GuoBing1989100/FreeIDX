@@ -6,7 +6,7 @@
 import { Link, Route, Routes, useLocation } from 'react-router';
 import { Suspense, useEffect, useMemo, type ReactNode } from 'react';
 import { useT } from './lib/i18n';
-import { useAuth } from './store/auth';
+import { getBrandSnapshot, useAuth } from './store/auth';
 import { detectDevice } from './lib/device';
 import { Icon } from './components/icons';
 import { PageLoading } from './components/PageLoading';
@@ -155,7 +155,9 @@ export function App() {
   const { pathname } = useLocation();
   /* 浏览器标签页图标：后台「基础设置」上传的 favicon（全局 setting 下发，前后台路由共用本组件）。
      index.html 里不预置 link，上传前保持无图标现状，上传后动态注入/更新。 */
-  const faviconUrl = useAuth((s) => s.setting?.favicon_url);
+  const settingFavicon = useAuth((s) => s.setting?.favicon_url);
+  /* bootstrap 未回来时用本地品牌快照兜底：否则每次刷新标签页图标先回到无图标/默认态 */
+  const faviconUrl = settingFavicon || getBrandSnapshot()?.faviconUrl;
   useEffect(() => {
     if (!faviconUrl) return;
     let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');

@@ -363,7 +363,15 @@ async function injectShell(
   res: Response,
   themeId: string,
   siteLang: string,
-  site: { title: string; description: string; favicon?: string; contentLang?: number } | null = null,
+  site: {
+    title: string;
+    description: string;
+    favicon?: string;
+    contentLang?: number;
+    /** 站点名与后台上传 logo：随壳页下发，前端首帧就能画对 logo，不必等 bootstrap */
+    sitename?: string;
+    logo?: string;
+  } | null = null,
   preloadHtml = '',
 ): Promise<Response> {
   try {
@@ -384,6 +392,8 @@ async function injectShell(
       `<script>window.__FI_THEME__=${JSON.stringify(themeId)};` +
       `window.__FI_LANG__=${JSON.stringify(siteLang)};` +
       `window.__FI_CONTENT_LANG_MODE__=${JSON.stringify(contentLangMode)};` +
+      /* 品牌：首帧 logo / 站点名。未注入时前端回落到本地快照，再回落到内置字标 */
+      `window.__FI_BRAND__=${JSON.stringify({ sitename: site?.sitename ?? '', logo: site?.logo ?? '' })};` +
       `var FI_L=${JSON.stringify(AVAILABLE_LOCALES)};` +
       `function fiM(a){for(var i=0;i<a.length;i++){var t=String(a[i]||"").toLowerCase().replace(/_/g,"-");` +
       `if(!t)continue;if(FI_L.indexOf(t)>=0)return t;var b=t.split("-")[0];` +
@@ -414,6 +424,9 @@ async function injectShell(
            * 不必等 JS 启动后由 App.tsx 再设。爬虫侧 prerender 同一口径（seo/core.ts）。
            * 多尺寸派生见 core/fmt.ts 的 iconLinkTags：标签页只取 32×32，避免下载数百 KB 原图。 */
           site.favicon ? iconLinkTags(site.favicon) : '',
+          /* 顶栏 logo 预载：logo 是刷新首屏第一眼看到的东西，元数据下发后立刻开始下载，
+           * 不必等 JS 解析完、bootstrap 回来才发起请求（曾被用户描述为"刷新先闪原版字标"） */
+          site.logo ? `<link rel="preload" as="image" href="${escAttr(String(site.logo))}">` : '',
           site.description ? `<meta name="description" content="${escAttr(site.description)}">` : '',
           `<meta property="og:type" content="website">`,
           `<meta property="og:title" content="${escAttr(site.title)}">`,
@@ -543,6 +556,8 @@ app.notFound(async (c) => {
           favicon: site.favicon_url ? String(site.favicon_url) : '',
           /* 内容语言默认筛选模式：让前端首帧就能算出列表的 ?lang=，不必等 bootstrap */
           contentLang: Number(site.contentLang ?? 0),
+          sitename: String(site.sitename ?? ''),
+          logo: site.logo_url ? String(site.logo_url) : '',
         }
       : null,
     preloadHtml,
