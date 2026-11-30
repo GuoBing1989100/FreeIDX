@@ -54,10 +54,11 @@ type Section = 'profile' | 'threads' | 'replies' | 'drafts' | 'favorites' | 'lik
 const AVATAR_PRESETS = Array.from({ length: 57 }, (_v, i) => `/avatars/${i}.png`);
 
 /** 移动端横向菜单按钮（<lg；财富管理合并积分/交易/记录） */
-const MOBILE_NAV: { to: string; key: 'profile_short' | 'post' | 'my_replies' | 'credits_label' | 'ranking_short' | 'favorites_short' | 'messages_short' | 'verify_short' | 'my_follow' | 'my_likes'; match: (s: Section) => boolean }[] = [
+const MOBILE_NAV: { to: string; key: 'profile_short' | 'post' | 'my_replies' | 'credits_label' | 'ranking_short' | 'favorites_short' | 'messages_short' | 'verify_short' | 'my_follow' | 'my_likes' | 'my_drafts'; match: (s: Section) => boolean }[] = [
   { to: '/me', key: 'profile_short', match: (s) => s === 'profile' },
   { to: '/me?s=threads', key: 'post', match: (s) => s === 'threads' },
   { to: '/me?s=replies', key: 'my_replies', match: (s) => s === 'replies' },
+  { to: '/me?s=drafts', key: 'my_drafts', match: (s) => s === 'drafts' },
   { to: '/me?s=credits', key: 'credits_label', match: (s) => s === 'credits' || s === 'points' || s === 'trade' || s === 'record' },
   { to: '/me?s=ranklist', key: 'ranking_short', match: (s) => s === 'ranklist' },
   { to: '/me?s=favorites', key: 'favorites_short', match: (s) => s === 'favorites' },
