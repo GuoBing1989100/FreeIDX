@@ -185,6 +185,9 @@ async function updatePost(c: Ctx): Promise<Response> {
   const attachAids = [...(b.attachAids ?? []), ...localized.aids];
 
   const doctype = Number(b.doctype ?? 0);
+  /* 与创建同口径：doctype>10 是未知编辑器（0 传统 / 1 富文本 / 2 Markdown），落库后渲染层无法降级，
+     且列表/摘要抽取都按 doctype 分支——非法值会让正文以错误形态呈现（创建侧早有此闸门，编辑侧漏了）。 */
+  if (!Number.isFinite(doctype) || doctype > 10) throw new AppError(Code.VALIDATION_ERROR, t('write.doctypeUnsupported'));
   const fmt = postMessageFmt({ message, doctype, quotepid: 0 }, viewer.gid);
 
   const batchStmts: Stmt[] = [

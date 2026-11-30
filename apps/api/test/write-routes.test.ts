@@ -278,6 +278,16 @@ describe('内容写接口集成（T2-6 DoD）', () => {
     expect(upd?.params).toEqual(['ja', 9]);
   });
 
+  it('编辑：doctype 越界（>10）→ VALIDATION_ERROR，且不落库', async () => {
+    const rules = baseRules();
+    const pr = rules.find((x) => /SELECT pid,tid,uid,isfirst FROM bbs_post WHERE pid/.test(x.test.source));
+    if (pr) pr.first = (p: readonly unknown[]) => ({ pid: Number(p[0]), tid: 9, uid: 1, isfirst: 0 });
+    const r = makeEnv(rules);
+    const res = await app.request('/api/posts/100', { method: 'PUT', headers: authed(r), body: JSON.stringify({ message: '编辑正文', doctype: 99 }) }, r.env as never);
+    expect((await jsonOf(res)).code).toBe(Code.VALIDATION_ERROR);
+    expect(r.calls.some((c) => /UPDATE bbs_post SET doctype/.test(c.sql))).toBe(false);
+  });
+
   it('编辑：非版主且主题已关闭 → 拒绝', async () => {
     const rules = baseRules();
     rules.find((x) => /FROM bbs_thread WHERE tid/.test(x.test.source))!.first = () => threadRow({ closed: 1 });

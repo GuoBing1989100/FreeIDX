@@ -247,20 +247,21 @@ export function UserListPage() {
         <div className="min-h-px flex-1">
           <Table
             flush
-            minWidth="min-w-[1060px]"
+            minWidth="min-w-[1170px]"
             head={[
               t('check_all', '全选'),
               'ID：',
               t('email', '邮箱'),
               t('username', '用户名'),
               t('user_group', '用户组'),
+              t('user_title_label', '称号'),
               t('ban_status', '状态'),
               t('admin_user_reg_time', '注册时间'),
               t('admin_user_last_login_time', '最近登录时间'),
               t('create_ip', '创建 IP'),
               t('operation', '操作'),
             ]}
-            headCls={['w-[60px] text-center', 'w-[50px]', 'w-[150px]', 'w-[150px]', 'w-[100px]', 'w-[110px]', 'w-[100px]', 'w-[130px]', 'w-[100px]', 'w-[60px]']}
+            headCls={['w-[60px] text-center', 'w-[50px]', 'w-[150px]', 'w-[150px]', 'w-[100px]', 'w-[110px]', 'w-[110px]', 'w-[100px]', 'w-[130px]', 'w-[100px]', 'w-[60px]']}
           >
             {rows.map((r) => (
               <UserRow
@@ -391,6 +392,9 @@ function UserRow({
         {manage && <Icon name="shield" className="ml-[.5rem] inline size-[1em] align-[-.125em]" />}
       </td>
       <td>{groupName}</td>
+      <td className="break-all">
+        {row.title?.trim() ? <span className="text-[#a97516]">{row.title}</span> : <span className="text-muted">—</span>}
+      </td>
       <td>
         <BanBadge scope={row.ban_scope} until={row.ban_until} />
       </td>

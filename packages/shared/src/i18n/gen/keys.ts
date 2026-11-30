@@ -1535,6 +1535,7 @@ export type ApiKey =
   | 'admin.iconUpdated'
   | 'admin.idInvalid'
   | 'admin.idsInvalid'
+  | 'admin.lastAdminProtected'
   | 'admin.limitInvalid'
   | 'admin.maintNeedScan'
   | 'admin.maintR2Unavailable'

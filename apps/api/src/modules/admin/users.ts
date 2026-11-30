@@ -165,17 +165,33 @@ export function adminUserRoutes(): Hono<ReadEnv> {
       const gid = Number(b.gid);
       if (!Number.isInteger(gid)) throw new AppError(Code.VALIDATION_ERROR, t('admin.groupInvalid'));
       if (gid !== Number(old.gid)) {
+        // 目标用户组必须存在：否则改出 gid 指向不存在组的用户（与建号同口径），该用户前台的权限面全空
+        const grp = await db.prepare<{ gid: number }>('SELECT gid FROM bbs_group WHERE gid = ?').bind(gid).first<{ gid: number }>();
+        if (!grp) throw new AppError(Code.NOT_FOUND, t('common.groupNotFound'));
+        /* 最后一名管理员保护：管理员把自己（或唯一同僚）降成普通组后，adminGuard 会按实时 gid 立刻
+           拒绝全部 /api/admin/*，后台自此永久锁死（只能改库恢复）。删除有 gid=1 保护，降级必须有同款闸门：
+           至少仍存在另一名 gid=1 用户才允许这次降级。 */
+        if (Number(old.gid) === GroupId.ADMIN && gid !== GroupId.ADMIN) {
+          const peers = await db
+            .prepare<{ c: number }>('SELECT COUNT(*) AS c FROM bbs_user WHERE gid = ? AND uid <> ?')
+            .bind(GroupId.ADMIN, uid)
+            .first<{ c: number }>();
+          if (Number(peers?.c ?? 0) === 0) {
+            throw new AppError(Code.NO_PERMISSION, t('admin.lastAdminProtected'));
+          }
+        }
         set.push('gid = ?');
         vals.push(gid);
       }
     }
     if ('title' in b) {
-      /* 自定义称号：纯展示文案，公开接口下发。限 12 字并剥掉换行/控制字符，
-         避免被当成第二行签名撑破用户卡（空串 = 清除称号）。 */
-      const title = String(b.title ?? '')
+      /* 自定义称号：纯展示文案，公开接口下发。剥掉换行/控制字符（避免被当成第二行签名撑破用户卡），
+         并按 **Unicode 码点** 截断到 24 个字符——String.slice 按 UTF-16 码元切，会把 emoji / 组合字符
+         劈成孤立代理对，前台渲染成「�」（空串 = 清除称号）。 */
+      const raw = String(b.title ?? '')
         .replace(/[\u0000-\u001f\u007f\s]+/g, ' ')
-        .trim()
-        .slice(0, 24);
+        .trim();
+      const title = [...raw].slice(0, 24).join('').trim();
       set.push('title = ?');
       vals.push(title);
     }

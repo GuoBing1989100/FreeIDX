@@ -112,6 +112,54 @@ describe('用户管理（T3-6）', () => {
     expect(JSON.parse(String(enqueue?.params[1] ?? '[]'))).toEqual([{ uid: 5, cursor: 0 }]);
   });
 
+  it('PUT：称号剥换行 + 按码点截断（emoji 不被劈成半个代理对）', async () => {
+    const { env, calls } = makeEnv();
+    const raw = '元老\n👨‍👩‍👧 ' + '甲'.repeat(30);
+    const res = await app.request('/api/admin/users/5', { method: 'PUT', headers: wh(await token()), body: JSON.stringify({ title: raw }) }, env);
+    expect((await jsonOf(res)).code).toBe(Code.OK);
+    const upd = calls.find((c) => /UPDATE bbs_user SET title = \? WHERE uid = \?/.test(c.sql));
+    const val = String(upd?.params[0] ?? '');
+    // 换行被折成空格，长度按码点（[...str]）计 24
+    expect(val).not.toMatch(/[\n\r]/);
+    expect([...val].length).toBeLessThanOrEqual(24);
+    // 不得出现孤立代理对（会被前台渲染成 �）
+    expect(val).toBe([...val].join(''));
+    expect(/[\uD800-\uDBFF]$/.test(val)).toBe(false);
+  });
+
+  it('PUT：唯一管理员降级 → NO_PERMISSION（防后台永久锁死）', async () => {
+    const rs = baseRules();
+    // 目标用户 uid=9 当前是管理员（gid=1）
+    rs.find((r) => r.test.source.startsWith('SELECT uid,gid,email,username,ok FROM bbs_user'))!.first = {
+      uid: 9,
+      gid: 1,
+      email: 'old@x.c',
+      username: 'oldname',
+      ok: 1,
+    };
+    // 具体规则必须排在计数规则（SELECT COUNT(*) AS c FROM bbs_user）之前
+    rs.unshift({ test: /SELECT COUNT\(\*\) AS c FROM bbs_user WHERE gid = \? AND uid <> \?/, first: { c: 0 } });
+    const { env, calls } = makeEnv(rs);
+    const res = await app.request('/api/admin/users/9', { method: 'PUT', headers: wh(await token()), body: JSON.stringify({ gid: 101 }) }, env);
+    expect((await jsonOf(res)).code).toBe(Code.NO_PERMISSION);
+    expect(calls.some((c) => /UPDATE bbs_user SET/.test(c.sql))).toBe(false);
+  });
+
+  it('PUT：还有另一名管理员时允许降级', async () => {
+    const rs = baseRules();
+    rs.find((r) => r.test.source.startsWith('SELECT uid,gid,email,username,ok FROM bbs_user'))!.first = {
+      uid: 9,
+      gid: 1,
+      email: 'old@x.c',
+      username: 'oldname',
+      ok: 1,
+    };
+    rs.unshift({ test: /SELECT COUNT\(\*\) AS c FROM bbs_user WHERE gid = \? AND uid <> \?/, first: { c: 1 } });
+    const { env } = makeEnv(rs);
+    const res = await app.request('/api/admin/users/9', { method: 'PUT', headers: wh(await token()), body: JSON.stringify({ gid: 101 }) }, env);
+    expect((await jsonOf(res)).code).toBe(Code.OK);
+  });
+
   it('PUT：无变化字段 → VALIDATION_ERROR', async () => {
     const { env, calls } = makeEnv();
     const res = await app.request('/api/admin/users/5', { method: 'PUT', headers: wh(await token()), body: JSON.stringify({ gid: 101 }) }, env);
