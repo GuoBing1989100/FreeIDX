@@ -372,7 +372,8 @@ CREATE TABLE bbs_thread (
   tags TEXT NOT NULL DEFAULT '',
   image_urls TEXT NOT NULL DEFAULT '',
   summary TEXT NOT NULL DEFAULT '',
-  lang TEXT NOT NULL DEFAULT ''
+  lang TEXT NOT NULL DEFAULT '',
+  digest_until INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE bbs_thread_top (
