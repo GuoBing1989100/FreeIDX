@@ -10,7 +10,8 @@
  * 安全与限额：
  *  - 只接受魔数确认的位图（png/jpeg/gif/bmp/webp）；SVG/AVIF 等一律跳过（前者可携带脚本，
  *    后者无 MIME 映射），保留原外链；
- *  - SSRF：仅 http(s)、仅 80/443、拒绝本机/内网/云元数据地址字面量，重定向逐跳复检；
+ *  - SSRF：仅 http(s)、仅 80/443、拒绝本机/内网/云元数据地址字面量，**并用 DoH 解析域名后再判一次**，
+ *    重定向逐跳复检；解析失败即跳过转存（宁可留外链，也不把请求打到不确定的地方）；
  *  - 单张 ≤10MB、单帖 ≤5 张 / 总量 ≤24MB、10s 超时、并发 3；
  *    （每张 = 1 fetch + 1 R2 put + 关联时 3 次 R2，成本与用户自带附件同档，故按附件量留余量）
  *  - D1 预算见预算守卫：接近单次 invocation 上限即停止转存，宁可留外链也不让发帖失败；
@@ -31,6 +32,10 @@ const D1_HEADROOM = 38;
 const FETCH_TIMEOUT_MS = 10_000;
 const MAX_REDIRECTS = 3;
 const DOWNLOAD_CONCURRENCY = 3;
+/** DoH 解析超时（单端点） */
+const DOH_TIMEOUT_MS = 3000;
+/** 解析结果缓存时长：转存一次最多 5 张图，同域多次复用；短 TTL 只为挡住「同一帖里同域重复解析」 */
+const DNS_CACHE_MS = 60_000;
 
 const IMG_TAG_RE = /<img\b[^>]*>/gi;
 const SRC_ATTR_RE = /\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i;
@@ -148,6 +153,10 @@ async function downloadImage(raw: string): Promise<DownloadedImage | null> {
   let url = raw;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     if (!isSafeRemoteUrl(url)) return null;
+    /* 字面量检查挡不住「域名解析到内网」：evil.com A 记录指向 169.254.169.254 时，上一步全部放行。
+       Workers 无同步 DNS，改用 DoH（阿里/Cloudflare 双端点）拿到真实 A 记录再判一次；
+       解析拿不到就放弃这张图（转存是增强，失败留外链即可，不能拿安全性换成功率）。 */
+    if (!(await hostAllowedByDns(new URL(url).hostname))) return null;
     const res = await fetch(url, {
       redirect: 'manual',
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
@@ -246,8 +255,7 @@ export function isSafeRemoteUrl(raw: string): boolean {
  * 本机/内网/保留地址判定（按 URL 解析后的字面量，含 IPv4/IPv6）：
  * 覆盖 127/8、10/8、172.16/12、192.168/16、169.254/16（含云元数据）、100.64/10、
  * 0/8、保留与组播段，以及 ::1、fc00::/7、fe80::/10 与 IPv4 映射地址。
- * 说明：不做 DNS 解析后的 IP 复检（Workers 无同步解析接口），域名指向内网仍可能被放行——
- * 目标仅为阻断最常见的内网探测/元数据抓取，转存内容最终还要过魔数校验。
+ * 只判字面量：域名解析到内网的情况由调用方 before-fetch 的 DoH 复检（hostAllowedByDns）兜住。
  */
 export function isPrivateHost(hostname: string): boolean {
   const host = hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
@@ -284,6 +292,73 @@ export function isPrivateHost(hostname: string): boolean {
   }
   // 单标签主机名（内网短名）一律拒绝；公网域名必然含点
   return !host.includes('.');
+}
+
+/* ------------------------------ DNS 复检（DoH） ------------------------------ */
+
+interface DnsCacheEntry {
+  ok: boolean;
+  exp: number;
+}
+
+/** 解析结论短缓存（模块级，isolate 存活期内复用；TTL 60s 防记录变更后长期放行） */
+const dnsCache = new Map<string, DnsCacheEntry>();
+
+/** DoH 端点（按顺序尝试；阿里对国内更快，Cloudflare 兜底） */
+const DOH_ENDPOINTS = [
+  (name: string, type: 'A' | 'AAAA'): string =>
+    `https://dns.alidns.com/resolve?name=${encodeURIComponent(name)}&type=${type}`,
+  (name: string, type: 'A' | 'AAAA'): string =>
+    `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=${type}`,
+];
+
+/** 单个 DoH 查询：两个端点依次尝试，返回该类型的全部记录；都失败/都为空返回 null */
+async function queryDoh(host: string, type: 'A' | 'AAAA'): Promise<string[] | null> {
+  const want = type === 'A' ? 1 : 28;
+  let answered = false;
+  for (const build of DOH_ENDPOINTS) {
+    try {
+      const res = await fetch(build(host, type), {
+        headers: { accept: 'application/dns-json' },
+        signal: AbortSignal.timeout(DOH_TIMEOUT_MS),
+      });
+      if (!res.ok) continue;
+      answered = true;
+      const json = (await res.json()) as { Answer?: Array<{ type?: number; data?: string }> };
+      const ips = (json.Answer ?? [])
+        .filter((a) => a.type === want && typeof a.data === 'string')
+        .map((a) => String(a.data));
+      if (ips.length) return ips;
+    } catch {
+      /* 端点超时/网络错误：换下一个 */
+    }
+  }
+  // 至少有一个端点给出了应答但没有任何记录 → 明确的不存在；全都没应答 → 未知
+  return answered ? [] : null;
+}
+
+/** 解析域名：先 A 再 AAAA；返回 IP 列表，解析失败返回 null */
+async function resolveIps(host: string): Promise<string[] | null> {
+  const v4 = await queryDoh(host, 'A');
+  if (v4 && v4.length) return v4;
+  const v6 = await queryDoh(host, 'AAAA');
+  if (v6 && v6.length) return v6;
+  return v4 === null && v6 === null ? null : [];
+}
+
+/** 域名是否可以安全请求：解析不到 IP、或任一记录落在内网/保留段 → false */
+export async function hostAllowedByDns(hostname: string): Promise<boolean> {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  if (!host) return false;
+  // IP 字面量：没有解析环节，已由 isSafeRemoteUrl/isPrivateHost 覆盖
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(':')) return true;
+  const now = Date.now();
+  const hit = dnsCache.get(host);
+  if (hit && hit.exp > now) return hit.ok;
+  const ips = await resolveIps(host);
+  const ok = ips !== null && ips.length > 0 && ips.every((ip) => !isPrivateHost(ip));
+  dnsCache.set(host, { ok, exp: now + DNS_CACHE_MS });
+  return ok;
 }
 
 /* ------------------------------- R2 落盘 ------------------------------- */

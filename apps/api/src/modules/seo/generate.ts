@@ -15,6 +15,7 @@ import { getExtensions } from '../../core/extensions';
 import { escAttr } from '../../core/fmt';
 import { canonicalBaseFromSetting } from '../../core/site';
 import { getExecCtx, redactHideBlocks, redactPaidBlocks, stripPaidMarkers, type ReadEnv } from '../shared';
+import { hasPayBlock, needsPurchase } from '../thread/paid';
 import { newPageMeta, renderFallbackHtml } from './core';
 
 interface SeoDeps {
@@ -32,6 +33,8 @@ interface ThreadSeoRow {
   views: number;
   /** 付费主题价格>0 时，静态页必须剥离 [ttPay] 段正文（爬虫/游客无购买态） */
   content_buy: number;
+  files: number;
+  images: number;
   /** 审核位（tt_check）：非 1（待审/拒绝/回收站）不产出，且调用方删除旧产物 */
   ok: number;
 }
@@ -48,7 +51,7 @@ export async function generateThreadSeoHtml(deps: SeoDeps, tid: number): Promise
     const { db, cache, env } = deps;
     const th = await db
       .prepare<ThreadSeoRow>(
-        'SELECT tid,subject,username,create_date,posts,views,ok,content_buy FROM bbs_thread WHERE tid = ?',
+        'SELECT tid,subject,username,create_date,posts,views,ok,content_buy,files,images FROM bbs_thread WHERE tid = ?',
       )
       .bind(tid)
       .first<ThreadSeoRow>();
@@ -78,7 +81,11 @@ export async function generateThreadSeoHtml(deps: SeoDeps, tid: number): Promise
       ` · ${escAttr(t('seo.replies', { n: th.posts }))} · ${escAttr(t('seo.views', { n: th.views }))}</p>` +
       // 静态页无购买态：付费主题剥离段内正文，免费主题仅去掉历史残留标记
       `<div>${
-        Number(th.content_buy) > 0
+        needsPurchase({
+          contentBuy: th.content_buy,
+          hasPayBlock: hasPayBlock(first?.message_fmt),
+          attachCount: Number(th.files ?? 0) + Number(th.images ?? 0),
+        })
           ? redactHideBlocks(redactPaidBlocks(first?.message_fmt ?? ''))
           : stripPaidMarkers(first?.message_fmt ?? '')
       }</div></article>` +

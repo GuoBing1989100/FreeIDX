@@ -29,6 +29,7 @@ import {
 import type { ForumRow } from '../../core/loaders';
 import { loadForumlist, loadGrouplist, loadSetting } from '../../core/loaders';
 import { canSeeUnapproved, hasSeeCheck } from '../../core/check';
+import { hasPayBlock } from '../../modules/thread/paid';
 import { cursorCond } from '../../core/db/paginate';
 import { POST_PAGE_COLS, THREAD_DETAIL_COLS, THREAD_LIST_COLS, USER_PUBLIC_COLS } from '../../core/db/columns';
 import { loadRuntime, redactHideBlocks, redactPaidBlocks, redactPaidPlain } from '../../modules/shared';
@@ -233,7 +234,7 @@ async function threadList(args: Record<string, unknown>, ctx: McpCallCtx): Promi
 /** 付费可见性（与 GET /api/threads/:tid 同口径）：作者本人或已购者才拿得到付费段正文 */
 async function isPurchased(db: D1b, tid: number, uid: number, authorUid: number, contentBuy: number, firstFmt: string): Promise<boolean> {
   if (Number(contentBuy) <= 0) return true;
-  if (!/\[ttPay\][\s\S]*?\[\/ttPay\]/i.test(firstFmt)) return true;
+  if (!hasPayBlock(firstFmt)) return true;
   if (uid > 0 && uid === authorUid) return true;
   if (uid <= 0) return false;
   const paid = await db

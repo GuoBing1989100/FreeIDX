@@ -248,6 +248,21 @@ describe('只读接口集成（T1-4 DoD）', () => {
     expect(calls.some((c) => /FROM bbs_paylist WHERE tid = \? AND uid = \? AND type = 1/.test(c.sql))).toBe(false);
   });
 
+  it('GET /api/threads/2 第 1 页：附件只挂在非首帖楼层（thread.files=1，首帖 0 附件）→ 仍需购买', async () => {
+    /* 口径统一后 attachCount 取「首帖附件数」与「bbs_thread.files+images」的较大值。
+       只数首帖会认为本页免费（purchased=true，不画支付入口），而附件闸门按 content_buy 照样拒绝——
+       这正是与 2026-11 死锁同源的第二种形态，用第 1 页（首帖在 posts 里）把它锁住。 */
+    const { env } = envFor([
+      { test: /FROM bbs_thread WHERE tid = \?/, first: { ...DETAIL, content_buy: 100, content_buy_type: 1, files: 1, images: 0 } },
+      ...baseRules(),
+    ]);
+    const res = await app.request('/api/threads/2', {}, env as never, { waitUntil: () => {} } as never);
+    const body = await json(res);
+    expect(body.code).toBe(Code.OK);
+    // 首帖正文没有 [ttPay]、本页也查不到首帖附件，但主题级计数说明有附件 → 必须购买
+    expect((body.data as { purchased: boolean }).purchased).toBe(false);
+  });
+
   it('GET /api/threads/2?page=2 收费帖正文无 [ttPay]、首帖带附件：purchased=false（附件购买入口不能消失）', async () => {
     /* 只卖附件、正文写代码的帖子：content_buy>0 且附件下载端点同样按它拦截，
        若 purchased 仍报 true，页面既无支付按钮、附件又被拒 —— 买家永久卡死。 */

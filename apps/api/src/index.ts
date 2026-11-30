@@ -8,7 +8,7 @@ import { AVAILABLE_LOCALES, DEFAULT_LOCALE, localizedSetting, siteDescriptionOf,
 import type { Env } from './types/env';
 import { D1b } from './core/db';
 import { Cache } from './core/cache';
-import { edgeCache, setSwrDispatcher, shellCache } from './core/cache/edge';
+import { edgeCache, isCacheEligible, setSwrDispatcher, shellCache } from './core/cache/edge';
 import { ok, handleError, handleNotFound } from './middleware/envelope';
 import { runlevel } from './middleware/runlevel';
 import { csrf } from './middleware/csrf';
@@ -149,6 +149,21 @@ app.use('*', canonicalHostRedirect());
 // 边缘响应缓存（§7 读取屏障）：游客匿名只读接口命中即返回，不走 runlevel 的 setting 查询。
 // 必须挂在 cors 之后（命中响应同样要带跨域头）、runlevel 之前（否则省不掉 D1 读）。
 app.use('*', edgeCache());
+/**
+ * 登录态响应一律禁止共享缓存（B 级加固）。
+ *
+ * 现状：成功信封不带缓存头。Worker 自己不会缓存它们（edgeCache 只吃白名单），Cloudflare 默认也不缓存
+ * JSON —— 但如果哪天在面板加了「Cache Everything」规则、或前置了自建 CDN/反代，`/api/bootstrap`
+ * 这种带 `me` 的 200 就会被按 URL 存成一份副本，下一个访客直接读到别人的账号信息。
+ * 这里按「缓存资格」判定（isCacheEligible）：游客请求与公共只读白名单保持原样（那些本就是全站同值），
+ * 其余带登录轨 Cookie 的响应补 private，让任何中间层都没有资格存。
+ */
+app.use('/api/*', async (c, next) => {
+  await next();
+  if (c.res.headers.has('cache-control')) return;
+  if (isCacheEligible({ headers: c.req.raw.headers }, c.req.path)) return;
+  c.res.headers.set('Cache-Control', 'private, no-store');
+});
 // 词条翻译器（i18n 基建）：语言协商挂 c.set('t')（读穿缓存，命中零 D1）；
 // 挂在 edgeCache 之后——边缘缓存命中时响应已定稿，不执行；/api/health 与 runlevel 同口径跳过（不查库）；
 // setting 装载失败（如 kv 损坏/缓存绑定缺失）回落 zh-cn 缺省翻译器，不阻断请求。

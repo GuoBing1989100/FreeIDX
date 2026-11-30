@@ -302,7 +302,7 @@ const PUBLIC_READONLY: ReadonlyArray<RegExp> = [
  * 只是保证 Set-Cookie 签发不被缓存吞掉，现改为 HIT 分支主动补签（见 edgeCache 内注释），
  * 该前提不再需要。
  */
-function isCacheEligible(req: { headers: Headers }, path: string): boolean {
+export function isCacheEligible(req: { headers: Headers }, path: string): boolean {
   if (req.headers.has('authorization')) return false;
   if (!PERSONAL_COOKIE.test(req.headers.get('cookie') ?? '')) return true;
   return PUBLIC_READONLY.some((re) => re.test(path));

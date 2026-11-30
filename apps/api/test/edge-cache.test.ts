@@ -177,10 +177,12 @@ describe('边缘缓存：游客只读接口', () => {
     expect(Array.from(edge.entries.keys()).every((k) => k.includes('fi-ua=human'))).toBe(true);
   });
 
-  it('登录轨 Cookie（sid/at/admin_at）绕开缓存：既不读也不写', async () => {
+  it('登录轨 Cookie（sid/at/admin_at）绕开缓存：既不读也不写，并标记 private', async () => {
     const { res, source } = await hit('/api/threads', { cookie: 'csrf=token1; sid=abcdef' });
     expect(res.headers.get('x-edge-cache')).toBeNull();
     expect(freshEntries().length).toBe(0);
+    // 共享缓存免疫：若站点前面套了自建 CDN 或误开 Cache Everything，这条带个人态的 200 也不能被存
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
     expect(((await res.json()) as { code: number }).code).toBe(0); // 登录链路完整走通，非错误信封
     expect(source.calls.length).toBeGreaterThan(0); // 走完整链路
   });
@@ -196,6 +198,10 @@ describe('边缘缓存：游客只读接口', () => {
     const login = { cookie: 'csrf=token1; sid=abcdef; at=x' };
     const first = await hit('/api/rank/users?type=new&limit=16');
     expect(first.res.headers.get('x-edge-cache')).toBe('MISS');
+    // 公共只读：全站同值，登录轨命中副本也不加 private（加了会挡住边缘回填）
+    const rankLogin = await hit('/api/rank/users?type=new&limit=16', login);
+    expect(rankLogin.res.headers.get('x-edge-cache')).toBe('HIT');
+    expect(rankLogin.res.headers.get('cache-control')).toBeNull();
     const body = await first.res.json();
     expect(freshEntries().length).toBe(1);
 

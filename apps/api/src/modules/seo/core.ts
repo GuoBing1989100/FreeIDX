@@ -31,6 +31,7 @@ import type { ExtensionsRuntime } from '../../core/extensions/registry';
 import { classifyUserAgent, matchPolicyCrawler, pageRoute } from '../../core/crawler';
 import { canonicalBase } from '../../core/site';
 import { redactHideBlocks, redactPaidBlocks, stripPaidMarkers } from '../shared';
+import { hasPayBlock, needsPurchase } from '../thread/paid';
 import type { Env } from '../../types/env';
 
 type ReadEnv = { Bindings: Env; Variables: { db: D1b; cache: Cache; runlevel: number } };
@@ -173,8 +174,10 @@ async function buildFallback(
         posts: number;
         ok: number;
         content_buy: number;
+        files: number;
+        images: number;
       }>(
-        'SELECT subject,username,create_date,posts,ok,content_buy FROM bbs_thread WHERE tid = ?',
+        'SELECT subject,username,create_date,posts,ok,content_buy,files,images FROM bbs_thread WHERE tid = ?',
       )
       .bind(tid)
       .first<{
@@ -184,6 +187,8 @@ async function buildFallback(
         posts: number;
         ok: number;
         content_buy: number;
+        files: number;
+        images: number;
       }>();
     if (!th) return null; // 主题不存在 → 交回核心 404
     if (Number(th.ok) !== 1) return null; // tt_check：未过审/回收站主题不预渲染（爬虫落到 404）
@@ -197,7 +202,11 @@ async function buildFallback(
       `<p>${escAttr(t('seo.author', { name: th.username }))} · <time datetime="${new Date(th.create_date * 1000).toISOString()}">` +
       `${new Date(th.create_date * 1000).toISOString().slice(0, 10)}</time> · ${escAttr(t('seo.replies', { n: th.posts }))}</p>` +
       `<div>${
-        Number(th.content_buy) > 0
+        needsPurchase({
+          contentBuy: th.content_buy,
+          hasPayBlock: hasPayBlock(first?.message_fmt),
+          attachCount: Number(th.files ?? 0) + Number(th.images ?? 0),
+        })
           ? redactHideBlocks(redactPaidBlocks(first?.message_fmt ?? ''))
           : stripPaidMarkers(first?.message_fmt ?? '')
       }</div></article>` +

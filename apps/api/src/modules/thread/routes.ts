@@ -34,6 +34,7 @@ import {
 import type { AccessCtx } from '../../core/access';
 import { loadForumlist, loadGrouplist, loadSetting, loadViewer, makeAccessCtx } from '../../core/loaders';
 import { canSeeUnapproved, hasSeeCheck } from '../../core/check';
+import { hasPayBlock, needsPurchase } from './paid';
 import { loadExtConfig } from '../../core/ext-store';
 import { isEnabled, loadExtensionsState } from '../../core/extensions/registry';
 import { IDX_EXT_ID, IDX_MANIFEST } from '../../extensions/legacy-extensions';
@@ -759,11 +760,10 @@ export function threadRoutes(): Hono<ReadEnv> {
     const quotedRows = takeC('quoted') as unknown as Array<{ pid: number; uid: number; message_fmt: string }>;
     const neighborRows = takeC('neighbors') as unknown as Array<{ tid: number; subject: string }>;
 
-    const hasPayBlocks = /\[ttPay\][\s\S]*?\[\/ttPay\]/i.test(
-      needFirstFmt
-        ? String(takeC('firstFmt')[0]?.message_fmt ?? '')
-        : (posts.find((p) => p.isfirst === 1)?.message_fmt ?? ''),
-    );
+    const firstFmtText = needFirstFmt
+      ? String(takeC('firstFmt')[0]?.message_fmt ?? '')
+      : (posts.find((p) => p.isfirst === 1)?.message_fmt ?? '');
+    const hasPayBlocks = hasPayBlock(firstFmtText);
 
     /* 批 ④：付费帖购买记录 + 引用作者补齐（只在这两种情况下才发；常见情况这一批完全不存在） */
     const usersMap = new Map<number, { username: string; avatar: number; uv: string; avatarAuto: string }>();
@@ -785,17 +785,16 @@ export function threadRoutes(): Hono<ReadEnv> {
       dKind.push(kind);
       dStmts.push(stmt as Stmt);
     };
-    /* purchased 默认 true（content_buy=0 或首帖无任何收费载体 = 无需购买）。
-       收费载体二选一：正文有 [ttPay] 段，或首帖带附件（附件下载端点同样按 content_buy 拦截）。
-       只按 hasPayBlocks 判定会让「只卖附件、正文写代码」的帖子 purchased 误报 true：
-       正文全量可见、附件却被 gate 拒绝、页面又没有支付入口 —— 买卖双方都卡死。 */
+    /* purchased 默认 true（content_buy=0，或付费主题但一个收费载体都没有 = 无需购买）。
+       口径统一在 modules/thread/paid.ts 的 needsPurchase()：正文 [ttPay] 段，或主题内任意附件。
+       attachCount 取「首帖附件数」与「bbs_thread.files+images（主题级累计，含二楼等非首帖楼层）」
+       的较大值——只数首帖会漏掉「正文纯代码、附件挂在二楼」的帖子，
+       于是详情判免费（不画支付入口）而附件闸门照样拒绝，买卖双方死锁。 */
     const firstPost = posts.find((p) => p.isfirst === 1);
-    const firstHasAttach =
-      (firstPost
-        ? (attachesByPid.get(firstPost.pid)?.length ?? 0)
-        : Number((thread as unknown as { files?: number }).files ?? 0) +
-          Number((thread as unknown as { images?: number }).images ?? 0)) > 0;
-    const needPaid = Number(thread.content_buy) > 0 && (hasPayBlocks || firstHasAttach);
+    const threadFiles = Number((thread as unknown as { files?: number }).files ?? 0);
+    const threadImages = Number((thread as unknown as { images?: number }).images ?? 0);
+    const attachCount = Math.max(firstPost ? (attachesByPid.get(firstPost.pid)?.length ?? 0) : 0, threadFiles + threadImages);
+    const needPaid = needsPurchase({ contentBuy: thread.content_buy, hasPayBlock: hasPayBlocks, attachCount });
     /* 回复可见：是否已在本帖回复过（ok=1 的回帖即算；作者本人另行放行） */
     if (viewer.uid > 0)
       pushD(
@@ -1225,7 +1224,7 @@ export function threadRoutes(): Hono<ReadEnv> {
     // 否则未购游客可用 ?includeFirst=1&threshold=1 直读 [ttPay] 段全文（该接口还被匿名边缘缓存）。
     let firstVisible = true;
     const firstRow = rows.find((x) => Number(x.isfirst) === 1);
-    if (firstRow && Number(th.content_buy) > 0 && /\[ttPay\][\s\S]*?\[\/ttPay\]/i.test(String(firstRow.message_fmt ?? ''))) {
+    if (firstRow && Number(th.content_buy) > 0 && hasPayBlock(firstRow.message_fmt)) {
       const paid =
         viewer.uid > 0
           ? await db

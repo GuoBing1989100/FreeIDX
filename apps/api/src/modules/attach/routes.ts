@@ -19,6 +19,7 @@ import { forumAccessMod, forumAccessUser } from '../../core/access';
 import { chargePoints, creditDeltaStmts, loadCreditsRules, upgradeGroupByCredits } from '../../core/points';
 import { getExtensions } from '../../core/extensions';
 import { decodeBase64, intParam, type ReadEnv } from '../shared';
+import { needsPurchase } from '../thread/paid';
 import type { ApiT } from '../../core/i18n';
 import {
   ATTACH_MAX_BYTES,
@@ -290,8 +291,15 @@ async function attachVisibilityGate(
     throw new AppError(Code.NO_PERMISSION, t('attach.downloadDenied'));
   }
 
-  // 付费主题未购拦截：主题 content_buy>0 且访问者非主题作者、非管理员、未购（paylist type=1）→ 拒绝。
-  if (Number(th.content_buy ?? 0) > 0 && v.uid !== Number(th.uid) && v.gid !== 1) {
+  /* 付费主题未购拦截：访问者非主题作者、非管理员、未购（paylist type=1）→ 拒绝。
+     口径与详情页共用 modules/thread/paid.ts 的 needsPurchase()：正在下载的附件本身就是收费载体，
+     故 hasPayBlock=false / attachCount=1（等价于 content_buy>0），但「什么算付费帖」只在一处定义，
+     避免下次改付费规则时又只改一边（2026-11 的详情/附件死锁就是这么来的）。 */
+  if (
+    needsPurchase({ contentBuy: th.content_buy, hasPayBlock: false, attachCount: 1 }) &&
+    v.uid !== Number(th.uid) &&
+    v.gid !== 1
+  ) {
     const paid =
       v.uid > 0
         ? await core.db
