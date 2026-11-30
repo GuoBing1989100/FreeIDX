@@ -421,6 +421,12 @@ async function injectShell(
     headers.delete('content-length');
     headers.delete('etag');
     headers.delete('content-encoding');
+    /**
+     * 壳页绝不进边缘/浏览器缓存：它引用的是带 hash 的 assets，发版后旧壳会指向已删除的 chunk，
+     * 表现为「刷新后一直加载中」（Suspense 回落永不结束）。assets 本身仍是 immutable 长缓存，
+     * 这里只牺牲一次 HTML 回源。
+     */
+    headers.set('cache-control', 'no-store');
     return new Response(out, { status: res.status, statusText: res.statusText, headers });
   } catch {
     return res;
