@@ -52,6 +52,8 @@ interface ComposerProps {
   initialMarkdown?: string;
   /** 初始模式来源：2=Markdown，其余=富文本（编辑既有帖子时取 op.doctype） */
   initialDoctype?: number;
+  /** 编辑既有帖子时回填已关联附件（不回填 = 编辑界面看不到附件，也就无法删除/重命名其列表） */
+  initialAttach?: { aid: number; name: string; isImage: boolean }[];
   quoted?: QuotedSummary | null;
   placeholder?: string;
   submitLabel?: string;
@@ -69,6 +71,37 @@ interface ComposerProps {
   onChange?: (c: ComposerChange) => void;
   onSubmit?: (c: ComposerSubmit) => void | Promise<unknown>;
   onCancel?: () => void;
+}
+
+/** 可见文本长度（压掉空白），用于判定「HTML 粘贴是否吞内容」 */
+function visibleLen(text: string): number {
+  return text.replace(/\s+/g, '').length;
+}
+
+/** text/html 转可读文本长度；无 DOMParser（SSR）时返回 -1 表示无法判断 */
+function htmlTextLen(html: string): number {
+  if (typeof DOMParser === 'undefined') return -1;
+  try {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    doc.querySelectorAll('script,style').forEach((n) => n.remove());
+    return visibleLen(doc.body.textContent ?? '');
+  } catch {
+    return -1;
+  }
+}
+
+/**
+ * 富文本粘贴降级判定：剪贴板同时带 text/html 与 text/plain 时，若 HTML 解析出的可见字数
+ * 明显少于纯文本（<65%）且 HTML 里没有图片/表格（有这些必须保留格式），说明来源 HTML 里的
+ * 结构（代码块、缩进、不支持的标签）被编辑器丢掉了 —— 此时改按纯文本插入，宁可少样式也不丢内容。
+ */
+function shouldPasteAsPlain(html: string, plain: string): boolean {
+  if (!html || !plain) return false;
+  if (/<(img|table|video|iframe)\b/i.test(html)) return false;
+  const hl = htmlTextLen(html);
+  const pl = visibleLen(plain);
+  if (hl < 0 || pl === 0) return false;
+  return hl < pl * 0.65;
 }
 
 /**
@@ -115,6 +148,7 @@ export function Composer(props: ComposerProps) {
     initialHtml = '',
     initialMarkdown = '',
     initialDoctype,
+    initialAttach,
     quoted,
     placeholder = t('body_placeholder'),
     submitLabel = t('publish_btn'),
@@ -129,8 +163,10 @@ export function Composer(props: ComposerProps) {
     onCancel,
   } = props;
 
-  const attachRef = useRef<UploadItem[]>([]);
-  const [attach, setAttach] = useState<UploadItem[]>([]);
+  const toItems = (list?: { aid: number; name: string; isImage: boolean }[]): UploadItem[] =>
+    (list ?? []).filter((a) => a.aid > 0).map((a) => ({ aid: a.aid, name: a.name, isImage: a.isImage }));
+  const attachRef = useRef<UploadItem[]>(toItems(initialAttach));
+  const [attach, setAttach] = useState<UploadItem[]>(toItems(initialAttach));
   /** 编辑模式：rich=TipTap 富文本（doctype 0）；md=纯 Markdown 源码（doctype 2） */
   const [mode, setMode] = useState<'rich' | 'md'>(initialDoctype === 2 ? 'md' : 'rich');
   const modeRef = useRef(mode);
@@ -233,12 +269,30 @@ export function Composer(props: ComposerProps) {
         class: `${editorHeightClass} px-3 py-2 text-sm leading-6 text-foreground focus:outline-none break-words post-body`,
       },
       // 粘贴/拖入图片文件（截图、拷自其它应用）→ 直接上传 R2 并插入站内地址；顺序上传保证图片次序
-      handlePaste: (_view, event) => {
+      handlePaste: (view, event) => {
         const files = imageFilesOf(event.clipboardData);
-        if (!files.length) return false;
-        event.preventDefault();
-        pasteImagesRef.current(files);
-        return true;
+        if (files.length) {
+          event.preventDefault();
+          pasteImagesRef.current(files);
+          return true;
+        }
+        /* 富文本粘贴兜底：来源 HTML 被解析后大量丢字（代码/缩进/不支持的标签）时改走纯文本，
+           避免「复制进去少一半内容」。图片/表格粘贴不受影响（仍走默认 HTML 解析）。 */
+        const dt = event.clipboardData;
+        if (dt) {
+          const html = dt.getData('text/html');
+          const plain = dt.getData('text/plain');
+          if (shouldPasteAsPlain(html, plain)) {
+            event.preventDefault();
+            try {
+              view.pasteText(plain);
+            } catch {
+              view.dispatch(view.state.tr.insertText(plain));
+            }
+            return true;
+          }
+        }
+        return false;
       },
       handleDrop: (_view, event) => {
         const files = imageFilesOf(event.dataTransfer);
@@ -259,6 +313,17 @@ export function Composer(props: ComposerProps) {
     appliedHtmlRef.current = initialHtml;
     editor.commands.setContent(initialHtml, { emitUpdate: false });
   }, [editor, initialHtml]);
+
+  /** 编辑目标切换（同一页面复用组件）：已关联附件一起回填（按 aid 序列比对，避免新上传件被覆盖） */
+  const appliedAttachRef = useRef((initialAttach ?? []).map((a) => a.aid).join(','));
+  useEffect(() => {
+    const sig = (initialAttach ?? []).map((a) => a.aid).join(',');
+    if (sig === appliedAttachRef.current) return;
+    appliedAttachRef.current = sig;
+    const next = toItems(initialAttach);
+    attachRef.current = next;
+    setAttach(next);
+  }, [initialAttach]);
 
   /** 编辑目标切换（同一页面复用组件）：Markdown 原文与模式一起回填 */
   const appliedMdRef = useRef(initialMarkdown ?? '');

@@ -20,9 +20,30 @@ const GROUP_GUEST = { ...GROUP_ADMIN, gid: 0, allowattach: 0, allowdown: 0 };
 const FORUM1 = { fid: 1, name: '默认版块', rank: 1, threads: 2, todayposts: 0, todaythreads: 0, brief: '', announcement: '', accesson: 0, orderby: 0, icon: 0, moduids: '', seo_title: '', seo_keywords: '' };
 const AUTHOR = { uid: 1, gid: 1, username: 'admin', avatar: 7, password: 'x', salt: '', token_version: 0, email: 'a@b.c', threads: 2, posts: 5 };
 
-interface AttachRow { aid: number; uid: number; tid: number; filename: string; orgfilename: string; filesize: number; isimage: number; status: number }
+interface AttachRow {
+  aid: number;
+  uid: number;
+  tid: number;
+  pid: number;
+  filename: string;
+  orgfilename: string;
+  filesize: number;
+  isimage: number;
+  status: number;
+}
 function defaultAttach(over: Partial<AttachRow> = {}): AttachRow {
-  return { aid: 42, uid: 1, tid: 9, filename: 'attach/202410/x.png', orgfilename: 'pic.png', filesize: 5, isimage: 1, status: 1, ...over };
+  return {
+    aid: 42,
+    uid: 1,
+    tid: 9,
+    pid: 7,
+    filename: 'attach/202410/x.png',
+    orgfilename: 'pic.png',
+    filesize: 5,
+    isimage: 1,
+    status: 1,
+    ...over,
+  };
 }
 
 interface Res { env: unknown; r2: ReturnType<typeof fakeR2>; calls: { sql: string; params: readonly unknown[] }[] }
@@ -35,7 +56,10 @@ function makeEnv(rules: SqlRule[]): Res {
 function baseRules(attach = defaultAttach()): SqlRule[] {
   return [
     { test: /SELECT aid,filename,isimage FROM bbs_attach WHERE uid/, rows: [] },
-    { test: /SELECT aid,uid,tid,filename,orgfilename,filesize,isimage,status,credits FROM bbs_attach WHERE aid/, first: () => ({ ...attach }) },
+    {
+      test: /SELECT aid,uid,tid,pid,filename,orgfilename,filesize,isimage,status,credits FROM bbs_attach WHERE aid/,
+      first: () => ({ ...attach }),
+    },
     { test: /INSERT INTO bbs_attach/, first: { aid: 42 }, rows: [{ aid: 42 }] },
     { test: /SELECT fid,content_buy,uid,ok FROM bbs_thread WHERE tid/, first: { fid: 1, content_buy: 0, uid: 1, ok: 1 } },
     { test: /SELECT fid FROM bbs_thread WHERE tid/, first: { fid: 1 } }, // DELETE 附件路径仍用单列查询
@@ -50,6 +74,10 @@ function baseRules(attach = defaultAttach()): SqlRule[] {
     { test: /DELETE FROM bbs_cache/, rows: [] },
     { test: /DELETE FROM bbs_attach/, rows: [] },
     { test: /UPDATE bbs_attach/, rows: [] },
+    // 删除已关联附件时回写帖/主题附件计数（status=1 才走）
+    { test: /SELECT isfirst FROM bbs_post WHERE pid/, first: { isfirst: 1 } },
+    { test: /UPDATE bbs_post SET images/, rows: [] },
+    { test: /UPDATE bbs_thread SET images/, rows: [] },
   ];
 }
 

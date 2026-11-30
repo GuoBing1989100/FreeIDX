@@ -58,7 +58,7 @@ function rules(o: Opts): SqlRule[] {
     { test: /bbs_forum_access/, rows: [] },
     { test: /FROM bbs_group/, rows: [GROUP_ADMIN, GROUP_LEVEL1] },
     {
-      test: /SELECT aid,uid,tid,filename,orgfilename,filesize,isimage,status,credits FROM bbs_attach WHERE aid/,
+      test: /SELECT aid,uid,tid,pid,filename,orgfilename,filesize,isimage,status,credits FROM bbs_attach WHERE aid/,
       first: () => ({ aid: 42, uid: o.uploaderUid ?? 1, tid: 9, filename: 'attach/202410/p.bin', orgfilename: 'p.bin', filesize: 5, isimage: 0, status: 1, credits: o.credits ?? 0 }),
     },
     { test: /SELECT fid,content_buy,uid,ok FROM bbs_thread WHERE tid/, first: { fid: 1, ok: 1, ...th } },

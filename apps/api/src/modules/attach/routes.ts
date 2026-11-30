@@ -60,6 +60,8 @@ interface ReadAttach {
   aid: number;
   uid: number;
   tid: number;
+  /** 所属楼层（status=1 时有效）；删除时回写帖子/主题附件计数用 */
+  pid: number;
   filename: string;
   orgfilename: string;
   filesize: number;
@@ -71,7 +73,7 @@ interface ReadAttach {
 async function readAttach(db: D1b, aid: number, t: ApiT): Promise<ReadAttach> {
   const a = await db
     .prepare<ReadAttach>(
-      'SELECT aid,uid,tid,filename,orgfilename,filesize,isimage,status,credits FROM bbs_attach WHERE aid = ?',
+      'SELECT aid,uid,tid,pid,filename,orgfilename,filesize,isimage,status,credits FROM bbs_attach WHERE aid = ?',
     )
     .bind(aid)
     .first<ReadAttach>();
@@ -203,9 +205,32 @@ async function deleteAttachment(c: Ctx): Promise<Response> {
     }
   }
 
-  await core.db.batch([
-    core.db.prepare('DELETE FROM bbs_attach WHERE aid = ?').bind(aid) as unknown as Stmt,
-  ]);
+  const stmts: Stmt[] = [core.db.prepare('DELETE FROM bbs_attach WHERE aid = ?').bind(aid) as unknown as Stmt];
+  /* 已关联附件（status=1）删除后必须同步扣减帖子/主题的 images|files 计数：
+     associateAttachments 只在关联时累加，此处不扣会让「附件数」永久虚高。
+     status=0 的暂存件从未计入，不动计数。 */
+  if (Number(a.status) === 1 && Number(a.pid) > 0) {
+    const isImg = Number(a.isimage) > 0;
+    const dImg = isImg ? 1 : 0;
+    const dFile = isImg ? 0 : 1;
+    stmts.push(
+      core.db
+        .prepare('UPDATE bbs_post SET images = MAX(images - ?, 0), files = MAX(files - ?, 0) WHERE pid = ?')
+        .bind(dImg, dFile, Number(a.pid)) as unknown as Stmt,
+    );
+    const first = await core.db
+      .prepare<{ isfirst: number }>('SELECT isfirst FROM bbs_post WHERE pid = ?')
+      .bind(Number(a.pid))
+      .first<{ isfirst: number }>();
+    if (Number(first?.isfirst ?? 0) === 1) {
+      stmts.push(
+        core.db
+          .prepare('UPDATE bbs_thread SET images = MAX(images - ?, 0), files = MAX(files - ?, 0) WHERE tid = ?')
+          .bind(dImg, dFile, Number(a.tid)) as unknown as Stmt,
+      );
+    }
+  }
+  await core.db.batch(stmts);
   // 原件 + 缩略图一次批删（R2 批量删除按 1 个子请求计）；缩略图缺失不算失败
   await filesBucket(c.env).delete(attachObjectKeys(aid, a.filename));
   return ok(c, t('common.deleted'), { data: { aid } });
@@ -265,8 +290,8 @@ async function attachVisibilityGate(
     throw new AppError(Code.NO_PERMISSION, t('attach.downloadDenied'));
   }
 
-  // 付费主题未购拦截：主题 content_buy>0 且访问者非主题作者、未购（paylist type=1）→ 拒绝。
-  if (Number(th.content_buy ?? 0) > 0 && v.uid !== Number(th.uid)) {
+  // 付费主题未购拦截：主题 content_buy>0 且访问者非主题作者、非管理员、未购（paylist type=1）→ 拒绝。
+  if (Number(th.content_buy ?? 0) > 0 && v.uid !== Number(th.uid) && v.gid !== 1) {
     const paid =
       v.uid > 0
         ? await core.db

@@ -54,15 +54,22 @@ function renderPayHtml(html: string, o: { contentBuy: number; type: number; purc
   if (o.contentBuy <= 0) return html.replace(/\[\/?ttPay\]/gi, '');
   const unit = o.type === 1 ? o.t('credits_experience') : o.type === 2 ? o.t('credits_gold') : o.t('credits_rmb');
   const price = o.type === 3 ? o.contentBuy / 100 : o.contentBuy;
+  /** 未购提示块：价格 + 「支付」按钮（事件委托在 PostBody 上，走 data-pay-btn） */
+  const payBlock = () =>
+    `<div class="alert alert-warning my-4 rounded-[5px] bg-[rgba(230,162,60,0.14)] px-4 py-2.5 text-sm leading-6 text-[#a4681a]" role="alert">${payIcon('gold')}${esc(o.sitename)} - ${o.t('pay')}<hr class="my-2 border-[rgba(230,162,60,0.25)]"/>${o.t('paid_content_hint_prefix')}<span class="font-bold">${price}${unit}</span>${o.t('paid_content_hint_suffix')}<button type="button" data-pay-btn class="float-right rounded-[4px] bg-[#e6a23c] px-3 py-1.5 text-white transition-colors hover:bg-[#d4941f]">${o.t('pay')}</button><div style="clear:both;"></div></div>`;
   let seen = false;
-  return html.replace(/\[ttPay\]([\s\S]*?)\[\/ttPay\]/gi, (_all, inner: string) => {
+  const out = html.replace(/\[ttPay\]([\s\S]*?)\[\/ttPay\]/gi, (_all, inner: string) => {
     if (o.purchased) {
       return `<div class="alert alert-success my-4 rounded-[5px] bg-[rgba(103,194,58,0.12)] px-4 py-2.5 text-sm leading-6 text-[#4d8b23]" role="alert">${payIcon('green')}${esc(o.sitename)} - ${o.t('paid_content_view')}<div class="float-right"><a href="/thread/${o.tid}/paylist" data-paylist>${o.t('view_buy_record')}</a></div><hr class="my-2 border-[rgba(103,194,58,0.25)]"/>${inner}</div>`;
     }
     if (seen) return '';
     seen = true;
-    return `<div class="alert alert-warning my-4 rounded-[5px] bg-[rgba(230,162,60,0.14)] px-4 py-2.5 text-sm leading-6 text-[#a4681a]" role="alert">${payIcon('gold')}${esc(o.sitename)} - ${o.t('pay')}<hr class="my-2 border-[rgba(230,162,60,0.25)]"/>${o.t('paid_content_hint_prefix')}<span class="font-bold">${price}${unit}</span>${o.t('paid_content_hint_suffix')}<button type="button" data-pay-btn class="float-right rounded-[4px] bg-[#e6a23c] px-3 py-1.5 text-white transition-colors hover:bg-[#d4941f]">${o.t('pay')}</button><div style="clear:both;"></div></div>`;
+    return payBlock();
   });
+  /* 收费帖正文没有 [ttPay] 段（只卖附件/整帖收费）：正文照常显示，但必须补一个购买入口，
+     否则附件被服务端 gate 拒绝、页面无按钮，买家永远解锁不了。 */
+  if (!seen && !o.purchased) return `${out}${payBlock()}`;
+  return out;
 }
 
 /** 购买记录金额文案：人民币分转元，其余按原值 + 币种单位 */
@@ -104,8 +111,9 @@ function getTitleCls(th: { digest: number; closed: number }): string {
   return 'text-lg font-medium leading-snug text-foreground';
 }
 
-/** 附件区（首帖）：列表组外壳 + 共用附件行（AttachRows：免费图片预览，其余走下载端点强校验） */
-function Attaches({ post }: { post: PostItem }) {
+/** 附件区（首帖）：列表组外壳 + 共用附件行（AttachRows：免费图片预览，其余走下载端点强校验）
+ *  locked=true（收费帖未购）时不渲染下载行，直接给购买入口——服务端 gate 会拒下载，暴露按钮只会误导。 */
+function Attaches({ post, locked, onPay }: { post: PostItem; locked?: boolean; onPay?: () => void }) {
   const t = useT();
   if (!post.attaches?.length) return null;
   return (
@@ -118,7 +126,20 @@ function Attaches({ post }: { post: PostItem }) {
         <span className="text-xs text-lt-grey">{t('attach_count', { count: post.attaches.length })}</span>
       </div>
       <div className="p-2">
-        <AttachRows attaches={post.attaches} />
+        {locked ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] bg-[rgba(230,162,60,0.14)] px-3 py-2 text-sm text-[#a4681a]">
+            <span>{t('attach_buy_required')}</span>
+            <button
+              type="button"
+              className="rounded-[4px] bg-[#e6a23c] px-3 py-1.5 text-white transition-colors hover:bg-[#d4941f]"
+              onClick={onPay}
+            >
+              {t('pay')}
+            </button>
+          </div>
+        ) : (
+          <AttachRows attaches={post.attaches} />
+        )}
       </div>
     </div>
   );
@@ -1005,6 +1026,7 @@ export function ThreadPage() {
                       initialHtml={op.doctype === 2 ? '' : (op.message ?? '')}
                       initialMarkdown={op.doctype === 2 ? (op.message ?? '') : ''}
                       initialDoctype={op.doctype}
+                      initialAttach={op.attaches?.map((a) => ({ aid: a.aid, name: a.orgfilename, isImage: a.isimage > 0 }))}
                       submitLabel={t('save')}
                       busy={edit.isPending}
                       allowSell={canSell && opSellOn}
@@ -1113,7 +1135,11 @@ export function ThreadPage() {
                           ))}
                       </div>
                     )}
-                    <Attaches post={op} />
+                    <Attaches
+                      post={op}
+                      locked={Number(th.contentBuy ?? 0) > 0 && !(d?.purchased ?? true)}
+                      onPay={() => setPayOpen(true)}
+                    />
                   </>
                 )
               ) : (

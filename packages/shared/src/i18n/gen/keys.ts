@@ -22,6 +22,7 @@ export type FrontKey =
   | 'all_tags'
   | 'amount_label'
   | 'announcement'
+  | 'attach_buy_required'
   | 'attach_count'
   | 'attach_credits'
   | 'attach_list'

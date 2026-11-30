@@ -17,6 +17,7 @@
     "all_tags": "全部標籤",
     "amount_label": "金額",
     "announcement": "公告",
+    "attach_buy_required": "購買後即可下載附件",
     "attach_count": "共 {count} 項",
     "attach_credits": "· {credits} 積分",
     "attach_list": "附件列表",

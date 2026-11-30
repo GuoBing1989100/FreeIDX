@@ -248,6 +248,33 @@ describe('只读接口集成（T1-4 DoD）', () => {
     expect(calls.some((c) => /FROM bbs_paylist WHERE tid = \? AND uid = \? AND type = 1/.test(c.sql))).toBe(false);
   });
 
+  it('GET /api/threads/2?page=2 收费帖正文无 [ttPay]、首帖带附件：purchased=false（附件购买入口不能消失）', async () => {
+    /* 只卖附件、正文写代码的帖子：content_buy>0 且附件下载端点同样按它拦截，
+       若 purchased 仍报 true，页面既无支付按钮、附件又被拒 —— 买家永久卡死。 */
+    const { env, calls } = envFor([
+      { test: /message_fmt FROM bbs_post/, rows: [{ message_fmt: '<p>"hnws"=>"STHaiNan"</p>' }] },
+      {
+        test: /FROM bbs_thread WHERE tid = \?/,
+        first: { ...DETAIL, content_buy: 100, content_buy_type: 1, files: 1, images: 0 },
+      },
+      {
+        test: /FROM bbs_post WHERE tid = \?/,
+        rows: [
+          {
+            pid: 9, tid: 2, uid: 2, isfirst: 0, ok: 1, create_date: 1700000009, userip: 16 << 24,
+            images: 0, files: 0, doctype: 0, quotepid: 0, message: '回复', message_fmt: '<p>回复</p>',
+          },
+        ],
+      },
+      ...baseRules(),
+    ]);
+    const res = await app.request('/api/threads/2?page=2', {}, env as never, { waitUntil: () => {} } as never);
+    const body = await json(res);
+    expect(body.code).toBe(Code.OK);
+    expect((body.data as { purchased: boolean }).purchased).toBe(false);
+    expect(calls.some((c) => /FROM bbs_paylist WHERE tid = \? AND uid = \? AND type = 1/.test(c.sql))).toBe(false);
+  });
+
   it('GET /api/threads/2/hot-posts：未购游客 includeFirst=1 也不得读到付费段正文', async () => {
     const rules: SqlRule[] = [
       { test: /SELECT fid,ok,uid,content_buy FROM bbs_thread WHERE tid = \?/, first: { fid: 1, ok: 1, uid: 1, content_buy: 10 } },

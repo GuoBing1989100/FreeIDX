@@ -785,9 +785,17 @@ export function threadRoutes(): Hono<ReadEnv> {
       dKind.push(kind);
       dStmts.push(stmt as Stmt);
     };
-    /* purchased 默认 true（content_buy=0 或首帖无付费段 = 无需购买）；
-       只有 content_buy>0 且确实存在 [ttPay] 段才去查购买记录（游客不查，直接 false）。 */
-    const needPaid = Number(thread.content_buy) > 0 && hasPayBlocks;
+    /* purchased 默认 true（content_buy=0 或首帖无任何收费载体 = 无需购买）。
+       收费载体二选一：正文有 [ttPay] 段，或首帖带附件（附件下载端点同样按 content_buy 拦截）。
+       只按 hasPayBlocks 判定会让「只卖附件、正文写代码」的帖子 purchased 误报 true：
+       正文全量可见、附件却被 gate 拒绝、页面又没有支付入口 —— 买卖双方都卡死。 */
+    const firstPost = posts.find((p) => p.isfirst === 1);
+    const firstHasAttach =
+      (firstPost
+        ? (attachesByPid.get(firstPost.pid)?.length ?? 0)
+        : Number((thread as unknown as { files?: number }).files ?? 0) +
+          Number((thread as unknown as { images?: number }).images ?? 0)) > 0;
+    const needPaid = Number(thread.content_buy) > 0 && (hasPayBlocks || firstHasAttach);
     /* 回复可见：是否已在本帖回复过（ok=1 的回帖即算；作者本人另行放行） */
     if (viewer.uid > 0)
       pushD(

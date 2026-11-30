@@ -17,6 +17,7 @@
     "all_tags": "แท็กทั้งหมด",
     "amount_label": "จำนวนเงิน",
     "announcement": "ประกาศ",
+    "attach_buy_required": "ซื้อกระทู้นี้เพื่อดาวน์โหลดไฟล์แนบ",
     "attach_count": "ทั้งหมด {count} รายการ",
     "attach_credits": "· {credits} เครดิต",
     "attach_list": "ไฟล์แนบ",

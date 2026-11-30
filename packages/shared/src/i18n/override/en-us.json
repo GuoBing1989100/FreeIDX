@@ -17,6 +17,7 @@
     "all_tags": "All tags",
     "amount_label": "Amount",
     "announcement": "Announcement",
+    "attach_buy_required": "Buy this thread to download attachments",
     "attach_count": "{count} items",
     "attach_credits": "· {credits} credits",
     "attach_list": "Attachments",
