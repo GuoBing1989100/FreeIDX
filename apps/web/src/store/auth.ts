@@ -91,6 +91,8 @@ interface AuthState {
     avatar_auto?: string;
     /** 主页背景预设编号（user.bgimg，'0'=默认 bg-0.png） */
     bgimg?: string;
+    /** 管理员挂的自定义称号（空串/缺省 = 不显示） */
+    title?: string;
   }) | null;
   /** 站点运行数据（posts/users 计数，bootstrap 随下发） */
   runtime?: { posts: number; users: number };

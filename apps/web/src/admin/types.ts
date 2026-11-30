@@ -170,6 +170,8 @@ export interface AdminUserRow {
   /** 封禁到期（unix 秒，0=永久） */
   ban_until: number;
   ban_reason: string;
+  /** 管理员挂的自定义称号（空串 = 未设置；前台用户卡显示） */
+  title?: string;
 }
 
 /** GET /api/admin/users/banned 行（生效中的封禁；ban_by_name 由服务端批量补） */

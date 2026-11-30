@@ -1302,6 +1302,9 @@
     "setting_reply_interval": "返信間隔",
     "setting_reply_interval_hint": "同一ユーザーの連続返信までの最短秒数。0 = 制限なし、既定 20",
     "setting_reply_same_interval": "同一スレッド返信間隔",
-    "setting_reply_same_interval_hint": "同一ユーザーが同じスレッドで連続返信する最短秒数。0 = 制限なし、既定 10"
+    "setting_reply_same_interval_hint": "同一ユーザーが同じスレッドで連続返信する最短秒数。0 = 制限なし、既定 10",
+    "user_title_label": "称号",
+    "user_title_hint": "ユーザーカードのグループ名の下に表示され、全訪問者に見えます。空欄なら非表示（4〜8文字推奨）",
+    "user_title_placeholder": "例：リソース班 / 古参 / 先行"
   }
 }

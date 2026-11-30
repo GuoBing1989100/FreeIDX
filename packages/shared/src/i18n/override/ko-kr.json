@@ -1301,6 +1301,9 @@
     "setting_reply_interval": "댓글 간격",
     "setting_reply_interval_hint": "같은 사용자의 두 댓글 사이 최소 간격(초), 0 = 제한 없음, 기본 20",
     "setting_reply_same_interval": "같은 글 댓글 간격",
-    "setting_reply_same_interval_hint": "같은 사용자가 같은 글에 연속 댓글을 남기는 최소 간격(초), 0 = 제한 없음, 기본 10"
+    "setting_reply_same_interval_hint": "같은 사용자가 같은 글에 연속 댓글을 남기는 최소 간격(초), 0 = 제한 없음, 기본 10",
+    "user_title_label": "칭호",
+    "user_title_hint": "사용자 카드의 그룹명 아래에 표시되며 모든 방문자에게 보입니다. 비우면 표시되지 않음 (4~8자 권장)",
+    "user_title_placeholder": "예: 자료팀 / 원로 / 선발"
   }
 }

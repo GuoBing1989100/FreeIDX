@@ -1301,6 +1301,9 @@
     "setting_reply_interval": "回覆間隔",
     "setting_reply_interval_hint": "同一使用者兩次回覆的最短間隔（秒），0 = 不限制；預設 20",
     "setting_reply_same_interval": "同主題連回間隔",
-    "setting_reply_same_interval_hint": "同一使用者於同一主題連續回覆的最短間隔（秒），0 = 不限制；預設 10"
+    "setting_reply_same_interval_hint": "同一使用者於同一主題連續回覆的最短間隔（秒），0 = 不限制；預設 10",
+    "user_title_label": "稱號",
+    "user_title_hint": "顯示在用戶卡的組名下方，全站訪客可見；留空即不顯示，建議 4~8 個字",
+    "user_title_placeholder": "例如：資源組 / 元老 / 首發"
   }
 }

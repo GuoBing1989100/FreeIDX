@@ -17,7 +17,7 @@ import { useCursorThreads } from '../../../hooks/useCursorThreads';
 import { useAuth } from '../../../store/auth';
 import { useAuthModal } from '../../../store/authModal';
 import { useLight, userBgImage } from '../../../store/theme';
-import { Button, LinkButton, UserInfoRow, UserSideItem, cx } from '../../../components/ui';
+import { Button, LinkButton, TitleBadge, UserInfoRow, UserSideItem, cx } from '../../../components/ui';
 
 export interface UserProfile {
   uid: number;
@@ -39,6 +39,8 @@ export interface UserProfile {
   v: string;
   /** 主页背景预设编号（'0'=默认 bg-0.webp） */
   bgimg?: string;
+  /** 管理员挂的自定义称号（空串/缺省 = 不显示） */
+  title?: string;
 }
 
 /** NumberBoard 磁贴（#f8f9fa 浅底 5px 圆角 + 加粗数字 + #909399 描述） */
@@ -206,6 +208,7 @@ export function UserPage() {
                   {p.groupName && (
                     <span className="inline-flex rounded-full bg-info px-2 py-0.5 text-[12px] leading-none text-white">{gn(p.gid, p.groupName)}</span>
                   )}
+                  <TitleBadge text={p.title} />
                 </div>
                 {followErr && <p className="mt-2 text-xs text-destructive">{followErr}</p>}
                 <ul className="m-0 mt-4 grid list-none grid-cols-2 gap-2 p-0 sm:grid-cols-4">

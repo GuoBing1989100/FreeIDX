@@ -39,7 +39,7 @@ import { Pagination } from '../../../components/Pagination';
 import { ThreadList } from '../../../components/ThreadList';
 import { UserReplyList } from '../../../components/UserReplyList';
 import { useCursorThreads } from '../../../hooks/useCursorThreads';
-import { Button, Card, CardTabs, IconInput, UserCountTile, UserInfoRow, UserSideItem, cx, inputCls } from '../../../components/ui';
+import { Button, Card, CardTabs, IconInput, TitleBadge, UserCountTile, UserInfoRow, UserSideItem, cx, inputCls } from '../../../components/ui';
 import { useAuth } from '../../../store/auth';
 import { useAuthModal } from '../../../store/authModal';
 import { useLight, userBgImage } from '../../../store/theme';
@@ -280,6 +280,7 @@ export function MePage() {
               {groupName && (
                 <span className="inline-flex rounded-full bg-info px-2 py-0.5 text-[12px] leading-none text-white">{groupName}</span>
               )}
+              <TitleBadge text={me.title} />
             </div>
           </div>
           {me.avatar_auto ? (
@@ -329,6 +330,7 @@ export function MePage() {
               {groupName && (
                 <span className="mt-2 inline-flex rounded-full bg-brand px-2 py-0.5 text-[12px] leading-none text-white">{groupName}</span>
               )}
+              <TitleBadge text={me.title} className="mt-1.5" />
             </div>
             <div className="border-t border-zh-line px-2 py-1.5">
               <UserSideItem to="/me" label={t('personal_profile')} active={section === 'profile'} icon="user" />

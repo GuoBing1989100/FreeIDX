@@ -1301,6 +1301,9 @@
     "setting_reply_interval": "Intervalo de respuesta",
     "setting_reply_interval_hint": "Segundos mínimos entre dos respuestas del mismo usuario; 0 = sin límite; predeterminado 20",
     "setting_reply_same_interval": "Intervalo en el mismo tema",
-    "setting_reply_same_interval_hint": "Segundos mínimos entre respuestas consecutivas del mismo usuario en el mismo tema; 0 = sin límite; predeterminado 10"
+    "setting_reply_same_interval_hint": "Segundos mínimos entre respuestas consecutivas del mismo usuario en el mismo tema; 0 = sin límite; predeterminado 10",
+    "user_title_label": "Título",
+    "user_title_hint": "Se muestra bajo la insignia de grupo en las tarjetas de usuario, visible para todos; vacío = oculto (4–8 caracteres)",
+    "user_title_placeholder": "ej. Recursos / Veterano / Pionero"
   }
 }

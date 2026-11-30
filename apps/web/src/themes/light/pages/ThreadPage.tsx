@@ -22,7 +22,7 @@ import { ThreadToc } from '../../../components/ThreadToc';
 import { VBadge } from '../../../components/VBadge';
 import { NotFoundPage } from './NotFoundPage';
 import { Turnstile, turnstileDisabled } from '../../../components/Turnstile';
-import { Alert, Breadcrumb, Button, Card, Modal, TagBadge, cx, inputCls } from '../../../components/ui';
+import { Alert, Breadcrumb, Button, Card, Modal, TagBadge, TitleBadge, cx, inputCls } from '../../../components/ui';
 import { useReadUnread } from '../../../hooks/useReadUnread';
 import { LG_UP, useMediaQuery } from '../../../hooks/useMediaQuery';
 import { useAuth } from '../../../store/auth';
@@ -1378,6 +1378,7 @@ export function ThreadPage() {
                           {gn(au.gid, au.groupName)}
                         </span>
                       )}
+                      <TitleBadge text={au?.title} />
                     </div>
                     {/* A6 在线态（bbs_session 15min 窗口，服务端下发） */}
                     {au?.online && (

@@ -115,6 +115,8 @@ export function userRoutes(): Hono<ReadEnv> {
         v: String(u.v ?? '0'),
         /** 主页背景预设编号（'0'=默认 bg-0.png） */
         bgimg: String(u.bgimg ?? '0'),
+        /** 管理员挂的自定义称号（空串 = 不显示） */
+        title: String(u.title ?? ''),
       },
     });
   });

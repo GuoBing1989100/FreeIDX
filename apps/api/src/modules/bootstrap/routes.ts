@@ -193,6 +193,8 @@ interface BootstrapMe {
   banReason: string;
   seeCheck: boolean;
   v: string;
+  /** 管理员挂的自定义称号（空串 = 不显示） */
+  title: string;
 }
 
 /**
@@ -258,5 +260,7 @@ async function loadMe(db: D1b, uid: number, grouplist: Record<number, GroupForAc
     seeCheck: hasSeeCheck(grouplist[Number(u.gid)]),
     /** 认证头衔（'0'=未认证；个人中心头像旁 V 标） */
     v: String(u.v ?? '0'),
+    /** 管理员挂的自定义称号（空串 = 不显示） */
+    title: String(u.title ?? ''),
   };
 }

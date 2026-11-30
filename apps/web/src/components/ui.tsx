@@ -597,8 +597,26 @@ export function QuickHelpCard({ uid }: { uid: number }) {
 }
 
 /** 登录态侧栏用户卡（80px 背景图 bg-0.webp + 上移 25px 白边头像 + 组徽章 + 等级进度 + 数据行） */
+/**
+ * 自定义称号徽章（后台用户编辑页设置，公开接口下发）。
+ * 与「组名」徽章区分：组名是蓝底白字（bg-brand/info），称号用暖金描边 +
+ * 浅金底，视觉层级更轻，不会盖过用户名/UID；空串不渲染任何节点（零残留）。
+ */
+export function TitleBadge({ text, className = '' }: { text?: string; className?: string }) {
+  const v = (text ?? '').trim();
+  if (!v) return null;
+  return (
+    <span
+      className={`inline-flex max-w-full items-center rounded-full border border-[#e6c483] bg-[rgba(230,180,80,0.14)] px-2 py-0.5 text-[12px] leading-none font-medium text-[#a97516] dark:border-[#8a6a25] dark:bg-[rgba(240,198,116,0.16)] dark:text-[#f0c674] ${className}`}
+      title={v}
+    >
+      <span className="truncate">{v}</span>
+    </span>
+  );
+}
+
 export function UserSideCard(props: {
-  me: { uid: number; username: string; avatar: number; gid: number; threads: number; posts: number; credits: number; following: number; followers: number };
+  me: { uid: number; username: string; avatar: number; gid: number; threads: number; posts: number; credits: number; following: number; followers: number; title?: string };
   groupName: string;
   progress: number;
 }) {
@@ -623,6 +641,7 @@ export function UserSideCard(props: {
               {props.groupName}
             </span>
           )}
+          <TitleBadge text={me.title} className="mt-1" />
           {/* 等级行：iconpark v{gid} 精灵图简化为蓝字 v{gid} 徽章 */}
           <div className="mt-1.5 flex items-center gap-1 text-xs">
             <span className="font-semibold text-ink-soft">{t('level_label')}</span>

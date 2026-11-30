@@ -163,7 +163,7 @@ export const createUser = (input: { email: string; username: string; password: s
   apiSend<{ uid: number; gid: number }>('POST', '/api/admin/users', input);
 export const updateUser = (
   uid: number,
-  input: { email?: string; username?: string; gid?: number; password?: string; ok?: number },
+  input: { email?: string; username?: string; gid?: number; password?: string; ok?: number; title?: string },
 ) => apiSend<{ uid: number }>('PUT', `/api/admin/users/${uid}`, input);
 /** 硬删除并级联清理主题/帖子/附件；目标是 gid=1 时返回 code -3 '管理员不可删除' */
 export const deleteUser = (uid: number) => apiSend<{ uid: number }>('DELETE', `/api/admin/users/${uid}`);

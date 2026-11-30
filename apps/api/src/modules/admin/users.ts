@@ -169,6 +169,16 @@ export function adminUserRoutes(): Hono<ReadEnv> {
         vals.push(gid);
       }
     }
+    if ('title' in b) {
+      /* 自定义称号：纯展示文案，公开接口下发。限 12 字并剥掉换行/控制字符，
+         避免被当成第二行签名撑破用户卡（空串 = 清除称号）。 */
+      const title = String(b.title ?? '')
+        .replace(/[\u0000-\u001f\u007f\s]+/g, ' ')
+        .trim()
+        .slice(0, 24);
+      set.push('title = ?');
+      vals.push(title);
+    }
     if ('ok' in b) {
       // 审核状态（收敛为三态，-2/删除走审核队列按钮）
       const okv = Number(b.ok);

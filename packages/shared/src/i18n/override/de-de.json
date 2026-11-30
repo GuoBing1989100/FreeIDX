@@ -1301,6 +1301,9 @@
     "setting_reply_interval": "Antwortintervall",
     "setting_reply_interval_hint": "Mindestsekunden zwischen zwei Antworten desselben Nutzers; 0 = unbegrenzt; Standard 20",
     "setting_reply_same_interval": "Intervall im selben Thema",
-    "setting_reply_same_interval_hint": "Mindestsekunden zwischen aufeinanderfolgenden Antworten desselben Nutzers im selben Thema; 0 = unbegrenzt; Standard 10"
+    "setting_reply_same_interval_hint": "Mindestsekunden zwischen aufeinanderfolgenden Antworten desselben Nutzers im selben Thema; 0 = unbegrenzt; Standard 10",
+    "user_title_label": "Titel",
+    "user_title_hint": "Wird unter dem Gruppen-Badge auf Nutzerkarten angezeigt, für alle sichtbar; leer = ausgeblendet (4–8 Zeichen empfohlen)",
+    "user_title_placeholder": "z. B. Uploader / Veteran / Early"
   }
 }

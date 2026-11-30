@@ -1301,6 +1301,9 @@
     "setting_reply_interval": "Reply interval",
     "setting_reply_interval_hint": "Minimum seconds between two replies by the same user; 0 = unlimited; default 20",
     "setting_reply_same_interval": "Same-thread reply interval",
-    "setting_reply_same_interval_hint": "Minimum seconds between two consecutive replies by the same user in the same thread; 0 = unlimited; default 10"
+    "setting_reply_same_interval_hint": "Minimum seconds between two consecutive replies by the same user in the same thread; 0 = unlimited; default 10",
+    "user_title_label": "Title",
+    "user_title_hint": "Shown under the group badge on user cards, visible to all visitors; leave blank to hide, 4–8 characters recommended",
+    "user_title_placeholder": "e.g. Uploader / Veteran / Early Bird"
   }
 }

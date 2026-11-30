@@ -30,11 +30,13 @@ interface FormState {
   username: string;
   gid: number;
   ok: number;
+  /** 自定义称号（前台用户卡显示，空串 = 不显示） */
+  title: string;
   password: string;
   password2: string;
 }
 
-const EMPTY: FormState = { email: '', username: '', gid: GroupId.LEVEL1, ok: 1, password: '', password2: '' };
+const EMPTY: FormState = { email: '', username: '', gid: GroupId.LEVEL1, ok: 1, title: '', password: '', password2: '' };
 
 export function UserEditPage() {
   const t = useAdminT();
@@ -55,20 +57,29 @@ export function UserEditPage() {
   const [origin, setOrigin] = useState<FormState>(EMPTY);
 
   useHydrateOnce(row, (r) => {
-    const next: FormState = { email: r.email ?? '', username: r.username, gid: Number(r.gid), ok: Number(r.ok ?? 1), password: '', password2: '' };
+    const next: FormState = {
+      email: r.email ?? '',
+      username: r.username,
+      gid: Number(r.gid),
+      ok: Number(r.ok ?? 1),
+      title: r.title ?? '',
+      password: '',
+      password2: '',
+    };
     setForm(next);
     setOrigin(next);
   });
 
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setForm((f) => ({ ...f, [k]: v }));
 
-  const patch = (): { email?: string; username?: string; gid?: number; ok?: number; password?: string } => {
-    const out: { email?: string; username?: string; gid?: number; ok?: number; password?: string } = {};
+  const patch = (): { email?: string; username?: string; gid?: number; ok?: number; title?: string; password?: string } => {
+    const out: { email?: string; username?: string; gid?: number; ok?: number; title?: string; password?: string } = {};
     const email = form.email.trim();
     if (email && email !== origin.email) out.email = email;
     if (form.username !== origin.username) out.username = form.username;
     if (form.gid !== origin.gid) out.gid = form.gid;
     if (form.ok !== origin.ok) out.ok = form.ok;
+    if (form.title.trim() !== origin.title.trim()) out.title = form.title.trim();
     if (form.password) out.password = md5Hex(form.password);
     return out;
   };
@@ -130,6 +141,13 @@ export function UserEditPage() {
         <Field label={t('password_new_repeat', '重复新密码')} htmlFor="u-password2">
           <Input id="u-password2" type="password" value={form.password2} onChange={(e) => set('password2', e.target.value)} autoComplete="new-password" />
         </Field>
+        <Field
+          label={t('user_title_label', '称号')}
+          htmlFor="u-title"
+          hint={t('user_title_hint', '显示在用户卡的组名下方，全站访客可见；留空即不显示，建议 4~8 个字')}
+        >
+          <Input id="u-title" value={form.title} maxLength={24} placeholder={t('user_title_placeholder', '例如：资源组 / 元老 / 首发')} onChange={(e) => set('title', e.target.value)} />
+        </Field>
         <Field label={t('user_group', '用户组')} htmlFor="u-gid" hint={t('user_group_hint', '用户组 ID 为 1 的是管理员（可进入后台）；修改后会立刻影响全站权限')}>
           <Select id="u-gid" value={String(form.gid)} onChange={(e) => set('gid', Number(e.target.value))}>
             {groups.map((g) => (
@@ -178,7 +196,7 @@ export function UserEditPage() {
             {t('back', '返回')}
           </LinkButton>
         </SubmitRow>
-        {emptyPatch && <p className="mt-2 text-xs text-muted">{t('user_no_change', '没有任何修改（邮箱/用户名/用户组未变、密码未填）。')}</p>}
+        {emptyPatch && <p className="mt-2 text-xs text-muted">{t('user_no_change', '没有任何修改（邮箱/用户名/用户组/称号未变、密码未填）。')}</p>}
       </Card>
 
       {/* 小黑屋：封禁/禁言/禁访三档可组合，到期时间与理由随封禁一起落库（0025） */}

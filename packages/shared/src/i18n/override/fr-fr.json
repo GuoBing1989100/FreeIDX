@@ -1301,6 +1301,9 @@
     "setting_reply_interval": "Intervalle de réponse",
     "setting_reply_interval_hint": "Secondes minimales entre deux réponses du même utilisateur ; 0 = illimité ; défaut 20",
     "setting_reply_same_interval": "Intervalle dans le même sujet",
-    "setting_reply_same_interval_hint": "Secondes minimales entre réponses consécutives du même utilisateur dans le même sujet ; 0 = illimité ; défaut 10"
+    "setting_reply_same_interval_hint": "Secondes minimales entre réponses consécutives du même utilisateur dans le même sujet ; 0 = illimité ; défaut 10",
+    "user_title_label": "Titre",
+    "user_title_hint": "Affiché sous le badge de groupe des cartes utilisateur, visible par tous ; vide = masqué (4–8 caractères conseillés)",
+    "user_title_placeholder": "ex. Ressources / Vétéran / Pionnier"
   }
 }

@@ -34,7 +34,7 @@ export const POST_PAGE_COLS =
 /** avatar_auto 为预设头像路径（'0'=未用预设；解析语义见 modules/shared.ts avatarAutoOf)；
  *  bgimg 为主页背景预设编号（'0'=默认 bg-0.png，0016 迁移新增） */
 export const USER_PUBLIC_COLS =
-  'uid,gid,username,avatar,threads,posts,credits,create_date,login_date,ok,v,avatar_auto,bgimg';
+  'uid,gid,username,avatar,threads,posts,credits,create_date,login_date,ok,v,avatar_auto,bgimg,title';
 
 /** 后台用户列表投影：公开列 + email/create_ip（只给 /api/admin/users）+ 封禁三列（状态列） */
 export const USER_ADMIN_LIST_COLS = `${USER_PUBLIC_COLS}, email, create_ip, ban_scope, ban_until, ban_reason`;

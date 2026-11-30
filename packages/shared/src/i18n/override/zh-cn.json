@@ -1301,6 +1301,9 @@
     "setting_reply_interval": "回帖间隔",
     "setting_reply_interval_hint": "同一用户两次回帖最短间隔（秒），0 = 不限制；默认 20",
     "setting_reply_same_interval": "同主题连回间隔",
-    "setting_reply_same_interval_hint": "同一用户在同一主题内连续回帖的最短间隔（秒），0 = 不限制；默认 10"
+    "setting_reply_same_interval_hint": "同一用户在同一主题内连续回帖的最短间隔（秒），0 = 不限制；默认 10",
+    "user_title_label": "称号",
+    "user_title_hint": "显示在用户卡的组名下方，全站访客可见；留空即不显示，建议 4~8 个字",
+    "user_title_placeholder": "例如：资源组 / 元老 / 首发"
   }
 }
