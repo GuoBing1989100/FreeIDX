@@ -20,6 +20,8 @@ import { useAdminT } from '../t';
 import { useBatchAction } from '../use-action';
 import { useAuth } from '../../store/auth';
 import { fmtDate } from '../../lib/api';
+import { GroupId } from '@freeidx/shared';
+import { useT } from '../../lib/i18n';
 import { posInt } from '../../lib/params';
 import {
   AdminPagination,
@@ -57,6 +59,7 @@ export function ThreadAdminPage() {
   const t = useAdminT();
   const [sp, setSp] = useSearchParams();
   const forumlist = useAuth((s) => s.forumlist);
+  const me = useAuth((s) => s.me);
 
   const fid = Number(sp.get('fid') ?? 0);
   const keyword = sp.get('keyword') ?? '';
@@ -341,10 +344,11 @@ export function ThreadAdminPage() {
               picked={picked.includes(r.tid)}
               onPick={(v) => setPicked((p) => (v ? [...p, r.tid] : p.filter((x) => x !== r.tid)))}
               onEdit={() => setEditTid(r.tid)}
-              /* 后台「置顶」= 全站置顶（top=3）：首页第 1 页顶部按置顶时间排列；
-                 版块内一级/二级置顶仍走前台版务（/api/mod/threads 的 value 1/2） */
-              onToggleTop={() => void runRow(r.top > 0 ? 'untop' : 'top', r.tid, r.top > 0 ? 0 : 3)}
-              onToggleDigest={() => void runRow('digest', r.tid, r.digest > 0 ? 0 : 1)}
+              /* 置顶/精华改为级别下拉（不再固定“全站置顶 / 精华一级”）：不置顶/本版一级/本版二级/全站，
+                 精华 0-3 级；top=3 服务端仍只放行管理组 */
+              canSiteTop={me?.gid === GroupId.ADMIN || me?.gid === GroupId.SUPER_MOD}
+              onSetTop={(v) => void runRow(v > 0 ? 'top' : 'untop', r.tid, v)}
+              onSetDigest={(v) => void runRow('digest', r.tid, v)}
             />
           ))}
           {rows.length === 0 && !q.isFetching && (
@@ -460,18 +464,23 @@ function ThreadRow({
   picked,
   onPick,
   onEdit,
-  onToggleTop,
-  onToggleDigest,
+  onSetTop,
+  onSetDigest,
+  canSiteTop,
 }: {
   row: AdminThreadRow;
   forum: string;
   picked: boolean;
   onPick: (v: boolean) => void;
   onEdit: () => void;
-  onToggleTop: () => void;
-  onToggleDigest: () => void;
+  onSetTop: (v: number) => void;
+  onSetDigest: (v: number) => void;
+  /** 是否可设置全站置顶（top=3，仅管理组） */
+  canSiteTop: boolean;
 }) {
   const t = useAdminT();
+  /* 级别选项复用前台词条（版块置顶一级/二级/全站、精华一/二/三级），避免中文硬编码 */
+  const tft = useT();
   const actCls = 'cursor-pointer rounded border border-line px-1.5 py-0.5 text-xs text-muted transition-colors hover:border-brand hover:text-brand';
   return (
     <li className="relative border-b border-line border-l-2 border-l-transparent transition-colors hover:border-l-brand hover:bg-zh-row-hover">
@@ -542,26 +551,32 @@ function ThreadRow({
               >
                 {t('edit', '编辑')}
               </button>
-              <button
-                type="button"
-                className={actCls}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onToggleTop();
-                }}
-              >
-                {row.top > 0 ? t('admin_thread_untop', '取消置顶') : t('top', '置顶')}
-              </button>
-              <button
-                type="button"
-                className={actCls}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onToggleDigest();
-                }}
-              >
-                {row.digest > 0 ? t('admin_thread_undigest', '取消精华') : t('admin_thread_digest_badge', '精华')}
-              </button>
+              <label className="flex items-center gap-1 text-[.72rem] text-lt-grey" onClick={(e) => e.stopPropagation()}>
+                {t('top_manage', '置顶')}
+                <select
+                  className="h-6 rounded-[3px] border border-input-line bg-card px-1 text-[.72rem] outline-none focus:border-brand"
+                  value={row.top}
+                  onChange={(e) => onSetTop(Number(e.target.value))}
+                >
+                  <option value={0}>{t('admin_top_none', '不置顶')}</option>
+                  <option value={1}>{tft('top_level_1')}</option>
+                  <option value={2}>{tft('top_level_2')}</option>
+                  {canSiteTop && <option value={3}>{tft('top_level_3')}</option>}
+                </select>
+              </label>
+              <label className="flex items-center gap-1 text-[.72rem] text-lt-grey" onClick={(e) => e.stopPropagation()}>
+                {t('digest_label', '精华')}
+                <select
+                  className="h-6 rounded-[3px] border border-input-line bg-card px-1 text-[.72rem] outline-none focus:border-brand"
+                  value={row.digest}
+                  onChange={(e) => onSetDigest(Number(e.target.value))}
+                >
+                  <option value={0}>{t('admin_digest_none', '非精华')}</option>
+                  <option value={1}>{tft('digest_level_1')}</option>
+                  <option value={2}>{tft('digest_level_2')}</option>
+                  <option value={3}>{tft('digest_level_3')}</option>
+                </select>
+              </label>
             </span>
           </div>
         </div>

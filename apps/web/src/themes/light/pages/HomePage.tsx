@@ -159,6 +159,8 @@ export function HomePage() {
                   username: me.username,
                   avatar: me.avatar,
                   gid: me.gid,
+                  /* 称号（管理员在后台派发，多值以 | 分隔）：此前漏传导致侧栏用户卡永远不显示称号 */
+                  title: me.title ?? '',
                   threads: me.threads ?? 0,
                   posts: me.posts ?? 0,
                   credits,

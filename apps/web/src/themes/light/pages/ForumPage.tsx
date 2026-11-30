@@ -80,8 +80,6 @@ export function ForumPage() {
   const qc = useQueryClient();
   const [sel, setSel] = useState<Set<number>>(new Set());
   const [batchAction, setBatchAction] = useState('');
-  /** 置顶 / 精华的级别（top: 1=本版一级 2=本版二级 3=全站；digest: 1/2/3 级） */
-  const [batchLevel, setBatchLevel] = useState(1);
   const [moveFid, setMoveFid] = useState(0);
   const [batchBusy, setBatchBusy] = useState(false);
   const [batchErr, setBatchErr] = useState('');
@@ -127,13 +125,22 @@ export function ForumPage() {
   /* 置顶主题：列表首页已并入 top（服务端 threadListHandler），取前 5 条展示 */
   const topList = (q.data?.list ?? []).filter((x) => x.top > 0).slice(0, 5);
   /** 版主可见批量操作条（前端近似口径：gid 1/2 恒可；gid 3/4 需在版块 moduids——组 allowtop 位由服务端逐条判定兜底） */
+  /* 精华有效期天数（后台「积分设置」可改，缺省 30/15/7）：批量下拉里直接标出，避免“设了多久”无处可查 */
+  const siteSetting = useAuth((st) => st.setting);
+  const digestDays: [number, number, number] = [
+    Number(siteSetting?.digestDays1 ?? 30),
+    Number(siteSetting?.digestDays2 ?? 15),
+    Number(siteSetting?.digestDays3 ?? 7),
+  ];
+
   const isMod =
     !!me &&
     (me.gid === GroupId.ADMIN ||
       me.gid === GroupId.SUPER_MOD ||
       ([3, 4].includes(me.gid) && mods.includes(me.uid)));
 
-  /** 执行批量动作（'open' 是 close+value=0 的 UI 别名；服务端逐条鉴权，部分失败返回实际执行数） */
+  /** 执行批量动作（'open' 是 close+value=0 的 UI 别名；'undigest' 是 digest+value=0 的别名；
+   *  'top:2'/'digest:3' 形式把级别编进选择值。服务端逐条鉴权，部分失败返回实际执行数） */
   const runBatch = async () => {
     setBatchErr('');
     if (!batchAction || !sel.size) return;
@@ -142,21 +149,30 @@ export function ForumPage() {
       setBatchErr(t('select_target_forum'));
       return;
     }
+    const [act, lv] = batchAction.split(':');
+    const level = lv !== undefined ? Number(lv) : 0;
     setBatchBusy(true);
     try {
       const r = await modThreads({
         tids: [...sel],
-        action: batchAction === 'open' ? 'close' : (batchAction as 'top' | 'untop' | 'digest' | 'close' | 'delete' | 'move'),
+        action:
+          act === 'open'
+            ? 'close'
+            : act === 'undigest'
+              ? 'digest'
+              : (act as 'top' | 'untop' | 'digest' | 'close' | 'delete' | 'move'),
         value:
-          batchAction === 'move'
+          act === 'move'
             ? moveFid
-            : batchAction === 'top' || batchAction === 'digest'
-              ? batchLevel
-              : batchAction === 'close'
-                ? 1
-                : batchAction === 'open'
-                  ? 0
-                  : undefined,
+            : act === 'top' || act === 'digest'
+              ? level
+              : act === 'undigest'
+                ? 0
+                : act === 'close'
+                  ? 1
+                  : act === 'open'
+                    ? 0
+                    : undefined,
       });
       window.alert(t('batch_done_notice', { count: r.count }));
       setSel(new Set());
@@ -381,44 +397,25 @@ export function ForumPage() {
               <select
                 className="h-8 rounded-[4px] border border-input-line bg-card px-2 text-xs outline-none focus:border-brand"
                 value={batchAction}
-                onChange={(e) => {
-                  setBatchAction(e.target.value);
-                  setBatchLevel(1);
-                }}
+                onChange={(e) => setBatchAction(e.target.value)}
                 aria-label={t('batch_action_label')}
               >
                 <option value="">{t('select_action')}</option>
-                <option value="top">{t('mod_top')}</option>
+                {/* 置顶 / 精华的级别直接列在这里：此前级别藏在第二个下拉里，展开主下拉看不到任何「本版/全站」
+                    选项，被当成「不能选择」。全站置顶仅管理组可见（服务端同样忽略越权）。 */}
+                <option value="top:1">{t('batch_top_1')}</option>
+                <option value="top:2">{t('batch_top_2')}</option>
+                {(me?.gid === GroupId.ADMIN || me?.gid === GroupId.SUPER_MOD) && <option value="top:3">{t('batch_top_3')}</option>}
                 <option value="untop">{t('mod_untop')}</option>
-                <option value="digest">{t('mod_digest')}</option>
+                <option value="digest:1">{t('batch_digest_1', { days: digestDays[0] })}</option>
+                <option value="digest:2">{t('batch_digest_2', { days: digestDays[1] })}</option>
+                <option value="digest:3">{t('batch_digest_3', { days: digestDays[2] })}</option>
+                <option value="undigest">{t('batch_undigest')}</option>
                 <option value="close">{t('mod_close_reply')}</option>
                 <option value="open">{t('mod_reopen')}</option>
                 <option value="move">{t('mod_move_to')}</option>
                 <option value="delete">{t('delete_thread')}</option>
               </select>
-              {(batchAction === 'top' || batchAction === 'digest') && (
-                <select
-                  className="h-8 rounded-[4px] border border-input-line bg-card px-2 text-xs outline-none focus:border-brand"
-                  value={batchLevel}
-                  onChange={(e) => setBatchLevel(Number(e.target.value))}
-                  aria-label={t('top_manage')}
-                >
-                  {batchAction === 'top' ? (
-                    <>
-                      <option value={1}>{t('top_level_1')}</option>
-                      <option value={2}>{t('top_level_2')}</option>
-                      {/* 全站置顶仅管理组可设（服务端也会忽略越权） */}
-                      {(me?.gid === GroupId.ADMIN || me?.gid === GroupId.SUPER_MOD) && <option value={3}>{t('top_level_3')}</option>}
-                    </>
-                  ) : (
-                    <>
-                      <option value={1}>{t('digest_level_1')}</option>
-                      <option value={2}>{t('digest_level_2')}</option>
-                      <option value={3}>{t('digest_level_3')}</option>
-                    </>
-                  )}
-                </select>
-              )}
               {batchAction === 'move' && (
                 <select
                   className="h-8 rounded-[4px] border border-input-line bg-card px-2 text-xs outline-none focus:border-brand"
