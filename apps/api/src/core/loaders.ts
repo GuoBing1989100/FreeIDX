@@ -224,6 +224,10 @@ export async function loadSetting(cache: Cache, db: D1b): Promise<SiteSetting> {
       creditThread: Number(raw.credit_thread ?? 0),
       creditReply: Number(raw.credit_reply ?? 0),
       creditDailyFirst: Number(raw.credit_daily_first ?? 0),
+      /* 精华有效期（天）：缺省 30/15/7；0 视为该档不设期限（写入 digest_until=0 → 永不过期） */
+      digestDays1: Number(raw.digest_days_1 ?? 30),
+      digestDays2: Number(raw.digest_days_2 ?? 15),
+      digestDays3: Number(raw.digest_days_3 ?? 7),
       /* 审核两开关（tt_check：kv setting 存 1/0 数字，asBool01 口径） */
       userCheck: raw.user_check === 1 || raw.user_check === '1' || raw.user_check === true,
       recycle: raw.recycle === 1 || raw.recycle === '1' || raw.recycle === true,

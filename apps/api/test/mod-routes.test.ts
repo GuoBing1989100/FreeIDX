@@ -149,7 +149,7 @@ describe('版务批量接口（T3-1 DoD）', () => {
     const r = makeEnv(baseRules());
     const body = await jsonOf(await post(r, { tids: [9], action: 'digest', value: 2 }));
     expect(body.code).toBe(Code.OK);
-    expect(sqls(r)).toMatch(/UPDATE bbs_thread SET digest = \?/);
+    expect(sqls(r)).toMatch(/UPDATE bbs_thread SET digest = \?, digest_until = \?/);
     expect(modlogActions(r)).toEqual(['digest']);
   });
 

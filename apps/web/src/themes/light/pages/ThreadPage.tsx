@@ -466,6 +466,13 @@ export function ThreadPage() {
     if (th?.subject) document.title = `${th.subject} - ${setting?.sitename || 'FreeIDX'}`;
   }, [th?.subject, setting?.sitename]);
   const perms = d?.perms;
+  /* 精华有效期提示文案：跟随后台设置（缺省 30/15/7），避免弹窗写死天数与站点实际规则不一致 */
+  const siteSetting = useAuth((st) => st.setting);
+  const digestDays: [number, number, number] = [
+    Number(siteSetting?.digestDays1 ?? 30),
+    Number(siteSetting?.digestDays2 ?? 15),
+    Number(siteSetting?.digestDays3 ?? 7),
+  ];
   /* 帖子内「热门回复」卡：仅第 1 页、功能开启且**帖子详情已到位**时拉取（性能项）。
    * 原实现只要进页面就发，实测比 /api/threads/:tid 还早，白占首屏带宽与一个 D1 往返；
    * 该卡片本身在正文下方，晚一拍出现不影响首屏。 */
@@ -691,6 +698,25 @@ export function ThreadPage() {
     }
   };
 
+  /** 编辑冲突检查：拉一次最新详情，若首帖正文在本次编辑期间被改过则提示（避免静默覆盖他人修改）。
+      网络异常不阻断保存（宁可保存成功，也不因一次查询失败卡住用户）。 */
+  const confirmIfChanged = async (): Promise<boolean> => {
+    try {
+      const fresh = await qc.fetchQuery({
+        queryKey,
+        queryFn: ({ signal }) => apiGet<ThreadDetail>(`/api/threads/${tid}?page=1`, { signal }),
+        staleTime: 0,
+      });
+      const first = fresh.posts.list.find((p) => p.isfirst > 0);
+      if (first && op && first.message !== op.message) {
+        return window.confirm(t('edit_conflict_confirm'));
+      }
+    } catch {
+      /* 忽略：不能因为比对失败就阻止用户保存 */
+    }
+    return true;
+  };
+
   /** 进入首帖编辑：收费设置初值取主题现值 */
   const startOpEdit = () => {
     if (!th) return;
@@ -804,6 +830,17 @@ export function ThreadPage() {
     composerRef.current?.querySelector('textarea')?.focus();
   };
   const op = d && page === 1 ? d.posts.list.find((p) => p.isfirst > 0) : undefined;
+
+  /** 从「我的草稿」点「继续写」带 ?edit=1 进来：首帖详情就绪后自动进入编辑态（草稿恢复提示照常弹出） */
+  const autoEditRef = useRef(false);
+  useEffect(() => {
+    if (autoEditRef.current || opEditing || !th || !op?.allowupdate) return;
+    if (new URLSearchParams(window.location.search).get('edit') !== '1') return;
+    autoEditRef.current = true;
+    startOpEdit();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [th, op, opEditing]);
+
   // 下一楼层 = 回帖数（不含楼主） + 2
   const nextFloor = (th?.posts ?? 0) + 2;
   /* 标签样式定义表（light 扩展 idx_tag：名称 → badge 样式） */
@@ -1146,9 +1183,10 @@ export function ThreadPage() {
                       submitLabel={t('save')}
                       busy={edit.isPending}
                       allowSell={canSell && opSellOn}
-                      onSubmit={(c) => {
+                      onSubmit={async (c) => {
                         const subject = opSubject.trim();
                         if (!subject) throw new Error(t('please_input_subject'));
+                        if (!(await confirmIfChanged())) return undefined;
                         return edit
                           .mutateAsync({
                             pid: op.pid,
@@ -1643,38 +1681,51 @@ export function ThreadPage() {
                 ))}
             </select>
           ) : (
-            <div className="space-y-2.5">
+            /* 选项做成整块可点的卡片（而不是小圆点），版块置顶 / 全站置顶各带一句说明：
+               原来「一级 / 二级」的叫法看不出区别，也容易被当成没有可选级别 */
+            <div className="grid gap-2">
               {(modDlg === 'top'
                 ? ([
-                    [0, t('untop_label')],
-                    [1, t('top_level_1')],
-                    [2, t('top_level_2')],
-                    [3, t('top_level_3')],
+                    [0, t('untop_label'), ''],
+                    [1, t('top_level_1'), t('top_hint_forum')],
+                    [2, t('top_level_2'), t('top_hint_forum2')],
+                    [3, t('top_level_3'), t('top_hint_site')],
                   ] as const)
                 : ([
-                    [0, t('unfeature')],
-                    [1, t('digest_level_1')],
-                    [2, t('digest_level_2')],
-                    [3, t('digest_level_3')],
+                    [0, t('unfeature'), ''],
+                    [1, t('digest_level_1'), t('digest_days_hint', { days: digestDays[0] })],
+                    [2, t('digest_level_2'), t('digest_days_hint', { days: digestDays[1] })],
+                    [3, t('digest_level_3'), t('digest_days_hint', { days: digestDays[2] })],
                   ] as const)
-              ).map(([v, label]) => {
+              ).map(([v, label, hint]) => {
                 /* 全站置顶（top=3）仅管理组（ADMIN / SUPER_MOD）可设：服务端会静默忽略，
                    前端提前禁用并说明，避免版主点了没反应 */
                 const needGlobal = modDlg === 'top' && v === 3;
                 const noGlobal = needGlobal && me?.gid !== 1 && me?.gid !== 2;
+                const on = modVal === v;
                 return (
-                  <label key={v} className={cx('flex items-center gap-2 text-sm', noGlobal ? 'cursor-not-allowed opacity-50' : 'cursor-pointer')}>
-                    <input
-                      type="radio"
-                      name="mod-level"
-                      className="accent-brand"
-                      checked={modVal === v}
-                      disabled={noGlobal}
-                      onChange={() => setModVal(v)}
-                    />
-                    {label}
-                    {noGlobal && <span className="text-xs text-lt-grey">{t('top_global_admin_only')}</span>}
-                  </label>
+                  <button
+                    key={v}
+                    type="button"
+                    disabled={noGlobal}
+                    aria-pressed={on}
+                    onClick={() => setModVal(v)}
+                    className={cx(
+                      'flex w-full items-start justify-between gap-2 rounded-[4px] border px-3 py-2 text-left transition-colors',
+                      on ? 'border-brand bg-[rgba(41,151,247,0.08)]' : 'border-zh-line hover:bg-zh-row-hover',
+                      noGlobal ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
+                    )}
+                  >
+                    <span className="min-w-0">
+                      <span className={cx('block text-sm', on ? 'font-medium text-brand' : 'text-foreground')}>{label}</span>
+                      {(hint || noGlobal) && (
+                        <span className="mt-0.5 block text-xs text-lt-grey">
+                          {noGlobal ? t('top_global_admin_only') : hint}
+                        </span>
+                      )}
+                    </span>
+                    {on && <Icon name="check" className="mt-0.5 size-4 shrink-0 text-brand" />}
+                  </button>
                 );
               })}
             </div>

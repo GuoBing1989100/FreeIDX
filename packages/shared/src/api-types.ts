@@ -354,6 +354,10 @@ export interface SiteSetting {
   creditThread?: number;
   creditReply?: number;
   creditDailyFirst?: number;
+  /** 精华有效期（天，后台可配；缺省 30/15/7）：设精华时写入 digest_until，到期由 cron 自动取消 */
+  digestDays1?: number;
+  digestDays2?: number;
+  digestDays3?: number;
   /** 注册审核开关（tt_check user_check：新注册用户 ok=0 待审核，未过审禁发帖回帖） */
   userCheck: boolean;
   /** 回收站开关（tt_check recycle：版主删除主题改为软删除 ok=-2） */

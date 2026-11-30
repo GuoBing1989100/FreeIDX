@@ -80,6 +80,8 @@ export function ForumPage() {
   const qc = useQueryClient();
   const [sel, setSel] = useState<Set<number>>(new Set());
   const [batchAction, setBatchAction] = useState('');
+  /** 置顶 / 精华的级别（top: 1=本版一级 2=本版二级 3=全站；digest: 1/2/3 级） */
+  const [batchLevel, setBatchLevel] = useState(1);
   const [moveFid, setMoveFid] = useState(0);
   const [batchBusy, setBatchBusy] = useState(false);
   const [batchErr, setBatchErr] = useState('');
@@ -148,11 +150,13 @@ export function ForumPage() {
         value:
           batchAction === 'move'
             ? moveFid
-            : batchAction === 'top' || batchAction === 'digest' || batchAction === 'close'
-              ? 1
-              : batchAction === 'open'
-                ? 0
-                : undefined,
+            : batchAction === 'top' || batchAction === 'digest'
+              ? batchLevel
+              : batchAction === 'close'
+                ? 1
+                : batchAction === 'open'
+                  ? 0
+                  : undefined,
       });
       window.alert(t('batch_done_notice', { count: r.count }));
       setSel(new Set());
@@ -377,7 +381,10 @@ export function ForumPage() {
               <select
                 className="h-8 rounded-[4px] border border-input-line bg-card px-2 text-xs outline-none focus:border-brand"
                 value={batchAction}
-                onChange={(e) => setBatchAction(e.target.value)}
+                onChange={(e) => {
+                  setBatchAction(e.target.value);
+                  setBatchLevel(1);
+                }}
                 aria-label={t('batch_action_label')}
               >
                 <option value="">{t('select_action')}</option>
@@ -389,6 +396,29 @@ export function ForumPage() {
                 <option value="move">{t('mod_move_to')}</option>
                 <option value="delete">{t('delete_thread')}</option>
               </select>
+              {(batchAction === 'top' || batchAction === 'digest') && (
+                <select
+                  className="h-8 rounded-[4px] border border-input-line bg-card px-2 text-xs outline-none focus:border-brand"
+                  value={batchLevel}
+                  onChange={(e) => setBatchLevel(Number(e.target.value))}
+                  aria-label={t('top_manage')}
+                >
+                  {batchAction === 'top' ? (
+                    <>
+                      <option value={1}>{t('top_level_1')}</option>
+                      <option value={2}>{t('top_level_2')}</option>
+                      {/* 全站置顶仅管理组可设（服务端也会忽略越权） */}
+                      {(me?.gid === GroupId.ADMIN || me?.gid === GroupId.SUPER_MOD) && <option value={3}>{t('top_level_3')}</option>}
+                    </>
+                  ) : (
+                    <>
+                      <option value={1}>{t('digest_level_1')}</option>
+                      <option value={2}>{t('digest_level_2')}</option>
+                      <option value={3}>{t('digest_level_3')}</option>
+                    </>
+                  )}
+                </select>
+              )}
               {batchAction === 'move' && (
                 <select
                   className="h-8 rounded-[4px] border border-input-line bg-card px-2 text-xs outline-none focus:border-brand"

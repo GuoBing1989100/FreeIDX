@@ -100,3 +100,39 @@ export function clearComposeDraft(uid: number, scope: DraftScope): void {
     /* 忽略 */
   }
 }
+
+export interface DraftEntry {
+  scope: DraftScope;
+  draft: ComposeDraft;
+}
+
+/** 列出本机该用户全部草稿（按保存时间倒序），用于「我的草稿」列表页 */
+export function listComposeDrafts(uid: number): DraftEntry[] {
+  const out: DraftEntry[] = [];
+  const prefix = `${PREFIX}${uid}:`;
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || !k.startsWith(prefix)) continue;
+      const d = parse(localStorage.getItem(k));
+      if (d) out.push({ scope: k.slice(prefix.length), draft: d });
+    }
+  } catch {
+    /* 隐私模式下 localStorage 不可枚举：按无草稿处理 */
+  }
+  // 有保存时间的排前面；两条都没时间则按作用域稳定排序
+  return out.sort((a, b) => b.draft.savedAt - a.draft.savedAt || a.scope.localeCompare(b.scope));
+}
+
+/** 草稿纯文本摘要（去掉 HTML 标签与多余空白），列表页预览用 */
+export function draftPlainText(d: ComposeDraft, max = 90): string {
+  const src = d.doctype === 2 ? d.markdown : d.html.replace(/<[^>]*>/g, ' ');
+  const txt = src
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/[#>*`_~-]+/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return txt.length > max ? `${txt.slice(0, max)}…` : txt;
+}

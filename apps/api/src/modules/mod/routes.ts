@@ -27,6 +27,22 @@ import { core, getExecCtx, intParam, patchRuntime, type ReadEnv } from '../share
 type Ctx = Context<ReadEnv>;
 const now = () => Math.floor(Date.now() / 1000);
 
+/** 精华有效期默认值（天）：一级 30 / 二级 15 / 三级 7。后台「积分设置」可改（kv setting digest_days_1/2/3）。 */
+export const DIGEST_DAYS: Record<number, number> = { 1: 30, 2: 15, 3: 7 };
+
+/** 取站点实际生效的精华天数（后台未配置 → 默认值；配置 0 → 该档不过期） */
+export function digestDays(setting: { digestDays1?: number; digestDays2?: number; digestDays3?: number }): Record<number, number> {
+  const pick = (v: unknown, def: number): number => {
+    const n = Number(v);
+    return Number.isFinite(n) && v !== undefined && v !== null ? Math.max(0, Math.floor(n)) : def;
+  };
+  return {
+    1: pick(setting.digestDays1, DIGEST_DAYS[1]!),
+    2: pick(setting.digestDays2, DIGEST_DAYS[2]!),
+    3: pick(setting.digestDays3, DIGEST_DAYS[3]!),
+  };
+}
+
 interface ModThread {
   tid: number;
   fid: number;
@@ -206,7 +222,13 @@ export function modRoutes(): Hono<ReadEnv> {
         }
       } else if (action === 'digest') {
         const digest = Math.max(0, Math.min(3, value));
-        stmts.push(db.prepare('UPDATE bbs_thread SET digest = ? WHERE tid = ?').bind(digest, tid) as unknown as Stmt);
+        /* 精华时效：天数取后台设置（digest_days_1/2/3，缺省 30/15/7）；
+           取消精华（0）清空到期时间；设为 0 天 = 该档不过期。到期由 cronFiveMin 把 digest 归零。 */
+        const days = digest > 0 ? Math.max(0, Number(digestDays(setting)[digest] ?? 0)) : 0;
+        const until = days > 0 ? ts + days * 86400 : 0;
+        stmts.push(
+          db.prepare('UPDATE bbs_thread SET digest = ?, digest_until = ? WHERE tid = ?').bind(digest, until, tid) as unknown as Stmt,
+        );
         // 精华差额结算登记（新级别奖励 − 旧级别奖励，三币种各补差额），待主批次落库后统一结算
         digestSettlements.push({ uid: Number(thread.uid), tid, before: Number(thread.digest), after: digest });
 

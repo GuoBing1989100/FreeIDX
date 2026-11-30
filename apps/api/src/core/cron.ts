@@ -18,6 +18,7 @@ import { liftExpiredBans } from './ban';
 import { seoRebuildRenamed } from '../modules/seo/generate';
 import { attachObjectKeys } from '../modules/attach/core';
 import { setRuntime } from '../modules/shared';
+import { bumpListEpoch } from './cache/edge';
 
 export const ONLINE_HOLD_TIME_DEFAULT = 300;
 const DAY = 86400;
@@ -42,6 +43,8 @@ interface CronDeps {
 interface CronFiveMinResult {
   sessExpiry: number;
   onlines: number;
+  /** 本次自动取消的过期精华条数（digest_until 到期 → digest 归零） */
+  digestExpired: number;
 }
 interface CronDailyResult {
   forumReset: boolean;
@@ -77,7 +80,16 @@ export async function cronFiveMin(deps: CronDeps): Promise<CronFiveMinResult> {
   const onlines = Math.max(1, Number(cnt?.c ?? 0));
   // 只覆盖 onlines 键：原实现先读整对象再写回，会把并发发帖刚累加的 posts/threads 抹掉
   await setRuntime(deps, { onlines });
-  return { sessExpiry, onlines };
+  /* 精华到期自动取消（一级 30 天 / 二级 15 天 / 三级 7 天，写入见 modules/mod/routes.ts）：
+     带 `digest_until <= now` 条件时无过期行 = 0 行写，几乎不耗免费层写入额度；
+     有变化才推进列表代际，避免每 5 分钟白刷一次缓存。 */
+  const expired = await db
+    .prepare('UPDATE bbs_thread SET digest = 0, digest_until = 0 WHERE digest > 0 AND digest_until > 0 AND digest_until <= ?')
+    .bind(now)
+    .run();
+  const digestExpired = Number((expired as D1Result | undefined)?.meta?.changes ?? 0);
+  if (digestExpired > 0) await bumpListEpoch(deps.cache);
+  return { sessExpiry, onlines, digestExpired };
 }
 
 export interface CalibrateResult {

@@ -17,7 +17,7 @@ import { useGroupName } from '../../lib/i18n';
 import { useAdminAction } from '../use-action';
 import { POINT_TABS } from '../tabs';
 import { PageTitle, TabBar, Card, Table, Badge, Button, Input, Select, Field, Alert, ErrorState, useHydrateOnce } from '../ui';
-import { BalanceCard, PaylogCard, RankCard, RulesCard, SellGroupsCard, ToolsCard } from './points-extra';
+import { BalanceCard, IncomeCard, PaylogCard, RankCard, RulesCard, SellGroupsCard, ToolsCard } from './points-extra';
 
 const PAGE_SIZE = 20;
 
@@ -47,10 +47,11 @@ function useSetQuery(): [URLSearchParams, (patch: Record<string, string | undefi
   return [sp, set];
 }
 
-function useActiveTab(): 'setting' | 'users' | 'log' {
+function useActiveTab(): 'setting' | 'users' | 'log' | 'income' {
   const { pathname } = useLocation();
   if (pathname.startsWith('/admin/points/users')) return 'users';
   if (pathname.startsWith('/admin/points/logs')) return 'log';
+  if (pathname.startsWith('/admin/points/income')) return 'income';
   return 'setting';
 }
 
@@ -70,12 +71,19 @@ function SettingTab() {
   const [thread, setThread] = useState('');
   const [reply, setReply] = useState('');
   const [daily, setDaily] = useState('');
+  /* 精华有效期（天）：一级 / 二级 / 三级，0 = 该档不过期 */
+  const [dig1, setDig1] = useState('');
+  const [dig2, setDig2] = useState('');
+  const [dig3, setDig3] = useState('');
 
   useHydrateOnce(q.data, (d) => {
     const s = d as Record<string, unknown>;
     setThread(String(Number(s.credit_thread ?? 0)));
     setReply(String(Number(s.credit_reply ?? 0)));
     setDaily(String(Number(s.credit_daily_first ?? 0)));
+    setDig1(String(Number(s.digest_days_1 ?? 30)));
+    setDig2(String(Number(s.digest_days_2 ?? 15)));
+    setDig3(String(Number(s.digest_days_3 ?? 7)));
   });
 
   const save = useAdminAction(
@@ -84,12 +92,22 @@ function SettingTab() {
         credit_thread: Number(thread),
         credit_reply: Number(reply),
         credit_daily_first: Number(daily),
+        digest_days_1: Number(dig1),
+        digest_days_2: Number(dig2),
+        digest_days_3: Number(dig3),
       }),
     { ok: t('point_saved_tip', '已保存，下一次发帖/回帖即按新值发放'), invalidate: [['admin', 'setting']] },
   );
 
   const submit = () => {
-    for (const [key, v] of [['point_reward_thread', thread], ['point_reward_reply', reply], ['point_reward_daily', daily]] as const) {
+    for (const [key, v] of [
+      ['point_reward_thread', thread],
+      ['point_reward_reply', reply],
+      ['point_reward_daily', daily],
+      ['digest_days_label', dig1],
+      ['digest_days_label', dig2],
+      ['digest_days_label', dig3],
+    ] as const) {
       const n = asInt(v);
       if (n === null || n < 0) {
         save.setFlash({ tone: 'warn', text: t('point_reward_invalid', '{label}需为非负整数', { label: t(key) }) });
@@ -117,6 +135,23 @@ function SettingTab() {
             <Field label={t('point_reward_daily', '每日首帖奖励')} hint={t('point_reward_daily_hint', '每天第一个主题额外发放的积分，0 = 关闭')}>
               <Input type="number" min={0} value={daily} onChange={(e) => setDaily(e.target.value)} className="w-[160px]" />
             </Field>
+            <div className="mt-4 border-t border-zh-line pt-3">
+              <div className="mb-2 text-sm font-semibold text-foreground">{t('digest_days_title', '精华有效期（天）')}</div>
+              <p className="mb-2 text-xs text-muted">
+                {t('digest_days_page_hint', '设精华时按级别写入到期时间，到期由系统每 5 分钟自动取消；填 0 = 该档不过期。')}
+              </p>
+              <div className="flex flex-wrap gap-3">
+                <Field label={t('digest_level_1', '一级精华')}>
+                  <Input type="number" min={0} value={dig1} onChange={(e) => setDig1(e.target.value)} className="w-[110px]" />
+                </Field>
+                <Field label={t('digest_level_2', '二级精华')}>
+                  <Input type="number" min={0} value={dig2} onChange={(e) => setDig2(e.target.value)} className="w-[110px]" />
+                </Field>
+                <Field label={t('digest_level_3', '三级精华')}>
+                  <Input type="number" min={0} value={dig3} onChange={(e) => setDig3(e.target.value)} className="w-[110px]" />
+                </Field>
+              </div>
+            </div>
             <div className="mt-3">
               <Button onClick={submit} loading={save.pending}>
                 {t('point_save_setting', '保存设置')}
@@ -429,7 +464,7 @@ export function PointsPage() {
     <div className="space-y-3">
       <PageTitle>{POINT_TABS.find((x) => x.k === active)?.fallback ?? t('credits_label', '积分')}</PageTitle>
       <PointsTabs />
-      {active === 'users' ? <UsersTab /> : active === 'log' ? <LogsTab /> : <SettingTab />}
+      {active === 'users' ? <UsersTab /> : active === 'log' ? <LogsTab /> : active === 'income' ? <IncomeCard /> : <SettingTab />}
     </div>
   );
 }

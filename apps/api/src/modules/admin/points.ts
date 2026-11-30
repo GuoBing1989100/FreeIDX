@@ -354,5 +354,65 @@ export function adminPointRoutes(): Hono<ReadEnv> {
     return ok(c, 'ok', { data: { type, total, page, size, totalPage: totalPageOf(total, size), list: rows.results } });
   });
 
+  // ---------------- 付费帖收入面板 ----------------
+  /**
+   * GET /api/admin/points/income?days=7&tid=
+   *   sales  近 N 天按币种汇总（笔数 / 金额）
+   *   top    近 N 天收入榜（按主题聚合，金额倒序，前 15；同帖多币种分行）
+   *   thread 传 tid 时附：该帖累计（按币种）+ 最新 20 条购买记录（含买家）
+   * 口径：bbs_paylist type=1（主题购买）为唯一事实来源；num 即实付价（发布时已定格，
+   *       后续作者改价不影响历史收入）；时间切 paytime。
+   */
+  app.get('/api/admin/points/income', async (c: Ctx) => {
+    const { db } = core(c);
+    const days = Math.min(90, Math.max(1, intParam(c.req.query('days'), 7)));
+    const tid = Math.max(0, intParam(c.req.query('tid'), 0));
+    const since = now() - days * 86400;
+    const sales = await db
+      .prepare<Record<string, unknown>>(
+        `SELECT credit_type, COUNT(*) AS cnt, SUM(num) AS amount
+         FROM bbs_paylist WHERE type = 1 AND paytime >= ? GROUP BY credit_type ORDER BY credit_type ASC`,
+      )
+      .bind(since)
+      .all();
+    const top = await db
+      .prepare<Record<string, unknown>>(
+        `SELECT p.tid, t.subject, p.credit_type, COUNT(*) AS cnt, SUM(p.num) AS amount
+         FROM bbs_paylist p LEFT JOIN bbs_thread t ON t.tid = p.tid
+         WHERE p.type = 1 AND p.paytime >= ?
+         GROUP BY p.tid, p.credit_type ORDER BY amount DESC, cnt DESC LIMIT 15`,
+      )
+      .bind(since)
+      .all();
+    let thread: Record<string, unknown> | null = null;
+    if (tid > 0) {
+      const th = await db
+        .prepare<{ tid: number; subject: string; uid: number; content_buy: number; content_buy_type: number }>(
+          'SELECT tid,subject,uid,content_buy,content_buy_type FROM bbs_thread WHERE tid = ?',
+        )
+        .bind(tid)
+        .first<{ tid: number; subject: string; uid: number; content_buy: number; content_buy_type: number }>();
+      if (th) {
+        const total = await db
+          .prepare<Record<string, unknown>>(
+            `SELECT credit_type, COUNT(*) AS cnt, SUM(num) AS amount FROM bbs_paylist
+             WHERE type = 1 AND tid = ? GROUP BY credit_type`,
+          )
+          .bind(tid)
+          .all();
+        const orders = await db
+          .prepare<Record<string, unknown>>(
+            `SELECT p.uid, u.username, p.num, p.credit_type, p.paytime
+             FROM bbs_paylist p LEFT JOIN bbs_user u ON u.uid = p.uid
+             WHERE p.type = 1 AND p.tid = ? ORDER BY p.paytime DESC, p.plid DESC LIMIT 20`,
+          )
+          .bind(tid)
+          .all();
+        thread = { ...th, total: total.results, orders: orders.results };
+      }
+    }
+    return ok(c, 'ok', { data: { days, since, sales: sales.results, top: top.results, thread } });
+  });
+
   return app;
 }

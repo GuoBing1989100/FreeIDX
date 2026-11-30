@@ -54,6 +54,7 @@ export const POINT_TABS: TabItem[] = [
   { k: 'setting', to: '/admin/points', textKey: 'admin_credit_setting', fallback: 'Credit Settings' },
   { k: 'users', to: '/admin/points/users', textKey: 'admin_credit_users', fallback: 'User Credits' },
   { k: 'log', to: '/admin/points/logs', textKey: 'admin_credit_logs', fallback: 'Credit Logs' },
+  { k: 'income', to: '/admin/points/income', textKey: 'admin_credit_income', fallback: 'Paid Income' },
 ];
 
 /** 消息管理：消息列表 / 发送系统通知 */

@@ -249,3 +249,63 @@ describe('掉单对账 cron 分派（handleScheduled → reconcilePending）', (
     expect(calls.some((c) => /FROM bbs_attach WHERE status = 0/.test(c.sql))).toBe(true);
   });
 });
+
+describe('GET /api/admin/points/income（付费帖收入面板）', () => {
+  it('近 7 天汇总 + 收入 Top；未传 tid 时 thread=null', async () => {
+    const rules: SqlRule[] = [
+      { test: /FROM bbs_paylist WHERE type = 1 AND paytime >= \? GROUP BY credit_type/, rows: [{ credit_type: 1, cnt: 3, amount: 60 }] },
+      {
+        test: /FROM bbs_paylist p LEFT JOIN bbs_thread t ON t\.tid = p\.tid/,
+        rows: [{ tid: 22, subject: '海南PHP', credit_type: 1, cnt: 3, amount: 60 }],
+      },
+    ];
+    const res = await app.request('/api/admin/points/income?days=7', { headers: await adminCookie() }, env('{}', rules) as never);
+    const body = await json(res);
+    expect(body.code).toBe(Code.OK);
+    const d = body.data as {
+      days: number;
+      sales: { credit_type: number; cnt: number; amount: number }[];
+      top: { tid: number; subject: string }[];
+      thread: unknown;
+    };
+    expect(d.days).toBe(7);
+    expect(d.sales[0]).toEqual({ credit_type: 1, cnt: 3, amount: 60 });
+    expect(d.top[0]!.subject).toBe('海南PHP');
+    expect(d.thread).toBeNull();
+  });
+
+  it('?tid 存在 → 附该帖累计与最近订单（含买家）；tid 不存在 → thread=null', async () => {
+    const rulesFor = (has: boolean): SqlRule[] => [
+      { test: /FROM bbs_paylist WHERE type = 1 AND paytime >= \? GROUP BY credit_type/, rows: [] },
+      { test: /FROM bbs_paylist p LEFT JOIN bbs_thread t ON t\.tid = p\.tid/, rows: [] },
+      {
+        test: /SELECT tid,subject,uid,content_buy,content_buy_type FROM bbs_thread WHERE tid = \?/,
+        first: has ? { tid: 22, subject: '海南PHP', uid: 5, content_buy: 20, content_buy_type: 1 } : null,
+      },
+      { test: /FROM bbs_paylist\s+WHERE type = 1 AND tid = \? GROUP BY credit_type/, rows: [{ credit_type: 1, cnt: 2, amount: 40 }] },
+      {
+        test: /FROM bbs_paylist p LEFT JOIN bbs_user u ON u\.uid = p\.uid/,
+        rows: [{ uid: 9, username: 'buyer', num: 20, credit_type: 1, paytime: 1700000000 }],
+      },
+    ];
+    const hit = await json(await app.request('/api/admin/points/income?days=30&tid=22', { headers: await adminCookie() }, env('{}', rulesFor(true)) as never));
+    const t = (hit.data as { thread: { tid: number; total: { amount: number }[]; orders: { username: string }[] } | null }).thread;
+    expect(t?.tid).toBe(22);
+    expect(t?.total[0]!.amount).toBe(40);
+    expect(t?.orders[0]!.username).toBe('buyer');
+
+    const miss = await json(await app.request('/api/admin/points/income?tid=99', { headers: await adminCookie() }, env('{}', rulesFor(false)) as never));
+    expect((miss.data as { thread: unknown }).thread).toBeNull();
+  });
+
+  it('days 越界钳制到 1..90', async () => {
+    const rules: SqlRule[] = [
+      { test: /FROM bbs_paylist WHERE type = 1 AND paytime >= \? GROUP BY credit_type/, rows: [] },
+      { test: /FROM bbs_paylist p LEFT JOIN bbs_thread t ON t\.tid = p\.tid/, rows: [] },
+    ];
+    const a = await json(await app.request('/api/admin/points/income?days=999', { headers: await adminCookie() }, env('{}', rules) as never));
+    expect((a.data as { days: number }).days).toBe(90);
+    const b = await json(await app.request('/api/admin/points/income?days=0', { headers: await adminCookie() }, env('{}', rules) as never));
+    expect((b.data as { days: number }).days).toBe(1);
+  });
+});

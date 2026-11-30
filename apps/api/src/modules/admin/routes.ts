@@ -42,6 +42,10 @@ const EDITABLE: readonly string[] = [
   'credit_thread',
   'credit_reply',
   'credit_daily_first',
+  /* 精华有效期（天）：一级/二级/三级 */
+  'digest_days_1',
+  'digest_days_2',
+  'digest_days_3',
   /* 内容审核两开关（tt_check：注册审核 user_check / 回收站 recycle；矩阵在 admin/check 模块单独保存） */
   'user_check',
   'recycle',
@@ -75,6 +79,9 @@ const INT_KEYS = new Set([
   'credit_thread',
   'credit_reply',
   'credit_daily_first',
+  'digest_days_1',
+  'digest_days_2',
+  'digest_days_3',
   'content_lang',
   'post_interval',
   'reply_interval',

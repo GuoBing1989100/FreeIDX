@@ -13,6 +13,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import {
   forceUpgradeGroup,
+  getPayIncome,
   getPointBalance,
   getPointPaylog,
   getPointRank,
@@ -357,5 +358,129 @@ export function RankCard() {
       {!q.isError && !q.isLoading && rows.length === 0 && <p className="py-6 text-center text-sm text-muted">{t('point_no_match_logs')}</p>}
       <AdminPagination page={page} totalPage={q.data?.totalPage ?? 1} href={href} />
     </Card>
+  );
+}
+/* ---------------- 付费帖收入面板 ---------------- */
+
+/** 币种展示：credit_type 1=积分 2=金币 3=人民币（与 content_buy_type 同口径） */
+const CURRENCY_ROWS = [
+  { k: 1, label: 'credits_experience' },
+  { k: 2, label: 'credits_gold' },
+  { k: 3, label: 'credits_rmb' },
+] as const;
+
+export function IncomeCard() {
+  const t = useAdminT();
+  const [days, setDays] = useState('7');
+  const [tidInput, setTidInput] = useState('');
+  const [tid, setTid] = useState(0);
+  const q = useQuery({ queryKey: ['pay-income', days, tid], queryFn: () => getPayIncome(Number(days), tid) });
+  const d = q.data;
+  const curName = (k: number) => {
+    const row = CURRENCY_ROWS.find((x) => x.k === k);
+    return row ? t(row.label) : `#${k}`;
+  };
+  const sumOf = (rows: { credit_type: number; cnt: number; amount: number }[], k: number) => {
+    const r = rows.find((x) => x.credit_type === k);
+    return { cnt: Number(r?.cnt ?? 0), amount: Number(r?.amount ?? 0) };
+  };
+
+  return (
+    <div className="space-y-3">
+      <Card title={t('admin_credit_income')}>
+        <p className="mb-3 text-xs text-muted">{t('income_tip')}</p>
+        <div className="mb-3 flex flex-wrap items-end gap-3">
+          <Field label={t('income_sales')}>
+            <Select value={days} onChange={(e) => setDays(e.target.value)}>
+              <option value="7">{t('income_period_7')}</option>
+              <option value="30">{t('income_period_30')}</option>
+              <option value="90">{t('income_period_90')}</option>
+            </Select>
+          </Field>
+          <Field label={t('income_thread_query')}>
+            <div className="flex items-center gap-2">
+              <Input
+                value={tidInput}
+                onChange={(e) => setTidInput(e.target.value.replace(/[^\d]/g, ''))}
+                placeholder={t('income_thread_ph')}
+                className="w-32"
+              />
+              <Button variant="secondary" onClick={() => setTid(Number(tidInput) || 0)}>
+                {t('income_query')}
+              </Button>
+            </div>
+          </Field>
+        </div>
+        {q.isError && <ErrorState error={q.error} />}
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          {CURRENCY_ROWS.map((row) => {
+            const v = sumOf(d?.sales ?? [], row.k);
+            return (
+              <div key={row.k} className="rounded-lg border border-zh-line px-3 py-2">
+                <div className="text-xs text-muted">{t(row.label)}</div>
+                <div className="mt-1 text-lg font-bold tabular-nums text-foreground">{v.amount.toLocaleString()}</div>
+                <div className="text-xs text-muted">
+                  {t('income_orders_cnt')} <span className="tabular-nums">{v.cnt}</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+
+      <Card title={t('income_top')}>
+        {(d?.top ?? []).length === 0 ? (
+          <p className="py-6 text-center text-sm text-muted">{t('income_no_data')}</p>
+        ) : (
+        <Table head={[t('admin_subject_comment'), t('income_credit_type'), t('income_orders_cnt'), t('income_amount')]}>
+          {(d?.top ?? []).map((r) => (
+            <tr key={`${r.tid}-${r.credit_type}`}>
+              <td className="max-w-[420px] truncate">
+                <span className="mr-1 tabular-nums text-muted">#{r.tid}</span>
+                {r.subject ?? '—'}
+              </td>
+              <td>{curName(r.credit_type)}</td>
+              <td className="tabular-nums">{Number(r.cnt)}</td>
+              <td className="tabular-nums font-semibold">{Number(r.amount).toLocaleString()}</td>
+            </tr>
+          ))}
+        </Table>
+        )}
+      </Card>
+
+      {tid > 0 && d?.thread && (
+        <Card title={`${t('income_thread_total')} · #${d.thread.tid} ${d.thread.subject}`}>
+          <div className="mb-3 flex flex-wrap gap-2">
+            {CURRENCY_ROWS.map((row) => {
+              const v = sumOf(d.thread!.total, row.k);
+              return (
+                <Badge key={row.k} tone="secondary">
+                  {t(row.label)}: <span className="ml-1 tabular-nums">{v.amount.toLocaleString()}</span>
+                  <span className="ml-1 text-muted">
+                    ({t('income_orders_cnt')} {v.cnt})
+                  </span>
+                </Badge>
+              );
+            })}
+          </div>
+          {d.thread.orders.length === 0 ? (
+            <p className="py-6 text-center text-sm text-muted">{t('income_no_data')}</p>
+          ) : (
+          <Table head={[t('income_buyer'), t('income_credit_type'), t('income_amount'), t('income_time')]}>
+            {d.thread.orders.map((o, i) => (
+              <tr key={`${o.uid}-${o.paytime}-${i}`}>
+                <td>
+                  {o.username ?? '—'} <span className="tabular-nums text-muted">#{o.uid}</span>
+                </td>
+                <td>{curName(o.credit_type)}</td>
+                <td className="tabular-nums">{Number(o.num).toLocaleString()}</td>
+                <td className="tabular-nums">{fmtDate(o.paytime)}</td>
+              </tr>
+            ))}
+          </Table>
+          )}
+        </Card>
+      )}
+    </div>
   );
 }

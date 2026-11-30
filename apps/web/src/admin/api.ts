@@ -145,6 +145,25 @@ export const getPointPaylog = (page = 1) =>
   apiGet<PageData<{ plid: number; tid: number; subject: string; uid: number; username: string; num: number; credit_type: number; paytime: number }>>(
     `/api/admin/points/paylog?page=${page}`,
   );
+/** 付费帖收入面板：近 N 天按币种汇总 + 收入 Top 帖 + 可选单帖明细 */
+export interface PayIncomeData {
+  days: number;
+  since: number;
+  sales: { credit_type: number; cnt: number; amount: number }[];
+  top: { tid: number; subject: string | null; credit_type: number; cnt: number; amount: number }[];
+  thread: {
+    tid: number;
+    subject: string;
+    uid: number;
+    content_buy: number;
+    content_buy_type: number;
+    total: { credit_type: number; cnt: number; amount: number }[];
+    orders: { uid: number; username: string | null; num: number; credit_type: number; paytime: number }[];
+  } | null;
+}
+export const getPayIncome = (days = 7, tid = 0) =>
+  apiGet<PayIncomeData>(`/api/admin/points/income?days=${days}${tid > 0 ? `&tid=${tid}` : ''}`);
+
 /** 可发收费帖组 */
 export const getPointSellGroups = () => apiGet<{ list: { gid: number; name: string; allowsell: number }[] }>('/api/admin/points/groups');
 export const putPointSellGroups = (gids: number[]) => apiSend<never>('PUT', '/api/admin/points/groups', { gids });

@@ -16,6 +16,8 @@ function deps(rs: SqlRule[], files?: { delete?: (k: string | string[]) => unknow
 }
 
 const common: SqlRule[] = [
+  // 精华到期自动取消（5 分钟档）
+  { test: /UPDATE bbs_thread SET digest = 0, digest_until = 0/, rows: [], changes: 0 },
   { test: /SELECT v FROM bbs_cache/, first: null },
   { test: /REPLACE INTO bbs_cache/, rows: [] },
   { test: /DELETE FROM bbs_cache/, rows: [] },
@@ -38,6 +40,21 @@ describe('cron 每 5 分钟档（§11.1：sess_gc + 在线数刷新）', () => {
     // runtime 刷新落 bbs_runtime 表（只覆盖 onlines 键）
     const rt = d.calls.find((c) => /INSERT INTO bbs_runtime/.test(c.sql));
     expect(rt?.params).toEqual(['onlines', 4]);
+  });
+
+  it('精华到期：digest_until 已过 → 归零并推进列表代际', async () => {
+    const rs: SqlRule[] = [
+      { test: /SELECT v FROM bbs_kv WHERE k = \?/, first: { v: '{}' } },
+      { test: /DELETE FROM bbs_session WHERE last_date <= \?/, rows: [] },
+      { test: /SELECT COUNT\(\*\) AS c FROM bbs_session/, first: { c: 1 } },
+      { test: /UPDATE bbs_thread SET digest = 0, digest_until = 0/, rows: [], changes: 2 },
+      ...common.filter((x) => !/digest_until/.test(x.test.source)),
+    ];
+    const d = deps(rs);
+    const r = await cronFiveMin(d.cron);
+    expect(r.digestExpired).toBe(2);
+    // 列表代际被推进（游客列表换新副本，红字/精华徽章及时消失）
+    expect(d.calls.some((c) => /bbs_cache/.test(c.sql) && /list/.test(String(c.params?.[0] ?? '')))).toBe(true);
   });
 
   it('缺省 online_hold_time=300；零 session → onlines 下限 1', async () => {

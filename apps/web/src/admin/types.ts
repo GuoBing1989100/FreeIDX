@@ -485,6 +485,10 @@ export interface AdminSettingInput {
   credit_thread?: number;
   credit_reply?: number;
   credit_daily_first?: number;
+  /** 精华有效期（天）：一级/二级/三级，0=该档不过期（设精华写 digest_until，cron 到期自动取消） */
+  digest_days_1?: number;
+  digest_days_2?: number;
+  digest_days_3?: number;
   /** 设备访问三开关（手机/平板/电视端是否允许访问前台；1=开启 0=关闭） */
   device_phone_on?: number;
   device_tablet_on?: number;
