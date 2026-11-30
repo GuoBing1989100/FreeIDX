@@ -26,6 +26,8 @@ import { guardFlood } from './flood';
 import { revokeAffectedUids, revokeForPostDelete, threadRevokeEntries, upgradeGroupsByCredits } from '../../core/points';
 import { associateAttachments } from '../attach/routes';
 import { localizeRemoteImages } from '../attach/remote';
+import { loadExtConfig } from '../../core/ext-store';
+import { LIGHT_EXT_ID, parseLightConfig } from '../../extensions/light';
 import { scheduleSeo } from '../seo/generate';
 import { getExecCtx, intParam, patchRuntime, readJson, type ReadEnv } from '../shared';
 import {
@@ -38,6 +40,7 @@ import {
   summaryOf,
   loadAuthorRow,
   makeWriteActor,
+  normalizeTags,
   upgradeAfterGrant,
   type WriteActor,
   type WriteDeps,
@@ -150,7 +153,17 @@ async function updatePost(c: Ctx): Promise<Response> {
   const core: Core = { db: c.get('db'), cache: c.get('cache') };
   const { viewer, ctx } = await requireLogin(core, c);
   const pid = intParam(c.req.param('pid'));
-  const b = await readJson<{ subject?: string; fid?: number; message: string; doctype?: number; attachAids?: number[]; contentBuy?: number; contentBuyType?: number }>(c);
+  const b = await readJson<{
+    subject?: string;
+    fid?: number;
+    message: string;
+    doctype?: number;
+    attachAids?: number[];
+    contentBuy?: number;
+    contentBuyType?: number;
+    /** 标签：与创建同口径，传递即整体覆盖（空数组 = 清空）；非首帖忽略 */
+    tags?: unknown;
+  }>(c);
 
   const post = await core.db
     .prepare<{ pid: number; tid: number; uid: number; isfirst: number }>('SELECT pid,tid,uid,isfirst FROM bbs_post WHERE pid = ?')
@@ -221,6 +234,15 @@ async function updatePost(c: Ctx): Promise<Response> {
       batchStmts.push(core.db.prepare('UPDATE bbs_thread_top SET fid = ? WHERE tid = ?').bind(newFid, tid) as unknown as Stmt);
     }
     if (subject !== thread.subject) arr.subject = subject;
+
+    /* 标签：首帖可改（发帖页能选、编辑块原来没有 = 发布后标签无法补/删的根因）。
+       白名单口径与创建完全一致（normalizeTags + light 扩展的标签定义），
+       未提交该字段则不动——不能因一次正文编辑静默清空既有标签。 */
+    if (b.tags !== undefined) {
+      const lightCfg = parseLightConfig(await loadExtConfig(core.cache, core.db, LIGHT_EXT_ID));
+      const tags = normalizeTags(b.tags, new Set(lightCfg.tags.map((x) => x.name)));
+      batchStmts.push(core.db.prepare('UPDATE bbs_thread SET tags = ? WHERE tid = ?').bind(tags, tid) as unknown as Stmt);
+    }
 
     if (arr.subject !== undefined) {
       batchStmts.push(core.db.prepare('UPDATE bbs_thread SET subject = ? WHERE tid = ?').bind(subject, tid) as unknown as Stmt);

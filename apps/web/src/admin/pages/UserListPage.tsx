@@ -22,10 +22,10 @@
  * 删除是硬删并级联清主题/回帖/附件。
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
 import { GroupId, effectiveBanScope, type AdminKey } from '@freeidx/shared';
-import { batchBanUsers, deleteUser, getUsers } from '../api';
+import { batchBanUsers, deleteUser, getUsers, updateUser } from '../api';
 import { BAN_DURATIONS, BanScopePicker, scopeText } from '../ban';
 import { useAdminAction } from '../use-action';
 import type { AdminUserRow } from '../types';
@@ -359,6 +359,73 @@ export function UserListPage() {
   );
 }
 
+/** 称号行内编辑：多称号用逗号分隔输入（后端统一转 `|` 存储），回车提交、Esc/失焦取消 */
+function TitleCell({ row }: { row: AdminUserRow }) {
+  const t = useAdminT();
+  const qc = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
+  const save = useMutation({
+    mutationFn: (title: string) => updateUser(row.uid, { title }),
+    onSuccess: () => {
+      setEditing(false);
+      void qc.invalidateQueries({ queryKey: ['admin', 'users'] });
+    },
+  });
+  const titles = (row.title ?? '')
+    .split('|')
+    .map((v) => v.trim())
+    .filter(Boolean);
+
+  if (!editing) {
+    return (
+      <button
+        type="button"
+        className="w-full cursor-pointer text-left"
+        title={t('user_title_hint')}
+        onClick={() => {
+          setDraft(titles.join('，'));
+          setEditing(true);
+        }}
+      >
+        {titles.length ? (
+          <span className="inline-flex flex-wrap gap-1">
+            {titles.map((v) => (
+              <span key={v} className="rounded-full border border-[#e6c483] bg-[rgba(230,180,80,0.14)] px-1.5 py-0.5 text-[12px] leading-none text-[#a97516]">
+                {v}
+              </span>
+            ))}
+          </span>
+        ) : (
+          <span className="text-muted">—</span>
+        )}
+      </button>
+    );
+  }
+  return (
+    <span className="flex items-center gap-1">
+      <input
+        autoFocus
+        className="w-full min-w-[90px] rounded border border-[#ced4da] bg-card px-1.5 py-1 text-[.8125rem] outline-none focus:border-brand"
+        placeholder={t('user_title_placeholder')}
+        value={draft}
+        maxLength={200}
+        disabled={save.isPending}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') save.mutate(draft);
+          else if (e.key === 'Escape') setEditing(false);
+        }}
+        onBlur={() => {
+          // 失焦视为放弃（回车提交是唯一确认路径，避免滚动时误存）
+          if (!save.isPending) setEditing(false);
+        }}
+      />
+      {save.isPending && <span className="text-xs text-muted">…</span>}
+    </span>
+  );
+}
+
 function UserRow({
   row,
   groupName,
@@ -392,8 +459,9 @@ function UserRow({
         {manage && <Icon name="shield" className="ml-[.5rem] inline size-[1em] align-[-.125em]" />}
       </td>
       <td>{groupName}</td>
+      {/* 称号：列表内直接改（点标题 → 输入 → 回车提交 / Esc 取消），不再「进编辑页翻字段再保存」 */}
       <td className="break-all">
-        {row.title?.trim() ? <span className="text-[#a97516]">{row.title}</span> : <span className="text-muted">—</span>}
+        <TitleCell row={row} />
       </td>
       <td>
         <BanBadge scope={row.ban_scope} until={row.ban_until} />

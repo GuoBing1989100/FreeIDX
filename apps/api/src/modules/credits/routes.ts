@@ -147,10 +147,19 @@ async function payThread(c: Ctx): Promise<Response> {
     throw e;
   }
   if (Number(results[0]?.meta?.changes ?? 0) <= 0) {
-    throw new AppError(Code.FORM_INSUFFICIENT_CREDITS, t('credits.insufficientWithType', { credit: creditTypeLabel(t, creditType) }), {
-      price,
-      creditType,
-    });
+    /* 余额不足：把「当前余额 / 本贴价格 / 差额」一并回给前端，让弹层直接说清差多少、
+       以及可以从哪获得（签到/发帖/回帖），而不是只回一句「积分不足」再弹二次确认。 */
+    const balRow = await db
+      .prepare<{ v: number }>(`SELECT ${col} AS v FROM bbs_user WHERE uid = ?`)
+      .bind(v.uid)
+      .first<{ v: number }>();
+    const balance = Math.max(0, Number(balRow?.v ?? 0));
+    const short = Math.max(0, price - balance);
+    throw new AppError(
+      Code.FORM_INSUFFICIENT_CREDITS,
+      t('credits.payShortfall', { credit: creditTypeLabel(t, creditType), balance, price, short }),
+      { price, creditType, balance, short },
+    );
   }
 
   // 买家 gid>=100 升组

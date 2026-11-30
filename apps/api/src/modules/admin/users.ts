@@ -185,13 +185,31 @@ export function adminUserRoutes(): Hono<ReadEnv> {
       }
     }
     if ('title' in b) {
-      /* 自定义称号：纯展示文案，公开接口下发。剥掉换行/控制字符（避免被当成第二行签名撑破用户卡），
-         并按 **Unicode 码点** 截断到 24 个字符——String.slice 按 UTF-16 码元切，会把 emoji / 组合字符
-         劈成孤立代理对，前台渲染成「�」（空串 = 清除称号）。 */
+      /* 称号（管理员唯一派发，无用户自助渠道）：支持多个，以 `|` 分隔存储——单值旧数据原样兼容，
+         前台 TitleBadge 按分隔符拆成多个徽章。归一规则：
+         ① 全角竖线/顿号/中英文逗号/分号统一当分隔符（后台行内编辑用逗号输入更顺手）；
+         ② 剥换行与控制字符（避免被当成第二行签名撑破用户卡）；
+         ③ 每条按 **Unicode 码点** 截断 12 字（String.slice 按 UTF-16 码元切会把 emoji 劈成孤立代理对，前台渲染成「�」）；
+         ④ 去重保序、最多 20 条、总长 ≤ 200 码点——这是「数量不限」的工程上限：
+            单个 TEXT 字段要随公开接口（用户卡/楼主卡）下发，无上限会让字段被撑到无界；
+         ⑤ 空串 = 清除全部称号。 */
       const raw = String(b.title ?? '')
-        .replace(/[\u0000-\u001f\u007f\s]+/g, ' ')
-        .trim();
-      const title = [...raw].slice(0, 24).join('').trim();
+        .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+        .replace(/[｜|、，,;；]+/g, '|');
+      const parts = raw
+        .split('|')
+        .map((s) => [...s.replace(/\s+/g, ' ').trim()].slice(0, 12).join('').trim())
+        .filter(Boolean);
+      const uniq: string[] = [];
+      for (const p of parts) {
+        if (!uniq.includes(p)) uniq.push(p);
+        if (uniq.length >= 20) break;
+      }
+      let title = uniq.join('|');
+      if ([...title].length > 200) {
+        title = [...title].slice(0, 200).join('');
+        if (!title.endsWith('|')) title = title.replace(/\|[^|]*$/, '');
+      }
       set.push('title = ?');
       vals.push(title);
     }

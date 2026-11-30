@@ -11,7 +11,7 @@ import {
 import { BanScope, effectiveBanScope } from '@freeidx/shared';
 import { createThread, fmtDate } from '../../../lib/api';
 import { nonNegInt } from '../../../lib/params';
-import { clearComposeDraft, readComposeDraft, writeComposeDraft } from '../../../lib/compose-draft';
+import { clearComposeDraft, newScope, readComposeDraft, writeComposeDraft, type ComposeDraft } from '../../../lib/compose-draft';
 import { Composer, type ComposerSubmit } from '../../../components/Composer';
 import { Alert, Button, Card, CardTabs, Modal, TagBadge, cx, inputCls } from '../../../components/ui';
 import { Icon } from '../../../components/icons';
@@ -122,8 +122,14 @@ export function ComposePage() {
   const [restoredMd, setRestoredMd] = useState('');
   /** 最近一次自动保存时间（0=本次尚未保存，不显示提示） */
   const [draftAt, setDraftAt] = useState(0);
-  /** 已恢复草稿的 uid（0=尚未恢复）：同一浏览器切换账号时各恢各的稿 */
-  const restoredRef = useRef(0);
+  /** 当前草稿作用域（按版块分键：不同版块的草稿互不覆盖） */
+  const draftScope = newScope(fid);
+  /** 待确认的草稿：发现后先给「恢复 / 丢弃」，不再静默灌回表单 */
+  const [pendingDraft, setPendingDraft] = useState<ComposeDraft | null>(null);
+  const pendingDraftRef = useRef<ComposeDraft | null>(null);
+  pendingDraftRef.current = pendingDraft;
+  /** 已检查过草稿的作用域（进入页面/切换版块时检查一次） */
+  const checkedScopeRef = useRef('');
   /** 已提交成功：抑制跳转前的最后一次自动保存 */
   const publishedRef = useRef(false);
   /** 「发表主题」并入内容语言行后，页面按钮经该 ref 触发 Composer 内部提交 */
@@ -174,7 +180,7 @@ export function ComposePage() {
     onSuccess: (d) => {
       /* 发布成功：先清本地草稿，再跳详情（否则下次进发帖页会把已发布的内容又恢复出来） */
       publishedRef.current = true;
-      if (me) clearComposeDraft(me.uid);
+      if (me) clearComposeDraft(me.uid, draftScope);
       void qc.invalidateQueries({ queryKey: ['threads'] });
       void qc.invalidateQueries({ queryKey: ['thread'] });
       void refresh();
@@ -182,12 +188,28 @@ export function ComposePage() {
     },
   });
 
-  /* 草稿恢复：bootstrap 到位后把上次未发布的表单灌回来（无实质内容的历史脏数据忽略） */
+  /* 草稿发现：bootstrap 到位 / 切换版块时读当前作用域的稿，先问「恢复 / 丢弃」，不静默覆盖当前输入。
+     无实质内容的历史脏数据直接忽略。 */
   useEffect(() => {
-    if (!loaded || !me || restoredRef.current === me.uid) return;
-    restoredRef.current = me.uid;
-    const d = readComposeDraft(me.uid);
-    if (!d || (!d.subject.trim() && !plainText(d.html) && !plainText(d.markdown))) return;
+    if (!loaded || !me || publishedRef.current) return;
+    if (checkedScopeRef.current === draftScope) return;
+    checkedScopeRef.current = draftScope;
+    const d = readComposeDraft(me.uid, draftScope);
+    if (!d || (!d.subject.trim() && !plainText(d.html) && !plainText(d.markdown))) {
+      setPendingDraft(null);
+      return;
+    }
+    // 当前已有内容（用户正在写）：不打扰，也不覆盖已有稿
+    if (subject.trim() || plainText(body) || plainText(mdText)) {
+      setPendingDraft(null);
+      return;
+    }
+    setPendingDraft(d);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 只在作用域变化时检查（subject/body 仅用于判断是否打扰）
+  }, [loaded, me, draftScope]);
+
+  /** 恢复草稿：把快照灌回表单（正文经 initialHtml/initialMarkdown 交给 Composer） */
+  const applyDraft = (d: ComposeDraft) => {
     setSubject(d.subject);
     setRestoredHtml(d.html);
     setRestoredMd(d.markdown);
@@ -196,27 +218,43 @@ export function ComposePage() {
     setDoctype(d.doctype);
     setLangSel(d.lang);
     setSelTags(d.tags);
-    if (d.fid > 0) setPickedFid(d.fid);
     setSellOn(d.sellOn);
     setSellNum(d.sellNum);
     setSellType(d.sellType);
     setDraftAt(d.savedAt);
-  }, [loaded, me]);
+    setPendingDraft(null);
+    if (d.fid > 0 && d.fid !== pickedFid) {
+      setPickedFid(d.fid);
+      // 草稿自带版块：恢复后作用域随之变化，标记已检查，避免立刻把同一份稿再问一次
+      checkedScopeRef.current = newScope(d.fid);
+    }
+  };
+
+  /** 丢弃草稿：删掉本地快照（不影响当前输入） */
+  const discardDraft = () => {
+    if (me) clearComposeDraft(me.uid, draftScope);
+    setPendingDraft(null);
+    setDraftAt(0);
+  };
 
   /* 草稿自动保存：标题/正文/标签/语言/版块任一变化，静默 800ms 后写本地；
      内容被清空时连同草稿一起清掉（否则下次进页面会把已删掉的内容又恢复出来）。 */
   useEffect(() => {
-    if (!loaded || !me || !restoredRef.current || publishedRef.current) return;
+    if (!loaded || !me || publishedRef.current) return;
     const empty = !subject.trim() && !plainText(body) && !plainText(mdText);
     const timer = window.setTimeout(() => {
       if (publishedRef.current) return;
       if (empty) {
-        clearComposeDraft(me.uid);
+        // 还没决定「恢复 / 丢弃」时不动存储，否则一进页面就把待恢复的草稿删掉了
+        if (pendingDraftRef.current) return;
+        clearComposeDraft(me.uid, draftScope);
         setDraftAt(0);
         return;
       }
+      // 用户无视提示直接开始写新内容：旧稿提示作废，以当前输入为准
+      if (pendingDraftRef.current) setPendingDraft(null);
       setDraftAt(
-        writeComposeDraft(me.uid, {
+        writeComposeDraft(me.uid, draftScope, {
           subject,
           html: body,
           markdown: mdText,
@@ -231,7 +269,7 @@ export function ComposePage() {
       );
     }, 800);
     return () => window.clearTimeout(timer);
-  }, [loaded, me, subject, body, mdText, doctype, langSel, selTags, pickedFid, sellOn, sellNum, sellType]);
+  }, [loaded, me, draftScope, subject, body, mdText, doctype, langSel, selTags, pickedFid, sellOn, sellNum, sellType]);
 
   // bootstrap 未完成前 me 必为 null，先等加载，避免首帧闪「请先登录」
   if (!loaded) return null;
@@ -358,6 +396,23 @@ export function ComposePage() {
             <Alert tone="primary" icon="megaphone" className="mt-3 whitespace-pre-line">
               {light.postAnnouncement}
             </Alert>
+          )}
+
+          {/* 发现上次草稿：恢复 / 丢弃由用户决定（按版块分键，切到别的版块各显各的） */}
+          {pendingDraft && (
+            <div className="mt-3 flex flex-wrap items-center gap-2 rounded-[4px] border border-[#e6c483] bg-[rgba(230,180,80,0.1)] px-3 py-2 text-sm dark:border-[#8a6a25] dark:bg-[rgba(240,198,116,0.1)]">
+              <Icon name="clock" className="size-4 text-[#a97516] dark:text-[#f0c674]" />
+              <span className="text-ink-soft">{t('draft_found')}</span>
+              <span className="text-xs text-lt-grey">{fmtDate(pendingDraft.savedAt / 1000)}</span>
+              <span className="ml-auto flex items-center gap-2">
+                <Button type="button" size="sm" onClick={() => applyDraft(pendingDraft)}>
+                  {t('draft_restore')}
+                </Button>
+                <Button type="button" size="sm" variant="secondary" onClick={discardDraft}>
+                  {t('draft_discard')}
+                </Button>
+              </span>
+            </div>
           )}
 
           <div className="mt-3">

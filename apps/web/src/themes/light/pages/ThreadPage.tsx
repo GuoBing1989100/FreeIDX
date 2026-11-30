@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { Code, PageSize, type FavoriterItem, type FrontKey, type HotPostsData, type PostItem, type ThreadDetail } from '@freeidx/shared';
 import { ApiError, apiGet, checkAudit, createReply, deletePost, fetchPostReplies, fetchQuickReplyMessage, fmtDate, getThreadPaylist, modThreads, payThread, recycleThread, toggleFavorite, toggleLike, togglePostLike, updatePost } from '../../../lib/api';
 import { apiErrorMessage } from '../../../lib/errors';
+import { clearComposeDraft, editScope, readComposeDraft, writeComposeDraft, type ComposeDraft } from '../../../lib/compose-draft';
 import { idParam, posInt } from '../../../lib/params';
 import { AttachRows } from '../../../components/AttachRows';
 import { Avatar } from '../../../components/Avatar';
@@ -312,6 +313,15 @@ export function ThreadPage() {
   const onLikePost = light.postLike && me ? (p: PostItem) => postLike.mutate(p) : undefined;
   /* 首帖编辑的收费设置（allowsell 组才出现，初值取主题现值） */
   const canSell = me ? grouplist.find((g) => g.gid === me.gid)?.allowsell === 1 : false;
+  /* 首帖编辑的标签（与发帖页同一套 light 标签定义，多选 ≤4） */
+  const [opTags, setOpTags] = useState<string[]>([]);
+  /* 编辑态草稿（本机暂存，键 edit:{pid}）：改动随时落 localStorage，误关页面后可恢复 */
+  const [editChange, setEditChange] = useState<ComposerChange | null>(null);
+  const [pendingEditDraft, setPendingEditDraft] = useState<ComposeDraft | null>(null);
+  const [editDraftAt, setEditDraftAt] = useState(0);
+  /** 恢复草稿时的正文初值（null = 用原帖内容） */
+  const [editRestoredHtml, setEditRestoredHtml] = useState<string | null>(null);
+  const [editRestoredMd, setEditRestoredMd] = useState<string | null>(null);
   const [opSellOn, setOpSellOn] = useState(false);
   const [opSellNum, setOpSellNum] = useState('');
   const [opSellType, setOpSellType] = useState(1);
@@ -550,7 +560,7 @@ export function ThreadPage() {
   });
 
   const edit = useMutation({
-    mutationFn: (vars: { pid: number; change: ComposerChange & { subject?: string }; contentBuy?: number; contentBuyType?: number }) =>
+    mutationFn: (vars: { pid: number; change: ComposerChange & { subject?: string }; contentBuy?: number; contentBuyType?: number; tags?: string[] }) =>
       updatePost(vars.pid, {
         message: vars.change.doctype === 2 ? vars.change.markdown : vars.change.html,
         doctype: vars.change.doctype,
@@ -559,6 +569,8 @@ export function ThreadPage() {
         ...(vars.change.subject !== undefined ? { subject: vars.change.subject } : {}),
         // 首帖编辑携带收费设置（否/空数 → content_buy=0）
         ...(vars.contentBuy !== undefined ? { contentBuy: vars.contentBuy, contentBuyType: vars.contentBuyType } : {}),
+        // 首帖编辑携带标签（空数组 = 清空；服务端仅 isfirst 生效）
+        ...(vars.tags !== undefined ? { tags: vars.tags } : {}),
       }),
     onMutate: async (vars) => {
       await qc.cancelQueries({ queryKey });
@@ -683,12 +695,67 @@ export function ThreadPage() {
   const startOpEdit = () => {
     if (!th) return;
     setOpSubject(th.subject ?? '');
+    setOpTags(
+      String(th.tags ?? '')
+        .split(',')
+        .map((x) => x.trim())
+        .filter(Boolean),
+    );
     setOpSellOn(th.contentBuy > 0);
     setOpSellNum(th.contentBuy > 0 ? String(th.contentBuy) : '');
     setOpSellType(th.contentBuyType > 0 ? th.contentBuyType : 1);
     setOpErr('');
+    const firstMsg = op?.message ?? '';
+    const firstDoctype = op?.doctype ?? 0;
+    setEditChange({
+      html: firstDoctype === 2 ? '' : firstMsg,
+      markdown: firstDoctype === 2 ? firstMsg : '',
+      doctype: firstDoctype,
+      attachAids: [],
+    });
+    setEditRestoredHtml(null);
+    setEditRestoredMd(null);
+    setEditDraftAt(0);
+    // 该帖上次的编辑草稿：有就先问「恢复 / 丢弃」
+    const d = me ? readComposeDraft(me.uid, editScope(th.tid)) : null;
+    const hasBody = !!d && (d.subject.trim() || d.markdown.trim() || d.html.trim());
+    setPendingEditDraft(hasBody ? d : null);
     setOpEditing(true);
   };
+
+  /* 编辑草稿自动保存：标题/正文/标签任一变化 → 800ms 后写 localStorage（键 edit:{tid}）。
+     与发帖页同策略：空内容且未决定恢复时不动存储，避免把待恢复的稿删掉。 */
+  useEffect(() => {
+    if (!opEditing || !me || !th || !editChange) return;
+    const scope = editScope(th.tid);
+    const plain = editChange.markdown.replace(/<[^>]*>/g, '').trim() || editChange.html.replace(/<[^>]*>/g, '').trim();
+    const empty = !opSubject.trim() && !plain;
+    const timer = window.setTimeout(() => {
+      if (empty) {
+        if (pendingEditDraft) return;
+        clearComposeDraft(me.uid, scope);
+        setEditDraftAt(0);
+        return;
+      }
+      if (pendingEditDraft) setPendingEditDraft(null);
+      setEditDraftAt(
+        writeComposeDraft(me.uid, scope, {
+          subject: opSubject,
+          html: editChange.html,
+          markdown: editChange.markdown,
+          doctype: editChange.doctype,
+          lang: '',
+          tags: opTags,
+          fid: th.fid,
+          sellOn: false,
+          sellNum: '',
+          sellType: 1,
+          attachAids: editChange.attachAids,
+        }),
+      );
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [opEditing, me, th, editChange, opSubject, opTags, pendingEditDraft]);
 
   /** 购买付费主题（确认后 POST thread-cPay；NOT_LOGIN 转登录、积分不足转积分面板） */
   const doPay = async () => {
@@ -708,6 +775,13 @@ export function ThreadPage() {
         return;
       }
       if (e instanceof ApiError && e.code === Code.FORM_INSUFFICIENT_CREDITS) {
+        /* 余额不足：服务端已回传「当前余额 / 本贴价格 / 差额」并把获得的渠道写进文案，
+           直接在购买弹层内讲清楚，不再关弹层弹二次 confirm（签到入口也不该强塞）。 */
+        const extra = e.extra as { balance?: unknown };
+        if (extra.balance !== undefined) {
+          setPayErr(e.message);
+          return;
+        }
         setPayOpen(false);
         if (window.confirm(`${e.message}\n\n${t('go_credits_confirm')}`)) navigate('/me?s=credits');
         return;
@@ -1014,6 +1088,47 @@ export function ThreadPage() {
               {op ? (
                 opEditing ? (
                   <div>
+                    {/* 发现上次未提交的编辑草稿：恢复 / 丢弃由用户决定 */}
+                    {pendingEditDraft && (
+                      <div className="mb-2 flex flex-wrap items-center gap-2 rounded-[4px] border border-[#e6c483] bg-[rgba(230,180,80,0.1)] px-3 py-2 text-sm dark:border-[#8a6a25] dark:bg-[rgba(240,198,116,0.1)]">
+                        <Icon name="clock" className="size-4 text-[#a97516] dark:text-[#f0c674]" />
+                        <span className="text-ink-soft">{t('draft_found')}</span>
+                        <span className="text-xs text-lt-grey">{fmtDate(pendingEditDraft.savedAt / 1000)}</span>
+                        <span className="ml-auto flex items-center gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => {
+                              setOpSubject(pendingEditDraft.subject);
+                              setOpTags(pendingEditDraft.tags);
+                              setEditRestoredHtml(pendingEditDraft.html);
+                              setEditRestoredMd(pendingEditDraft.markdown);
+                              setEditChange({
+                                html: pendingEditDraft.html,
+                                markdown: pendingEditDraft.markdown,
+                                doctype: pendingEditDraft.doctype,
+                                attachAids: pendingEditDraft.attachAids ?? [],
+                              });
+                              setPendingEditDraft(null);
+                            }}
+                          >
+                            {t('draft_restore')}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => {
+                              if (me && th) clearComposeDraft(me.uid, editScope(th.tid));
+                              setPendingEditDraft(null);
+                              setEditDraftAt(0);
+                            }}
+                          >
+                            {t('draft_discard')}
+                          </Button>
+                        </span>
+                      </div>
+                    )}
                     {/* 首帖编辑可改标题（与发帖页口径一致：128 上限、非空校验） */}
                     <input
                       className={cx(inputCls, 'mb-2 w-full')}
@@ -1023,9 +1138,10 @@ export function ThreadPage() {
                       onChange={(e) => setOpSubject(e.target.value)}
                     />
                     <LazyComposer
-                      initialHtml={op.doctype === 2 ? '' : (op.message ?? '')}
-                      initialMarkdown={op.doctype === 2 ? (op.message ?? '') : ''}
+                      initialHtml={editRestoredHtml ?? (op.doctype === 2 ? '' : (op.message ?? ''))}
+                      initialMarkdown={editRestoredMd ?? (op.doctype === 2 ? (op.message ?? '') : '')}
                       initialDoctype={op.doctype}
+                      onChange={(c) => setEditChange(c)}
                       initialAttach={op.attaches?.map((a) => ({ aid: a.aid, name: a.orgfilename, isImage: a.isimage > 0 }))}
                       submitLabel={t('save')}
                       busy={edit.isPending}
@@ -1039,11 +1155,50 @@ export function ThreadPage() {
                             change: { html: c.html, markdown: c.markdown, doctype: c.doctype, attachAids: c.attachAids, subject },
                             // 收费设置（非 allowsell 组不带此二参，服务端忽略）
                             ...(canSell ? { contentBuy: opSellOn ? Number(opSellNum || 0) : 0, contentBuyType: opSellType } : {}),
+                            tags: opTags,
                           })
-                          .then(() => setOpEditing(false));
+                          .then(() => {
+                            if (me && op) clearComposeDraft(me.uid, editScope(op.tid ?? th?.tid ?? 0));
+                            setPendingEditDraft(null);
+                            setEditDraftAt(0);
+                            setOpEditing(false);
+                          });
                       }}
                       onCancel={() => setOpEditing(false)}
                     />
+                    {editDraftAt > 0 && <p className="mt-1 text-xs text-lt-grey">{t('draft_autosaved')}</p>}
+                    {/* 标签选择（与发帖页同一套定义：多选 ≤4，提交即整体覆盖；编辑统一在首帖上） */}
+                    {light.tags.length > 0 && (
+                      <div className="mt-3 border-t border-zh-line pt-3">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <span className="text-sm font-medium text-card-header-ink">{t('tag_label')}</span>
+                          <span className="text-xs text-lt-grey">{t('tags_max_hint', { count: 4 })}</span>
+                        </div>
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {light.tags.map((tg) => {
+                            const on = opTags.includes(tg.name);
+                            if (on) {
+                              return (
+                                <button key={tg.name} type="button" className="cursor-pointer" onClick={() => setOpTags((prev) => prev.filter((x) => x !== tg.name))}>
+                                  <TagBadge name={tg.name} style={tg.style} />
+                                </button>
+                              );
+                            }
+                            return (
+                              <button
+                                key={tg.name}
+                                type="button"
+                                className="inline-flex shrink-0 cursor-pointer items-center rounded-full border border-zh-line bg-lt-soft px-2.5 py-[3px] text-xs leading-none text-ink-soft transition-colors hover:bg-zh-row-hover"
+                                onClick={() => setOpTags((prev) => (prev.includes(tg.name) || prev.length >= 4 ? prev : [...prev, tg.name]))}
+                              >
+                                {tg.name}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
                     {/* 收费设置（首帖 + allowsell 组；「购买 :」+ 是/否，选「是」现数字与币种） */}
                     {canSell && (
                       <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
@@ -1502,18 +1657,26 @@ export function ThreadPage() {
                     [2, t('digest_level_2')],
                     [3, t('digest_level_3')],
                   ] as const)
-              ).map(([v, label]) => (
-                <label key={v} className="flex cursor-pointer items-center gap-2 text-sm">
-                  <input
-                    type="radio"
-                    name="mod-level"
-                    className="accent-brand"
-                    checked={modVal === v}
-                    onChange={() => setModVal(v)}
-                  />
-                  {label}
-                </label>
-              ))}
+              ).map(([v, label]) => {
+                /* 全站置顶（top=3）仅管理组（ADMIN / SUPER_MOD）可设：服务端会静默忽略，
+                   前端提前禁用并说明，避免版主点了没反应 */
+                const needGlobal = modDlg === 'top' && v === 3;
+                const noGlobal = needGlobal && me?.gid !== 1 && me?.gid !== 2;
+                return (
+                  <label key={v} className={cx('flex items-center gap-2 text-sm', noGlobal ? 'cursor-not-allowed opacity-50' : 'cursor-pointer')}>
+                    <input
+                      type="radio"
+                      name="mod-level"
+                      className="accent-brand"
+                      checked={modVal === v}
+                      disabled={noGlobal}
+                      onChange={() => setModVal(v)}
+                    />
+                    {label}
+                    {noGlobal && <span className="text-xs text-lt-grey">{t('top_global_admin_only')}</span>}
+                  </label>
+                );
+              })}
             </div>
           )}
           {modErr && <p className="mt-3 text-xs text-destructive">{modErr}</p>}
@@ -1548,6 +1711,12 @@ export function ThreadPage() {
               {th.contentBuyType === 3 ? th.contentBuy / 100 : th.contentBuy}
             </div>
           </div>
+          {/* 校验阶段先给结论：当前余额 vs 本贴价格，不足时红字——点「确认」前就知道差多少 */}
+          {me && th.contentBuyType === 1 && th.contentBuy > 0 && (
+            <p className={cx('mt-2 text-center text-xs', (me.credits ?? 0) >= th.contentBuy ? 'text-lt-grey' : 'text-destructive')}>
+              {t('pay_balance_line', { balance: me.credits ?? 0, price: th.contentBuy })}
+            </p>
+          )}
           {payErr && <p className="mt-3 text-center text-xs text-destructive">{payErr}</p>}
         </Modal>
       )}

@@ -278,6 +278,34 @@ describe('内容写接口集成（T2-6 DoD）', () => {
     expect(upd?.params).toEqual(['ja', 9]);
   });
 
+  it('编辑 isfirst：可改标签（白名单过滤 + 去重，未定义标签被丢弃）', async () => {
+    const rules = baseRules();
+    const pr = rules.find((x) => /SELECT pid,tid,uid,isfirst FROM bbs_post WHERE pid/.test(x.test.source));
+    if (pr) pr.first = (p: readonly unknown[]) => ({ pid: Number(p[0]), tid: 9, uid: 1, isfirst: 1 });
+    // 扩展配置走 KV：light 的标签定义 = 「PHP|primary / 资源|warning」
+    const kvRule = rules[0]!;
+    kvRule.first = (p: readonly unknown[]) => ({ v: String(p[0]).includes('light') ? JSON.stringify({ tags: 'PHP|primary\n资源|warning' }) : SETTING });
+    const r = makeEnv(rules);
+    const res = await app.request(
+      '/api/posts/100',
+      { method: 'PUT', headers: authed(r), body: JSON.stringify({ message: '编辑正文', doctype: 0, tags: ['PHP', '不存在', '资源', 'PHP'] }) },
+      r.env as never,
+    );
+    expect((await jsonOf(res)).code).toBe(Code.OK);
+    const upd = r.calls.find((c) => /UPDATE bbs_thread SET tags = \?/.test(c.sql));
+    expect(upd?.params).toEqual(['PHP,资源', 9]);
+  });
+
+  it('编辑 isfirst：未提交 tags → 不写 tags（一次正文编辑不得清空既有标签）', async () => {
+    const rules = baseRules();
+    const pr = rules.find((x) => /SELECT pid,tid,uid,isfirst FROM bbs_post WHERE pid/.test(x.test.source));
+    if (pr) pr.first = (p: readonly unknown[]) => ({ pid: Number(p[0]), tid: 9, uid: 1, isfirst: 1 });
+    const r = makeEnv(rules);
+    const res = await app.request('/api/posts/100', { method: 'PUT', headers: authed(r), body: JSON.stringify({ message: '编辑正文', doctype: 0 }) }, r.env as never);
+    expect((await jsonOf(res)).code).toBe(Code.OK);
+    expect(r.calls.some((c) => /UPDATE bbs_thread SET tags/.test(c.sql))).toBe(false);
+  });
+
   it('编辑：doctype 越界（>10）→ VALIDATION_ERROR，且不落库', async () => {
     const rules = baseRules();
     const pr = rules.find((x) => /SELECT pid,tid,uid,isfirst FROM bbs_post WHERE pid/.test(x.test.source));

@@ -112,19 +112,40 @@ describe('用户管理（T3-6）', () => {
     expect(JSON.parse(String(enqueue?.params[1] ?? '[]'))).toEqual([{ uid: 5, cursor: 0 }]);
   });
 
-  it('PUT：称号剥换行 + 按码点截断（emoji 不被劈成半个代理对）', async () => {
+  it('PUT：称号剥换行 + 按码点截断 12 字（emoji 不被劈成半个代理对）', async () => {
     const { env, calls } = makeEnv();
     const raw = '元老\n👨‍👩‍👧 ' + '甲'.repeat(30);
     const res = await app.request('/api/admin/users/5', { method: 'PUT', headers: wh(await token()), body: JSON.stringify({ title: raw }) }, env);
     expect((await jsonOf(res)).code).toBe(Code.OK);
     const upd = calls.find((c) => /UPDATE bbs_user SET title = \? WHERE uid = \?/.test(c.sql));
     const val = String(upd?.params[0] ?? '');
-    // 换行被折成空格，长度按码点（[...str]）计 24
+    // 换行被折成空格，单段长度按码点（[...str]）计 12（多称号以 | 分隔，单段上限 12）
     expect(val).not.toMatch(/[\n\r]/);
-    expect([...val].length).toBeLessThanOrEqual(24);
+    expect([...val].length).toBeLessThanOrEqual(12);
     // 不得出现孤立代理对（会被前台渲染成 �）
     expect(val).toBe([...val].join(''));
     expect(/[\uD800-\uDBFF]$/.test(val)).toBe(false);
+  });
+
+  it('PUT：多称号以 | 分隔（逗号/顿号/全角竖线当分隔符），每条 ≤12 字，去重保序', async () => {
+    const { env, calls } = makeEnv();
+    const raw = '站长、资源组，站长|' + '乙'.repeat(20) + '｜VIP';
+    const res = await app.request('/api/admin/users/5', { method: 'PUT', headers: wh(await token()), body: JSON.stringify({ title: raw }) }, env);
+    expect((await jsonOf(res)).code).toBe(Code.OK);
+    const upd = calls.find((c) => /UPDATE bbs_user SET title = \? WHERE uid = \?/.test(c.sql));
+    const val = String(upd?.params[0] ?? '');
+    const parts = val.split('|');
+    // 去重（重复的「站长」只留一份）+ 每段 12 字上限
+    expect(parts).toEqual(['站长', '资源组', '乙'.repeat(12), 'VIP']);
+  });
+
+  it('PUT：称号超过 20 段时截断到 20 段（数量上限）', async () => {
+    const { env, calls } = makeEnv();
+    const raw = Array.from({ length: 30 }, (_, i) => `T${i}`).join('|');
+    const res = await app.request('/api/admin/users/5', { method: 'PUT', headers: wh(await token()), body: JSON.stringify({ title: raw }) }, env);
+    expect((await jsonOf(res)).code).toBe(Code.OK);
+    const upd = calls.find((c) => /UPDATE bbs_user SET title = \? WHERE uid = \?/.test(c.sql));
+    expect(String(upd?.params[0] ?? '').split('|')).toHaveLength(20);
   });
 
   it('PUT：唯一管理员降级 → NO_PERMISSION（防后台永久锁死）', async () => {

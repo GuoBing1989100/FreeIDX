@@ -174,8 +174,9 @@ export async function emit<N extends EventName>(
   await rt.bus.emit(event, payload);
 }
 
-/** 标签归一（idx_tag 轻量实现）：仅保留 light 扩展「标签定义」内的名称（服务端白名单） */
-function normalizeTags(input: unknown, allowed: Set<string>): string {
+/** 标签归一（idx_tag 轻量实现）：仅保留 light 扩展「标签定义」内的名称（服务端白名单）
+ *  创建与编辑（PUT /api/posts/:pid）共用此口径，避免两条写路径对同一字段给出不同白名单。 */
+export function normalizeTags(input: unknown, allowed: Set<string>): string {
   if (!Array.isArray(input)) return '';
   const out: string[] = [];
   for (const v of input) {

@@ -29,6 +29,8 @@ function rules(over: Record<string, Partial<SqlRule>> = {}): SqlRule[] {
     { test: /^SELECT gid,credits FROM bbs_user WHERE uid = \?/, first: { gid: 1, credits: BUYER.credits } },
     { test: /^SELECT golds,rmbs FROM bbs_user WHERE uid = \?/, first: { golds: BUYER.golds, rmbs: BUYER.rmbs } },
     { test: /^SELECT (credits|golds|rmbs) AS balance FROM bbs_user WHERE uid = \?/, first: { balance: BUYER.credits } },
+    // 购买失败分支回读「当前余额」（币种列 AS v），用于回传 balance/short
+    { test: /^SELECT (credits|golds|rmbs) AS v FROM bbs_user WHERE uid = \?/, first: { v: 200 } },
     { test: /^SELECT uid FROM bbs_user WHERE username = \?/, first: (p: readonly unknown[]) => (String(p[0]) === 'nobody' ? null : { uid: 3 }) },
     { test: /^SELECT plid FROM bbs_paylist WHERE tid = \? AND uid = \? AND type = 1/, first: null },
     { test: /^SELECT time FROM bbs_user_pay WHERE uid = \? AND type = 6 ORDER BY time DESC LIMIT 1/, first: null },
@@ -97,10 +99,17 @@ describe('POST /api/threads/:tid/pay（付费主题购买）', () => {
     expect(r.calls.some((c) => /UPDATE bbs_user SET credits = credits - \?/.test(c.sql))).toBe(false);
   });
 
-  it('余额不足（锚行未落 changes=0）→ FORM_INSUFFICIENT_CREDITS', async () => {
-    const r = makeEnv(rules({ 'INSERT INTO bbs_paylist': { rows: [], changes: 0 } }));
+  it('余额不足（锚行未落 changes=0）→ FORM_INSUFFICIENT_CREDITS 且回传余额与差额', async () => {
+    const r = makeEnv(rules({
+      'INSERT INTO bbs_paylist': { rows: [], changes: 0 },
+    }));
     const res = await app.request('/api/threads/9/pay', { method: 'POST', headers: headers() }, r.env);
-    expect((await jsonOf(res)).code).toBe(Code.FORM_INSUFFICIENT_CREDITS);
+    const body = await jsonOf(res);
+    expect(body.code).toBe(Code.FORM_INSUFFICIENT_CREDITS);
+    // 前端购买弹层据此直接说清「当前 200 / 需 500 / 还差 300」，不再弹二次确认
+    expect(body.price).toBe(500);
+    expect(body.balance).toBe(200);
+    expect(body.short).toBe(300);
   });
 
   it('成功（credits 币种）：paylist 锚行 + 双向扣转入账 + point_log 双写 + user_pay type=4', async () => {

@@ -17,6 +17,9 @@ export class ApiError extends Error {
   constructor(
     public readonly code: number,
     message: string,
+    /** 服务端错误信封里除 code/message 外的附加字段（如余额不足时的 price/balance/short），
+        让调用方能在弹层里说清具体差多少，而不只显示一句「积分不足」 */
+    public readonly extra: Record<string, unknown> = {},
   ) {
     super(message);
     this.name = 'ApiError';
@@ -79,7 +82,10 @@ export function onSessionExpired(fn: () => void): void {
 /** 信封解包（§6.1）：code<0 抛出；data 平铺返回；NOT_LOGIN 顺带触发会话失效通知 */
 function unwrap<T>(body: ApiEnvelope & { data?: T }): T {
   if (body.code === Code.NOT_LOGIN) sessionExpiredNotify?.();
-  if (body.code !== Code.OK) throw new ApiError(body.code, body.message);
+  if (body.code !== Code.OK) {
+    const { code, message, data: _data, ...extra } = body as unknown as { code: number; message: string; data?: unknown };
+    throw new ApiError(code, message, extra);
+  }
   return body.data as T;
 }
 
@@ -211,6 +217,8 @@ interface UpdatePostReq {
   /** 首帖收费设置（仅 allowsell 组且仅首帖生效；0/空数 = 取消收费） */
   contentBuy?: number;
   contentBuyType?: number;
+  /** 首帖标签（与发帖同口径：后台定义的标签白名单；空数组 = 清空；不传 = 不动） */
+  tags?: string[];
 }
 
 export function login(req: LoginReq): Promise<LoginResult> {

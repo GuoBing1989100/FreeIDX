@@ -602,15 +602,34 @@ export function QuickHelpCard({ uid }: { uid: number }) {
  * 与「组名」徽章区分：组名是蓝底白字（bg-brand/info），称号用暖金描边 +
  * 浅金底，视觉层级更轻，不会盖过用户名/UID；空串不渲染任何节点（零残留）。
  */
+/** 称号拆段：后台多称号以 `|` 分隔存储（单值旧数据原样兼容） */
+export function splitTitles(text?: string): string[] {
+  return (text ?? '')
+    .split('|')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/** 称号徽章：支持多称号（每人可由管理员派发多个，逐个渲染成独立徽章） */
 export function TitleBadge({ text, className = '' }: { text?: string; className?: string }) {
-  const v = (text ?? '').trim();
-  if (!v) return null;
+  const list = splitTitles(text);
+  if (list.length === 0) return null;
+  const one =
+    'inline-flex max-w-full items-center rounded-full border border-[#e6c483] bg-[rgba(230,180,80,0.14)] px-2 py-0.5 text-[12px] leading-none font-medium text-[#a97516] dark:border-[#8a6a25] dark:bg-[rgba(240,198,116,0.16)] dark:text-[#f0c674]';
+  if (list.length === 1) {
+    return (
+      <span className={`${one} ${className}`} title={list[0]}>
+        <span className="truncate">{list[0]}</span>
+      </span>
+    );
+  }
   return (
-    <span
-      className={`inline-flex max-w-full items-center rounded-full border border-[#e6c483] bg-[rgba(230,180,80,0.14)] px-2 py-0.5 text-[12px] leading-none font-medium text-[#a97516] dark:border-[#8a6a25] dark:bg-[rgba(240,198,116,0.16)] dark:text-[#f0c674] ${className}`}
-      title={v}
-    >
-      <span className="truncate">{v}</span>
+    <span className={`inline-flex max-w-full flex-wrap items-center justify-center gap-1 ${className}`}>
+      {list.map((v) => (
+        <span key={v} className={one} title={v}>
+          <span className="truncate">{v}</span>
+        </span>
+      ))}
     </span>
   );
 }
