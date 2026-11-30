@@ -1,0 +1,37 @@
+name: Restore admin gid
+
+on:
+  push:
+    paths:
+      - '.github/restore-admin.trigger'
+
+permissions:
+  contents: read
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: restore gid=1
+        working-directory: apps/api
+        run: |
+          set -euo pipefail
+          DB=$(npx --yes wrangler@4 d1 list --json 2>/dev/null | node -e '
+            let s = "";
+            process.stdin.on("data", c => s += c).on("end", () => {
+              try {
+                const hit = JSON.parse(s).find(x => x.name === "freeidx");
+                process.stdout.write(hit ? hit.uuid : "");
+              } catch { process.stdout.write(""); }
+            });')
+          echo "db id resolved: ${DB:+yes}"
+          [ -n "$DB" ] || { echo "::error::cannot resolve D1 id"; exit 1; }
+          sed -i -E "s|^database_id = .*|database_id = \"$DB\"|" wrangler.toml
+          npx --yes wrangler@4 d1 execute freeidx --remote --command "UPDATE bbs_user SET gid = 1 WHERE uid = 1;"
