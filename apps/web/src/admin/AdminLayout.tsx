@@ -71,6 +71,8 @@ const MENU: MenuGroup[] = [
       { key: 'vip', to: '/admin/vip', label: { textKey: 'admin_menu_vip_open', fallback: 'Membership' }, icon: 'crown', prefixes: ['/admin/vip', '/admin/orders', '/admin/cards'] },
       /* 「积分」= 本项目新增：设置/用户积分/流水三档同页切换，选中态覆盖三条子路径 */
       { key: 'points', to: '/admin/points', label: { textKey: 'admin_menu_points', fallback: 'Credit Settings' }, icon: 'database', prefixes: ['/admin/points'] },
+      /* 「付费收入」独立菜单：本贴收入 / 本周 Top，数据源 bbs_paylist（不再需要先进积分设置找标签） */
+      { key: 'income', to: '/admin/income', label: { textKey: 'admin_menu_income', fallback: 'Paid Income' }, icon: 'wallet', prefixes: ['/admin/income'] },
       /* 「广播消息」后台菜单（消息列表/发送系统通知两档） */
       { key: 'notice', to: '/admin/notices', label: { textKey: 'admin_menu_notice', fallback: 'Broadcast' }, icon: 'bell', prefixes: ['/admin/notices'] },
     ],

@@ -493,6 +493,8 @@
     "top_hint_site": "ホームと全版の一覧上部に表示",
     "digest_days_hint": "{days} 日後に自動解除",
     "top_label": "固定",
+    "top_site_badge": "全体固定",
+    "admin_menu_income": "有料収入",
     "top_level_1": "版内固定（レベル1）",
     "top_level_2": "版内固定（レベル2）",
     "top_level_3": "サイト全体固定（ホーム＋全版）",

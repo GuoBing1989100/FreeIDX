@@ -493,6 +493,8 @@
     "top_hint_site": "首页与所有版块列表顶部展示",
     "digest_days_hint": "有效期 {days} 天，到期自动取消",
     "top_label": "置顶",
+    "top_site_badge": "全站置顶",
+    "admin_menu_income": "付费收入",
     "top_level_1": "版块置顶（一级）",
     "top_level_2": "版块置顶（二级）",
     "top_level_3": "全站置顶（首页与所有版块前排）",

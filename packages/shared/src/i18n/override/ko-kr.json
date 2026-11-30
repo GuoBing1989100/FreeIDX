@@ -493,6 +493,8 @@
     "top_hint_site": "홈과 모든 게시판 상단에 표시",
     "digest_days_hint": "{days}일 후 자동 해제",
     "top_label": "고정",
+    "top_site_badge": "전체 고정",
+    "admin_menu_income": "유료 수익",
     "top_level_1": "게시판 상단 고정(1)",
     "top_level_2": "게시판 상단 고정(2)",
     "top_level_3": "사이트 전체 상단 고정(홈 + 모든 게시판)",

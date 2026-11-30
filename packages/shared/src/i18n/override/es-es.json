@@ -493,6 +493,8 @@
     "top_hint_site": "En la portada y todos los foros",
     "digest_days_hint": "Se cancela automáticamente a los {days} días",
     "top_label": "Fijado",
+    "top_site_badge": "Todo el sitio",
+    "admin_menu_income": "Ingresos",
     "top_level_1": "Fijar en el foro (nivel 1)",
     "top_level_2": "Fijar en el foro (nivel 2)",
     "top_level_3": "Fijar en todo el sitio (inicio + todos los foros)",

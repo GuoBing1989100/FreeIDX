@@ -493,6 +493,8 @@
     "top_hint_site": "Sur l’accueil et tous les forums",
     "digest_days_hint": "Expire automatiquement après {days} jours",
     "top_label": "Épinglé",
+    "top_site_badge": "Tout le site",
+    "admin_menu_income": "Revenus",
     "top_level_1": "Épingler dans le forum (niveau 1)",
     "top_level_2": "Épingler dans le forum (niveau 2)",
     "top_level_3": "Épingler sur tout le site (accueil + tous les forums)",

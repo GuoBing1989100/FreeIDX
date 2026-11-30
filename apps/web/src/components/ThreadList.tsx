@@ -40,7 +40,7 @@ function TopBadge({ top }: { top: number }) {
   if (top <= 0) return null;
   return (
     <Pill jb={top === 3 ? 'jb-pink' : 'jb-yellow'} title={top === 3 ? t('top_level_3') : t('top_label')}>
-      {t('top_label')}
+      {top === 3 ? t('top_site_badge') : t('top_label')}
     </Pill>
   );
 }
@@ -326,7 +326,7 @@ export function ThreadList(props: {
                     {th.username}
                   </Link>
                   <span className="truncate">{fmtDate(th.createDate)}</span>
-                  {light.threadForumName && (
+                  {(light.threadForumName || th.top === 3) && (
                     <Link className="shrink-0 transition-colors hover:text-brand" to={`/forum/${th.fid}`}>
                       {t('forum_label')}
                     </Link>
@@ -432,7 +432,8 @@ export function ThreadList(props: {
               </div>
               {/* 次行：版块 · 发布人 · 发布时间 · 最后回复 | 阅读/回复 */}
               <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-lt-grey">
-                {light.threadForumName && <ForumChip th={th} forum={forumMap.get(th.fid)} />}
+                {/* 全站置顶会出现在任意版块，必须标明它属于哪个版块，否则读者以为是本版帖子 */}
+                {(light.threadForumName || th.top === 3) && <ForumChip th={th} forum={forumMap.get(th.fid)} />}
                 <Link className="shrink-0 transition-colors hover:text-brand" to={`/user/${th.uid}`}>
                   {th.username}
                 </Link>

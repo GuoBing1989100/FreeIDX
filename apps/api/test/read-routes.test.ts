@@ -115,6 +115,15 @@ describe('只读接口集成（T1-4 DoD）', () => {
     expect(top.sql).not.toMatch(/tt\.top = 3|tt\.top BETWEEN/);
   });
 
+  it('置顶合并：版块页并入全站置顶（top=3，任意版块都出现）', async () => {
+    const { env, calls } = envFor(baseRules());
+    expect((await json(await app.request('/api/forums/1/threads', {}, env as never))).code).toBe(Code.OK);
+    const top = calls.find((c) => /bbs_thread_top/.test(c.sql))!;
+    // 只按本版块 fid 过滤会让「全站置顶」退化成「本版置顶」；必须放行任意版块的 top=3
+    expect(top.sql).toMatch(/\(tt\.fid = \? OR tt\.top = 3\)/);
+    expect(top.params?.[0]).toBe(1);
+  });
+
   it('置顶合并：语言筛选时参数次序与占位符一致（cond → ok → lang）', async () => {
     const { env, calls } = envFor(baseRules());
     expect((await json(await app.request('/api/threads?lang=zh', {}, env as never))).code).toBe(Code.OK);

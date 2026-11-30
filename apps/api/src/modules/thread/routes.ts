@@ -269,7 +269,10 @@ async function queryTopThreads(
   viewerUid: number,
   seeCheck: boolean,
 ): Promise<ThreadRow[]> {
-  const cond = fid === 0 ? 'tt.top >= 1' : 'tt.fid = ? AND tt.top >= 1';
+  /* 版块页 = 本版块置顶（top 1/2）+ 全站置顶（top=3，来自任意版块）：
+     top=3 的语义就是「每个版块列表顶部都能看到」，只按本版块 fid 过滤会让全站置顶
+     退化成「本版置顶的加强版」，站长在别的版块看不到自己设的全站置顶。 */
+  const cond = fid === 0 ? 'tt.top >= 1' : '(tt.fid = ? OR tt.top = 3) AND tt.top >= 1';
   const params: Array<number | string> = fid === 0 ? [] : [fid];
   /* 参数次序必须与 SQL 占位符次序（cond → okCond → langCond）严格一致，
      否则语言筛选下 t.uid 会绑到语言串、t.lang 会绑到 uid，置顶块直接查空 */

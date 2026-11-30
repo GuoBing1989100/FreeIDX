@@ -493,6 +493,8 @@
     "top_hint_site": "Auf Startseite und in allen Foren",
     "digest_days_hint": "Läuft nach {days} Tagen automatisch ab",
     "top_label": "Angeheftet",
+    "top_site_badge": "Siteweit",
+    "admin_menu_income": "Einnahmen",
     "top_level_1": "Im Forum anheften (1)",
     "top_level_2": "Im Forum anheften (2)",
     "top_level_3": "Siteweit anheften (Startseite + alle Foren)",

@@ -493,6 +493,8 @@
     "top_hint_site": "Shown on the home page and all boards",
     "digest_days_hint": "Expires automatically after {days} days",
     "top_label": "Pinned",
+    "top_site_badge": "Site-wide",
+    "admin_menu_income": "Paid income",
     "top_level_1": "Sticky in board (level 1)",
     "top_level_2": "Sticky in board (level 2)",
     "top_level_3": "Sticky site-wide (home + all boards)",
