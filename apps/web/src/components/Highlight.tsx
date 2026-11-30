@@ -25,3 +25,16 @@ export function Highlight({ text, kw }: { text: string; kw?: string }) {
   out.push(rest);
   return <>{out}</>;
 }
+
+/**
+ * 列表标题是纯文本位（不进 Markdown 渲染），Discuz 老帖标题里常带 **粗体** / __下划线__ / ~~删除~~
+ * 标记，直接输出会露出星号。这里只做展示层剥离，不改库内数据。
+ */
+export function plainTitle(s: string): string {
+  return s
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/__(.+?)__/g, '$1')
+    .replace(/~~(.+?)~~/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .trim();
+}

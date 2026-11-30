@@ -15,7 +15,7 @@ import { Avatar } from './Avatar';
 import { Icon } from './icons';
 import { VBadge } from './VBadge';
 import { Pill, TagBadge, cx } from './ui';
-import { Highlight } from './Highlight';
+import { Highlight, plainTitle } from './Highlight';
 import { useReadUnread } from '../hooks/useReadUnread';
 import { useAuth } from '../store/auth';
 import { useForumName, useT } from '../lib/i18n';
@@ -341,7 +341,7 @@ export function ThreadList(props: {
                     style={{ fontSize: `${light.threadSubjectSize}px` }}
                     to={`/thread/${th.tid}`}
                   >
-                    <Highlight text={th.subject} kw={props.highlightKw} />
+                    <Highlight text={plainTitle(th.subject)} kw={props.highlightKw} />
                   </Link>
                   <SubjectIcons th={th} seeCheck={seeCheck} unread={unread} />
                 </div>
@@ -375,7 +375,7 @@ export function ThreadList(props: {
                     style={{ fontSize: `${light.threadSubjectSize}px` }}
                     to={`/thread/${th.tid}`}
                   >
-                    <Highlight text={th.subject} kw={props.highlightKw} />
+                    <Highlight text={plainTitle(th.subject)} kw={props.highlightKw} />
                   </Link>
                   <SubjectIcons th={th} seeCheck={seeCheck} unread={unread} />
                   <span className="ml-auto shrink-0">
@@ -422,7 +422,7 @@ export function ThreadList(props: {
                   style={{ fontSize: `${light.threadSubjectSize}px` }}
                   to={`/thread/${th.tid}`}
                 >
-                  <Highlight text={th.subject} kw={props.highlightKw} />
+                  <Highlight text={plainTitle(th.subject)} kw={props.highlightKw} />
                 </Link>
                 <SubjectIcons th={th} seeCheck={seeCheck} unread={unread} />
                 <TagItems th={th} />

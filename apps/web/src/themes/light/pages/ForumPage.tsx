@@ -9,6 +9,7 @@ import { idParam, posInt } from '../../../lib/params';
 import { useForumName, useLocalizedName, useT } from '../../../lib/i18n';
 import { NotFoundPage } from './NotFoundPage';
 import { Pagination } from '../../../components/Pagination';
+import { plainTitle } from '../../../components/Highlight';
 import { ThreadList, type ThreadPageData } from '../../../components/ThreadList';
 import { ThreadListSkeleton } from '../../../components/ThreadListSkeleton';
 import { ContentLangBar } from '../../../components/ContentLangBar';
@@ -298,7 +299,7 @@ export function ForumPage() {
                       className="flex items-center gap-1.5 py-1 text-sm text-foreground transition-colors hover:text-brand"
                     >
                       <Icon name="top" className="size-3.5 shrink-0 text-brand" />
-                      <span className="min-w-0 truncate">{th.subject}</span>
+                      <span className="min-w-0 truncate">{plainTitle(th.subject)}</span>
                     </Link>
                   </li>
                 ))}
