@@ -81,10 +81,13 @@ export function ComposePage() {
   const [pickedFid, setPickedFid] = useState(0);
   /* 二级版块（0018，仅两级）：一级 = 父版块不可见的孤儿也算一级（与侧栏/后台口径一致，避免入口丢失） */
   const topForums = useMemo(() => {
-    const fids = new Set(forumlist.map((f) => f.fid));
-    return forumlist.filter((f) => !f.parentFid || !fids.has(f.parentFid));
+    /* 0039：只有入口、没有读权限的版块（locked=1）不进发帖可选范围，否则选了也发不出去 */
+    const writable = forumlist.filter((f) => f.locked !== 1);
+    const fids = new Set(writable.map((f) => f.fid));
+    return writable.filter((f) => !f.parentFid || !fids.has(f.parentFid));
   }, [forumlist]);
-  const kidsOf = (topFid: number) => forumlist.filter((f) => f.parentFid === topFid);
+  const kidsOf = (topFid: number) =>
+    forumlist.filter((f) => f.parentFid === topFid && f.locked !== 1);
   /* 期望版块：用户手选 > 路由/查询参数 > 版块列表首个（bootstrap 到位后才有值） */
   const wantedFid = pickedFid || nonNegInt(routeParams.fid ?? search.get('fid'), forumlist[0]?.fid ?? 0);
   /* 期望版块所属的一级版块：选中的是子版块则取其父，否则自身 */
