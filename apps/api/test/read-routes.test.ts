@@ -107,12 +107,13 @@ describe('只读接口集成（T1-4 DoD）', () => {
     expect(top.sql).toMatch(/ORDER BY tt\.top DESC, tt\.top_at DESC, t\.tid DESC/);
   });
 
-  it('置顶合并：首页并入全部置顶级别（本版置顶 1/2 也前置，不只 top=3）', async () => {
+  it('置顶合并：首页只放全站置顶（top=3），本版置顶不占首页', async () => {
     const { env, calls } = envFor(baseRules());
     expect((await json(await app.request('/api/threads', {}, env as never))).code).toBe(Code.OK);
     const top = calls.find((c) => /bbs_thread_top/.test(c.sql))!;
-    expect(top.sql).toMatch(/tt\.top >= 1/);
-    expect(top.sql).not.toMatch(/tt\.top = 3|tt\.top BETWEEN/);
+    // 首页若把各级置顶都前置，版块一多顶部全是置顶帖，正常新帖被挤走
+    expect(top.sql).toMatch(/tt\.top = 3/);
+    expect(top.sql).not.toMatch(/tt\.top >= 1/);
   });
 
   it('置顶合并：版块页并入全站置顶（top=3，任意版块都出现）', async () => {

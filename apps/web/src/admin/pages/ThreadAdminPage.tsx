@@ -560,7 +560,6 @@ function ThreadRow({
                 >
                   <option value={0}>{t('admin_top_none', '不置顶')}</option>
                   <option value={1}>{tft('top_level_1')}</option>
-                  <option value={2}>{tft('top_level_2')}</option>
                   {canSiteTop && <option value={3}>{tft('top_level_3')}</option>}
                 </select>
               </label>

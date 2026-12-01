@@ -148,6 +148,7 @@ export function modRoutes(): Hono<ReadEnv> {
     const value = Number(b.value ?? 0);
     // 置顶值域校验（top ∈ {0,1,2,3}）：任意值落库会破坏 top 语义，
     // 且列表快照查询按 `top BETWEEN 1 AND 2` / `= 3` 取数，非法值会让主题从所有列表消失。
+    /* 置顶只有两档：0 取消 / 1 本版置顶 / 3 全站置顶（旧客户端的 2 归一为本版置顶） */
     if (action === 'top' && ![0, 1, 2, 3].includes(value)) {
       throw new AppError(Code.VALIDATION_ERROR, t('common.paramError'));
     }
@@ -185,7 +186,7 @@ export function modRoutes(): Hono<ReadEnv> {
       if (!forumAccessMod(ctx, fid, perm)) continue;
 
       if (action === 'top') {
-        const top = value;
+        const top = value === 2 ? 1 : value;
         if (top === 3 && ctx.gid !== GroupId.ADMIN && ctx.gid !== GroupId.SUPER_MOD) continue;
         if (top === Number(thread.top)) continue; // thread_top_change：值未变不动
         stmts.push(
