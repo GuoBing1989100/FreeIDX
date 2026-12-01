@@ -123,6 +123,10 @@ interface LightConfig {
   darkMode: boolean;
   darkTime1: number;
   darkTime2: number;
+  /** 全站配色强制档：0=跟随访客 1=固定白色 2=固定暗色（后两项忽略访客本地选择与自动时段） */
+  themeMode: 0 | 1 | 2;
+  /** 顶栏语言切换按钮 */
+  langSwitch: boolean;
 }
 
 /** 出厂默认（等同 api 侧 parseLightConfig({}) 的缺省形态） */
@@ -184,6 +188,8 @@ const LIGHT_DEFAULTS: LightConfig = {
   darkMode: false,
   darkTime1: 19,
   darkTime2: 7,
+  themeMode: 0,
+  langSwitch: true,
 };
 
 /** 主题配置：优先 bootstrap ext.light；未启用/加载中回落出厂默认 */
@@ -250,6 +256,7 @@ const LIGHT_OFF: LightConfig = {
   navSearchForm: false,
   headerGoldCount: false,
   threadQuickAt: false,
+  langSwitch: false,
 };
 
 /** 主页背景 CSS：userBgSwitch 开启且用户选了非默认背景时返回 background-image 值；
@@ -309,15 +316,24 @@ function isNightHour(hour: number, from: number, to: number): boolean {
 export function useApplyTheme(cfg: LightConfig) {
   const mode = useThemeMode((s) => s.mode);
   useEffect(() => {
+    /* bootstrap 未到（enabled=false）时不动 <html class>：站长设为「固定暗色」时壳页已按该档渲染，
+       这里若按出厂默认清一次就会闪白一下 */
+    if (!cfg.enabled) return;
     const root = document.documentElement;
     const apply = () => {
       const night =
-        cfg.darkMode && (mode === 'night' || (mode === 'auto' && isNightHour(new Date().getHours(), cfg.darkTime1, cfg.darkTime2)));
+        cfg.themeMode === 2
+          ? true
+          : cfg.themeMode === 1
+            ? false
+            : cfg.darkMode &&
+              (mode === 'night' || (mode === 'auto' && isNightHour(new Date().getHours(), cfg.darkTime1, cfg.darkTime2)));
       root.classList.toggle('dark', night);
     };
     apply();
-    if (!cfg.darkMode || mode !== 'auto') return;
+    /* 强制档（或已手动选定）不需要分钟级校验；只有「跟随访客 + 自动档」才按时段切换 */
+    if (cfg.themeMode !== 0 || !cfg.darkMode || mode !== 'auto') return;
     const timer = window.setInterval(apply, 60_000);
     return () => window.clearInterval(timer);
-  }, [cfg.darkMode, cfg.darkTime1, cfg.darkTime2, mode]);
+  }, [cfg.enabled, cfg.themeMode, cfg.darkMode, cfg.darkTime1, cfg.darkTime2, mode]);
 }

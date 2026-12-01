@@ -638,8 +638,8 @@ export function Layout({ children }: { children?: ReactNode }) {
                 >
                   <Icon name="edit" className="size-4" /> {t('create_new_thread')}
                 </Link>
-                {light.darkMode && <ThemeSwitch />}
-                <LangSwitch />
+                {light.darkMode && light.themeMode === 0 && <ThemeSwitch />}
+                {light.langSwitch && <LangSwitch />}
                 {me ? (
                   <>
                     <Link
@@ -747,7 +747,7 @@ export function Layout({ children }: { children?: ReactNode }) {
                 ))}
                 <NavItem to="/rank" label={t('ranking_short')} active={rankActive} compact icon="trophy" />
               </nav>
-              {light.darkMode && <ThemeSwitch />}
+              {light.darkMode && light.themeMode === 0 && <ThemeSwitch />}
               <button
                 type="button"
                 className="flex size-8 shrink-0 items-center justify-center text-ink-soft"
@@ -895,9 +895,11 @@ export function Layout({ children }: { children?: ReactNode }) {
                   >
                     <Icon name="edit" className="size-4" /> {t('create_new_thread')}
                   </Link>
-                  <div className="mt-2">
-                    <LangSwitch compact />
-                  </div>
+                  {light.langSwitch && (
+                    <div className="mt-2">
+                      <LangSwitch compact />
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

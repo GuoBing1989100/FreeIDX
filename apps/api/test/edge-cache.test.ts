@@ -78,12 +78,17 @@ function envFor() {
 
 /** 换掉扩展配置 ext:light:config（正文字体档位来自这里，不是 setting） */
 function envWithLightFont(style: number) {
+  return envWithLightCfg({ body_font_style: style });
+}
+
+/** 换掉扩展配置 ext:light:config 的任意字段（键名与后台设置一致：下划线） */
+function envWithLightCfg(cfg: Record<string, unknown>) {
   const fake = fakeD1Sql([
     {
       test: /FROM bbs_kv/,
       first: (params: readonly unknown[]) =>
         params[0] === 'ext:light:config'
-          ? { v: JSON.stringify({ body_font_style: style }) }
+          ? { v: JSON.stringify(cfg) }
           : params[0] === 'extensions'
             ? null
             : { v: SETTING },
@@ -691,6 +696,21 @@ describe('边缘缓存：SPA 壳 HTML（人类页面导航）', () => {
     expect(run(on, { languages: ['zh-CN'], connection: { saveData: true } })).not.toContain(FONT);
     expect(run(on, { languages: ['zh-CN'], connection: { effectiveType: '3g' } })).not.toContain(FONT);
     expect(run(on, { languages: ['en-US'] })).not.toContain(FONT);
+  });
+
+  it('全站固定暗色：壳页 <html> 首帧就带 dark；固定白色/跟随访客都不带', async () => {
+    const hasDark = (html: string) => /<html[^>]*class="[^"]*\bdark\b/.test(html);
+    /* 出厂（theme_mode 未配置 → 0 = 跟随访客）不加 dark，交给前端按访客选择决定 */
+    expect(hasDark(await (await hit('/', {}, envFor() as never)).res.text())).toBe(false);
+    l0Clear();
+    const dark = await (await hit('http://dark-1.test/', {}, envWithLightCfg({ theme_mode: '2' }) as never)).res.text();
+    expect(hasDark(dark)).toBe(true);
+    l0Clear();
+    const light = await (await hit('http://light-1.test/', {}, envWithLightCfg({ theme_mode: '1' }) as never)).res.text();
+    expect(hasDark(light)).toBe(false);
+    /* 壳页其余注入不受影响：主题/语言/品牌仍在 */
+    expect(light).toContain('window.__FI_THEME__');
+    expect(light).toContain('window.__FI_BRAND__');
   });
 });
 

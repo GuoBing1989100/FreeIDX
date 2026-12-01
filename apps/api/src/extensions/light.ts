@@ -153,6 +153,10 @@ interface LightPayload {
   darkTime1: number;
   /** 夜间结束小时（如 7） */
   darkTime2: number;
+  /** 全站配色强制档：0=跟随访客（白/暗/自动由访客决定） 1=强制日间（白） 2=强制夜间（暗） */
+  themeMode: 0 | 1 | 2;
+  /** 顶栏语言切换按钮（多语言站才有意义） */
+  langSwitch: boolean;
 }
 
 /** 标签样式白名单（对齐 idx_tag 的 badge-* 取值，缺省 primary） */
@@ -294,6 +298,12 @@ export function parseLightConfig(config: Record<string, unknown>): LightPayload 
     darkMode: on(config.dark_mode_switch, true),
     darkTime1: hour(config.dark_time_1, 19),
     darkTime2: hour(config.dark_time_2, 7),
+    /* 全站配色：1/2 为站长强制档（忽略访客本地选择与自动时段），其余一律回落到「跟随访客」 */
+    themeMode: ((): 0 | 1 | 2 => {
+      const n = Number(config.theme_mode);
+      return n === 1 ? 1 : n === 2 ? 2 : 0;
+    })(),
+    langSwitch: on(config.lang_switch, true),
   };
 }
 
@@ -2018,6 +2028,37 @@ const LIGHT_SCHEMA: ExtSchema = {
       ),
     },
     {
+      key: 'lang_switch',
+      type: 'switch',
+      label: L(
+        '顶栏语言切换',
+        '頂欄語言切換',
+        'Top Bar Language Switcher',
+        'Переключатель языка в верхней панели',
+        'ปุ่มสลับภาษาบนแถบบน',
+        'Sprachumschalter in der Kopfzeile',
+        'ヘッダーの言語切り替え',
+        '상단 바 언어 전환',
+        'Selector de idioma de la barra superior',
+        'Sélecteur de langue de la barre supérieure',
+      ),
+      onValue: 1,
+      offValue: 0,
+      defaultOn: true,
+      help: L(
+        '顶栏的地球图标（切换界面语言）。单语言站可关闭；关闭后访客语言仍按浏览器自动匹配。',
+        '頂欄的地球圖示（切換介面語言）。單語言站可關閉；關閉後訪客語言仍依瀏覽器自動匹配。',
+        'The globe icon in the top bar that switches the interface language. Single-language sites can turn it off; visitor language still follows the browser automatically.',
+        'Значок глобуса в верхней панели (переключение языка интерфейса). Одному языку он не нужен; язык посетителя всё равно определяется браузером автоматически.',
+        'ไอคอนลูกโลกบนแถบบน (สลับภาษาของหน้าจอ) เว็บภาษาเดียวปิดได้ ภาษาของผู้เยี่ยมชมยังคงจับคู่ตามเบราว์เซอร์อัตโนมัติ',
+        'Das Globus-Symbol in der Kopfzeile zum Wechseln der Oberflächensprache. Einsprachige Seiten können es ausblenden; die Sprache wird weiterhin automatisch aus dem Browser übernommen.',
+        'ヘッダーの地球アイコン（表示言語の切り替え）。単一言語のサイトでは非表示にできます。来訪者の言語は引き続きブラウザから自動判定されます。',
+        '상단 바의 지구본 아이콘(인터페이스 언어 전환). 단일 언어 사이트는 끌 수 있으며, 방문자 언어는 계속 브라우저에서 자동 판별됩니다.',
+        'Icono de globo en la barra superior para cambiar el idioma de la interfaz. Los sitios de un solo idioma pueden ocultarlo; el idioma del visitante seguirá ajustándose al navegador.',
+        "Icône de globe dans la barre supérieure pour changer la langue de l'interface. Les sites monolingues peuvent la masquer ; la langue du visiteur reste détectée depuis le navigateur.",
+      ),
+    },
+    {
       key: 'header_gold_count',
       type: 'switch',
       label: L(
@@ -2077,6 +2118,82 @@ const LIGHT_SCHEMA: ExtSchema = {
         "층 작업 영역에 @ 버튼이 표시되고, 누르면 '@사용자명 '을 빠른 답글 입력창에 삽입합니다.",
         'En la barra de acciones aparece un botón @ que, al pulsarlo, inserta @usuario  en el cuadro de respuesta rápida.',
         "Un bouton @ apparaît dans la zone d'actions de l'étage ; un clic insère « @nom d'utilisateur » dans la zone de réponse rapide.",
+      ),
+    },
+    {
+      key: 'theme_mode',
+      type: 'select',
+      label: L(
+        '全站配色',
+        '全站配色',
+        'Site-wide Color Scheme',
+        'Цветовая схема сайта',
+        'ชุดสีทั้งเว็บ',
+        'Farbschema der Website',
+        'サイト全体の配色',
+        '사이트 전체 색상',
+        'Esquema de color del sitio',
+        'Palette de couleurs du site',
+      ),
+      options: [
+        {
+          value: '0',
+          label: L(
+            '跟随访客（白色/暗色由访客自选）',
+            '跟隨訪客（白色/暗色由訪客自選）',
+            'Follow each visitor (they pick light or dark)',
+            'Как у посетителя (светлая или тёмная на его выбор)',
+            'ตามผู้เยี่ยมชม (เลือกสว่างหรือมืดเอง)',
+            'Wie beim Besucher (hell oder dunkel nach Wahl)',
+            '訪問者に合わせる（ライト/ダークは訪問者が選択）',
+            '방문자 선택 (라이트/다크 직접 선택)',
+            'Según el visitante (elige claro u oscuro)',
+            'Selon le visiteur (clair ou sombre à son choix)',
+          ),
+        },
+        {
+          value: '1',
+          label: L(
+            '全站固定白色',
+            '全站固定白色',
+            'Always light',
+            'Всегда светлая',
+            'สว่างเสมอ',
+            'Immer hell',
+            '常にライト',
+            '항상 라이트',
+            'Siempre claro',
+            'Toujours clair',
+          ),
+        },
+        {
+          value: '2',
+          label: L(
+            '全站固定暗色',
+            '全站固定暗色',
+            'Always dark',
+            'Всегда тёмная',
+            'มืดเสมอ',
+            'Immer dunkel',
+            '常にダーク',
+            '항상 다크',
+            'Siempre oscuro',
+            'Toujours sombre',
+          ),
+        },
+      ],
+      initialValue: '0',
+      help: L(
+        '固定为白色或暗色后，所有人访问都按此显示，忽略访客本地选择与自动时段，顶栏也不再出现切换按钮。首帧即按该配色渲染，不会先白后黑。',
+        '固定為白色或暗色後，所有人訪問都依此顯示，忽略訪客本機選擇與自動時段，頂欄也不再出現切換按鈕。首幀即依該配色渲染，不會先白後黑。',
+        'Once pinned to light or dark, every visitor sees that scheme: local choices and the auto time window are ignored, and the top-bar toggle disappears. The first paint already uses it, so there is no light-then-dark flash.',
+        'Если закрепить светлую или тёмную схему, её увидит каждый посетитель: локальный выбор и автоматический период игнорируются, переключатель в верхней панели исчезает. Первый кадр уже в этой схеме, без вспышки.',
+        'เมื่อล็อกเป็นสว่างหรือมืด ผู้เยี่ยมชมทุกคนจะเห็นตามนี้ โดยไม่สนใจการเลือกในเครื่องและช่วงเวลาอัตโนมัติ ปุ่มสลับบนแถบบนจะหายไป และเฟรมแรกก็เป็นสีนี้แล้ว ไม่มีอาการขาวแล้วดำ',
+        'Ist Hell oder Dunkel fest vorgegeben, sehen alle Besucher dieses Schema: lokale Auswahl und Automatikzeitraum werden ignoriert, der Umschalter in der Kopfzeile verschwindet. Das erste Bild nutzt es bereits, kein Hell-dann-Dunkel-Flackern.',
+        'ライトまたはダークに固定すると、訪問者全員がその配色で表示されます。端末側の選択や自動時間帯は無視され、ヘッダーの切替ボタンも消えます。最初の描画からその配色なので、白→黒のちらつきはありません。',
+        '라이트 또는 다크로 고정하면 모든 방문자가 그 색상으로 보게 됩니다. 기기 설정과 자동 시간대는 무시되고 상단 바 전환 버튼도 사라집니다. 첫 프레임부터 해당 색상이라 흰색→검정 깜빡임이 없습니다.',
+        'Al fijar claro u oscuro, todos los visitantes ven ese esquema: se ignoran la elección local y la franja automática, y el botón de la barra superior desaparece. El primer pintado ya usa ese esquema, sin destello claro→oscuro.',
+        "Une fois fixé en clair ou sombre, tous les visiteurs voient ce schéma : le choix local et la plage automatique sont ignorés et le bouton de la barre supérieure disparaît. Le premier rendu utilise déjà ce schéma, sans flash clair puis sombre.",
       ),
     },
     {

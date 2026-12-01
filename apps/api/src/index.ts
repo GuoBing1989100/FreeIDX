@@ -375,6 +375,8 @@ async function injectShell(
     /** 正文字体档位（0=系统默认 1=HarmonyOS 2=得意黑）：只有 1 档才预载中文字体分片，
      * 否则 0 档也会白下一片 woff2（preloaded but not used） */
     fontStyle?: number;
+    /** 站长设为「全站固定暗色」：首帧就给 <html> 打 dark，避免白底闪一下 */
+    darkFirst?: boolean;
   } | null = null,
   preloadHtml = '',
 ): Promise<Response> {
@@ -443,11 +445,21 @@ async function injectShell(
       site && /<title>[\s\S]*?<\/title>/i.test(html)
         ? html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escAttr(site.title)}</title>`)
         : html;
+    /* 站长设「全站固定暗色」：直接给 <html> 打 dark，首帧即是暗色（白底闪一下是这类强制配色最常见的投诉）。
+       自选档不加，交给前端按访客选择/时段决定。 */
+    const themed =
+      site?.darkFirst === true
+        ? shell.replace(/<html\b([^>]*)>/i, (_m, attrs: string) =>
+            /\bclass\s*=/i.test(attrs)
+              ? `<html${attrs.replace(/\bclass\s*=\s*(['"])(.*?)\1/i, (_mm, q: string, c: string) => `class=${q}${c} dark${q}`)}>`
+              : `<html${attrs} class="dark">`,
+          )
+        : shell;
     // 优先注入 </head>（脚本在任何业务脚本之前求值）；无 head 时退化到 </body>；都没有则原样返回文本
-    const out = shell.includes('</head>')
-      ? shell.replace('</head>', `${preloadHtml}${metaHtml}${script}</head>`)
-      : shell.includes('</body>')
-        ? shell.replace('</body>', `${preloadHtml}${metaHtml}${script}</body>`)
+    const out = themed.includes('</head>')
+      ? themed.replace('</head>', `${preloadHtml}${metaHtml}${script}</head>`)
+      : themed.includes('</body>')
+        ? themed.replace('</body>', `${preloadHtml}${metaHtml}${script}</body>`)
         : null;
     if (out === null) return new Response(html, res);
     const headers = new Headers(res.headers);
@@ -571,6 +583,7 @@ app.notFound(async (c) => {
           logo: site.logo_url ? String(site.logo_url) : '',
           /* 正文字体档位：与 themes/light/Layout 的 font-harmony 判定同一口径（body_font_style） */
           fontStyle: Number(lightCfg.body_font_style ?? 0) || 0,
+          darkFirst: Number(lightCfg.theme_mode ?? 0) === 2,
         }
       : null,
     preloadHtml,
