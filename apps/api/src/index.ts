@@ -21,6 +21,7 @@ import { getExtensions } from './core/extensions';
 import { classifyUserAgent, matchRegisteredPath } from './core/crawler';
 import { prerender, seoCoreRoutes } from './modules/seo/core';
 import { loadSetting } from './core/loaders';
+import { loadExtConfig } from './core/ext-store';
 import { loadPreloadMap, shellPreloadTags } from './core/preload-map';
 import { listPreloadScript, threadPreloadScript } from './core/shell-preload';
 import { loadThemeId } from './core/theme';
@@ -371,6 +372,9 @@ async function injectShell(
     /** 站点名与后台上传 logo：随壳页下发，前端首帧就能画对 logo，不必等 bootstrap */
     sitename?: string;
     logo?: string;
+    /** 正文字体档位（0=系统默认 1=HarmonyOS 2=得意黑）：只有 1 档才预载中文字体分片，
+     * 否则 0 档也会白下一片 woff2（preloaded but not used） */
+    fontStyle?: number;
   } | null = null,
   preloadHtml = '',
 ): Promise<Response> {
@@ -394,6 +398,8 @@ async function injectShell(
       `window.__FI_CONTENT_LANG_MODE__=${JSON.stringify(contentLangMode)};` +
       /* 品牌：首帧 logo / 站点名。未注入时前端回落到本地快照，再回落到内置字标 */
       `window.__FI_BRAND__=${JSON.stringify({ sitename: site?.sitename ?? '', logo: site?.logo ?? '' })};` +
+      /* 字体档位：仅 1 档（HarmonyOS）才在下面预载分片；0/2 档不预载，避免白下一片字体 */
+      `var FI_F=${Math.min(2, Math.max(0, Number(site?.fontStyle ?? 0) || 0))};` +
       `var FI_L=${JSON.stringify(AVAILABLE_LOCALES)};` +
       `function fiM(a){for(var i=0;i<a.length;i++){var t=String(a[i]||"").toLowerCase().replace(/_/g,"-");` +
       `if(!t)continue;if(FI_L.indexOf(t)>=0)return t;var b=t.split("-")[0];` +
@@ -407,7 +413,7 @@ async function injectShell(
       /* 字体预载：弱网/省流量跳过（字体是 swap，不预载只是晚一点换字体，不阻塞文本） */
       `try{var fc=navigator.connection||navigator.mozConnection||navigator.webkitConnection;` +
       `var fs=!!(fc&&(fc.saveData||/^(slow-2g|2g|3g)$/.test(fc.effectiveType||"")));` +
-      `if(/^zh/.test(fiG)&&!fs){var k=document.createElement("link");` +
+      `if(FI_F===1&&/^zh/.test(fiG)&&!fs){var k=document.createElement("link");` +
       `k.rel="preload";k.as="font";k.type="font/woff2";k.crossOrigin="";` +
       `k.href=${JSON.stringify(CJK_FONT_URL)};document.head.appendChild(k)}}catch(e){}</script>`;
     /**
@@ -533,9 +539,14 @@ app.notFound(async (c) => {
    */
   const res = await c.env.ASSETS.fetch(new Request(new URL('/index.html', c.req.url)));
   if (!res.ok || !res.headers.get('content-type')?.includes('text/html')) return handleNotFound(c);
-  const themeId = await loadThemeId(c.get('cache'), c.get('db'));
-  // 站点语言：非法/读取失败回落 DEFAULT_LOCALE（与改版前「无注入」时的行为一致）
-  const setting = await loadSetting(c.get('cache'), c.get('db')).catch(() => null);
+  /* 三份站点级配置互相独立：并行取，避免壳页串行多付 RTT（都是三层缓存，命中时近乎零成本） */
+  const [themeId, setting, lightCfg] = await Promise.all([
+    loadThemeId(c.get('cache'), c.get('db')),
+    // 站点语言：非法/读取失败回落 DEFAULT_LOCALE（与改版前「无注入」时的行为一致）
+    loadSetting(c.get('cache'), c.get('db')).catch(() => null),
+    /* 正文字体档位来自扩展配置 ext:light:config（不是 setting 本身）：只有选 1（HarmonyOS）才预载字体分片 */
+    loadExtConfig(c.get('cache'), c.get('db'), 'light').catch(() => ({}) as Record<string, unknown>),
+  ]);
   const siteLang = setting && AVAILABLE_LOCALES.includes(setting.lang) ? setting.lang : DEFAULT_LOCALE;
   /* 站点级语义按站点语言取词（与 newPageMeta 的爬虫产物同一口径，不随访客界面语言变） */
   const site = setting ? localizedSetting(setting, siteLang) : null;
@@ -558,6 +569,8 @@ app.notFound(async (c) => {
           contentLang: Number(site.contentLang ?? 0),
           sitename: String(site.sitename ?? ''),
           logo: site.logo_url ? String(site.logo_url) : '',
+          /* 正文字体档位：与 themes/light/Layout 的 font-harmony 判定同一口径（body_font_style） */
+          fontStyle: Number(lightCfg.body_font_style ?? 0) || 0,
         }
       : null,
     preloadHtml,

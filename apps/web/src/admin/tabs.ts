@@ -54,7 +54,8 @@ export const POINT_TABS: TabItem[] = [
   { k: 'setting', to: '/admin/points', textKey: 'admin_credit_setting', fallback: 'Credit Settings' },
   { k: 'users', to: '/admin/points/users', textKey: 'admin_credit_users', fallback: 'User Credits' },
   { k: 'log', to: '/admin/points/logs', textKey: 'admin_credit_logs', fallback: 'Credit Logs' },
-  { k: 'income', to: '/admin/points/income', textKey: 'admin_credit_income', fallback: 'Paid Income' },
+  /* 付费收入已独立成侧栏菜单项 /admin/income（PayIncomePage）；
+     这里不再保留第 4 个 tab，避免同一面板两处入口。旧链接由 PointsPage 重定向。 */
 ];
 
 /** 消息管理：消息列表 / 发送系统通知 */

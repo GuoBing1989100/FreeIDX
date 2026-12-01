@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { app } from '../src/index';
 import { l0Clear } from '../src/core/cache';
 import { API_TTL, bumpListEpoch } from '../src/core/cache/edge';
+import { l0Clear } from '../src/core/cache';
 import { Cache } from '../src/core/cache';
 import { fakeAssets, fakeCaches, fakeD1Sql, fakeKv, fakeR2, type SqlRule } from './helpers/fake-d1';
 
@@ -65,6 +66,32 @@ function rules(): SqlRule[] {
 
 function envFor() {
   const fake = fakeD1Sql(rules());
+  return {
+    env: {
+      DB: fake.db,
+      CACHE: fakeKv(),
+      FILES: fakeR2(),
+      ASSETS: fakeAssets(),
+      SITE_URL: 'http://localhost',
+    },
+    calls: fake.calls,
+  };
+}
+
+/** 换掉扩展配置 ext:light:config（正文字体档位来自这里，不是 setting） */
+function envWithLightFont(style: number) {
+  const fake = fakeD1Sql([
+    {
+      test: /FROM bbs_kv/,
+      first: (params: readonly unknown[]) =>
+        params[0] === 'ext:light:config'
+          ? { v: JSON.stringify({ body_font_style: style }) }
+          : params[0] === 'extensions'
+            ? null
+            : { v: SETTING },
+    },
+    ...rules().filter((r) => !/FROM bbs_kv/.test(r.test.source)),
+  ]);
   return {
     env: {
       DB: fake.db,
@@ -627,12 +654,10 @@ describe('边缘缓存：SPA 壳 HTML（人类页面导航）', () => {
 
   /* 字体是 font-display: swap：不预载不阻塞首屏文本，弱网下 123KB 与入口 JS 抢带宽得不偿失。
      这里直接执行壳页注入的那段脚本，断言 navigator.connection 各档位的实际行为。 */
-  it('字体预载：正常网络预载中文首片，弱网/省流量跳过', async () => {
-    const html = await (await hit('/', {}, envFor() as never)).res.text();
-    const bootScript = /<script>(window\.__FI_THEME__[\s\S]*?)<\/script>/.exec(html)?.[1] ?? '';
-    expect(bootScript).toContain('window.__FI_THEME__');
+  it('字体预载：仅 1 档（HarmonyOS）预载中文首片；0 档/弱网/省流量/非中文都不预载', async () => {
     const FONT = '/fonts/HarmonyOS_Sans_SC_Medium.subset.v2-00.woff2';
-    const run = (nav: Record<string, unknown>): string[] => {
+    const scriptOf = (html: string) => /<script>(window\.__FI_THEME__[\s\S]*?)<\/script>/.exec(html)?.[1] ?? '';
+    const run = (bootScript: string, nav: Record<string, unknown>): string[] => {
       const appended: string[] = [];
       const doc = {
         documentElement: { lang: '' },
@@ -652,12 +677,22 @@ describe('边缘缓存：SPA 壳 HTML（人类页面导航）', () => {
       );
       return appended;
     };
-    expect(run({ languages: ['zh-CN'] })).toContain(FONT);
-    expect(run({ languages: ['zh-CN'], connection: { effectiveType: '4g' } })).toContain(FONT);
-    expect(run({ languages: ['zh-CN'], connection: { saveData: true } })).not.toContain(FONT);
-    expect(run({ languages: ['zh-CN'], connection: { effectiveType: '3g' } })).not.toContain(FONT);
-    // 非中文界面本来就不预载这套字体
-    expect(run({ languages: ['en-US'] })).not.toContain(FONT);
+    // 0 档（系统默认字体）：正文都不引用这套字体，预载只会白下一片 woff2
+    const off = scriptOf(await (await hit('/', {}, envFor() as never)).res.text());
+    expect(off).toContain('window.__FI_THEME__');
+    expect(run(off, { languages: ['zh-CN'] })).not.toContain(FONT);
+    // 1 档：中文界面正常网络预载，弱网/省流量跳过，非中文不预载
+    const onEnv = envWithLightFont(1);
+    /* 壳页 HTML 的缓存键与路径无关（全站共用一条副本）：换环境前必须清掉，否则拿到上一条 0 档产物 */
+    /* L0 是 isolate 级进程缓存（30s）：上一条 0 档请求已缓存了 light 配置，换环境必须先清 */
+    l0Clear();
+    const onHtml = await (await hit('http://font-1.test/', {}, onEnv as never)).res.text();
+    const on = scriptOf(onHtml);
+    expect(run(on, { languages: ['zh-CN'] })).toContain(FONT);
+    expect(run(on, { languages: ['zh-CN'], connection: { effectiveType: '4g' } })).toContain(FONT);
+    expect(run(on, { languages: ['zh-CN'], connection: { saveData: true } })).not.toContain(FONT);
+    expect(run(on, { languages: ['zh-CN'], connection: { effectiveType: '3g' } })).not.toContain(FONT);
+    expect(run(on, { languages: ['en-US'] })).not.toContain(FONT);
   });
 });
 

@@ -7,7 +7,7 @@
  * 表头列名用中文字面量（新增页约定，与「用户列表」等页的处理一致）。
  */
 import { useState, type ReactNode } from 'react';
-import { useLocation, useSearchParams } from 'react-router';
+import { Navigate, useLocation, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { adjustPoint, getGroups, getPointLogs, getPointUsers, getRegisterCredits, getSetting, putRegisterCredits, putSetting } from '../api';
 import { uiLocale } from '../../lib/api';
@@ -17,7 +17,7 @@ import { useGroupName } from '../../lib/i18n';
 import { useAdminAction } from '../use-action';
 import { POINT_TABS } from '../tabs';
 import { PageTitle, TabBar, Card, Table, Badge, Button, Input, Select, Field, Alert, ErrorState, useHydrateOnce } from '../ui';
-import { BalanceCard, IncomeCard, PaylogCard, RankCard, RulesCard, SellGroupsCard, ToolsCard } from './points-extra';
+import { BalanceCard, PaylogCard, RankCard, RulesCard, SellGroupsCard, ToolsCard } from './points-extra';
 
 const PAGE_SIZE = 20;
 
@@ -47,11 +47,10 @@ function useSetQuery(): [URLSearchParams, (patch: Record<string, string | undefi
   return [sp, set];
 }
 
-function useActiveTab(): 'setting' | 'users' | 'log' | 'income' {
+function useActiveTab(): 'setting' | 'users' | 'log' {
   const { pathname } = useLocation();
   if (pathname.startsWith('/admin/points/users')) return 'users';
   if (pathname.startsWith('/admin/points/logs')) return 'log';
-  if (pathname.startsWith('/admin/points/income')) return 'income';
   return 'setting';
 }
 
@@ -460,11 +459,14 @@ function LogsTab() {
 export function PointsPage() {
   const t = useAdminT();
   const active = useActiveTab();
+  const { pathname } = useLocation();
+  /* 旧入口 /admin/points/income 已并入侧栏「收入」页：重定向，避免书签打开成空白积分设置 */
+  if (pathname.startsWith('/admin/points/income')) return <Navigate to="/admin/income" replace />;
   return (
     <div className="space-y-3">
       <PageTitle>{POINT_TABS.find((x) => x.k === active)?.fallback ?? t('credits_label', '积分')}</PageTitle>
       <PointsTabs />
-      {active === 'users' ? <UsersTab /> : active === 'log' ? <LogsTab /> : active === 'income' ? <IncomeCard /> : <SettingTab />}
+      {active === 'users' ? <UsersTab /> : active === 'log' ? <LogsTab /> : <SettingTab />}
     </div>
   );
 }
