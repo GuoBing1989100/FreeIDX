@@ -127,6 +127,10 @@ interface LightConfig {
   themeMode: 0 | 1 | 2;
   /** 顶栏语言切换按钮 */
   langSwitch: boolean;
+  /** 顶栏「发新帖」按钮 */
+  headerCreateBtn: boolean;
+  /** 顶栏通知铃铛 */
+  headerNoticeIcon: boolean;
 }
 
 /** 出厂默认（等同 api 侧 parseLightConfig({}) 的缺省形态） */
@@ -190,6 +194,8 @@ const LIGHT_DEFAULTS: LightConfig = {
   darkTime2: 7,
   themeMode: 0,
   langSwitch: true,
+  headerCreateBtn: true,
+  headerNoticeIcon: true,
 };
 
 /** 主题配置：优先 bootstrap ext.light；未启用/加载中回落出厂默认 */
@@ -256,7 +262,7 @@ const LIGHT_OFF: LightConfig = {
   navSearchForm: false,
   headerGoldCount: false,
   threadQuickAt: false,
-  langSwitch: false,
+  /* 语言切换 / 发帖 / 通知属于基础可用性，不随主题扩展停用而消失（保持出厂 true） */
 };
 
 /** 主页背景 CSS：userBgSwitch 开启且用户选了非默认背景时返回 background-image 值；

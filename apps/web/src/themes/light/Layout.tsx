@@ -632,33 +632,37 @@ export function Layout({ children }: { children?: ReactNode }) {
                 </div>
               )}
               <div className="ml-auto flex shrink-0 items-center gap-0.5">
-                <Link
-                  to={createTo}
-                  className="mr-1 hidden h-9 items-center justify-center gap-1 rounded-[6px] bg-brand px-3.5 text-sm font-medium text-white transition-colors hover:bg-brand-hover sm:flex"
-                >
-                  <Icon name="edit" className="size-4" /> {t('create_new_thread')}
-                </Link>
+                {light.headerCreateBtn && (
+                  <Link
+                    to={createTo}
+                    className="mr-1 hidden h-9 items-center justify-center gap-1 rounded-[6px] bg-brand px-3.5 text-sm font-medium text-white transition-colors hover:bg-brand-hover sm:flex"
+                  >
+                    <Icon name="edit" className="size-4" /> {t('create_new_thread')}
+                  </Link>
+                )}
                 {light.darkMode && light.themeMode === 0 && <ThemeSwitch />}
                 {light.langSwitch && <LangSwitch />}
                 {me ? (
                   <>
-                    <Link
-                      to="/me?s=notices"
-                      className="relative flex size-10 items-center justify-center text-ink-soft transition-colors hover:text-brand"
-                      aria-label={
-                        (me.unreadNotices ?? 0) > 0
-                          ? t('message_unread_count', { count: me.unreadNotices ?? 0 })
-                          : t('messages_short')
-                      }
-                      title={t('messages_short')}
-                    >
-                      <Icon name="bell" className="size-[18px]" />
-                      {(me.unreadNotices ?? 0) > 0 && (
-                        <span className="absolute right-0.5 top-0.5 min-w-4 rounded-full bg-destructive px-1 text-center text-[11px] font-medium leading-4 text-white tabular-nums">
-                          {(me.unreadNotices ?? 0) > 99 ? '99+' : me.unreadNotices}
-                        </span>
-                      )}
-                    </Link>
+                    {light.headerNoticeIcon && (
+                      <Link
+                        to="/me?s=notices"
+                        className="relative flex size-10 items-center justify-center text-ink-soft transition-colors hover:text-brand"
+                        aria-label={
+                          (me.unreadNotices ?? 0) > 0
+                            ? t('message_unread_count', { count: me.unreadNotices ?? 0 })
+                            : t('messages_short')
+                        }
+                        title={t('messages_short')}
+                      >
+                        <Icon name="bell" className="size-[18px]" />
+                        {(me.unreadNotices ?? 0) > 0 && (
+                          <span className="absolute right-0.5 top-0.5 min-w-4 rounded-full bg-destructive px-1 text-center text-[11px] font-medium leading-4 text-white tabular-nums">
+                            {(me.unreadNotices ?? 0) > 99 ? '99+' : me.unreadNotices}
+                          </span>
+                        )}
+                      </Link>
+                    )}
                     <UserMenu />
                   </>
                 ) : (
@@ -701,27 +705,31 @@ export function Layout({ children }: { children?: ReactNode }) {
               <div className="min-w-0 flex-1">
                 <SearchForm kw={kw} setKw={setKw} onSearch={doSearch} pill />
               </div>
-              <Link
-                to="/me?s=notices"
-                className="relative flex size-9 shrink-0 items-center justify-center text-ink-soft"
-                aria-label={t('messages_short')}
-                title={t('messages_short')}
-              >
-                <Icon name="bell" className="size-5" />
-                {(me?.unreadNotices ?? 0) > 0 && (
-                  <span className="absolute right-0 top-0 min-w-4 rounded-full bg-destructive px-1 text-center text-[11px] font-medium leading-4 text-white tabular-nums">
-                    {(me?.unreadNotices ?? 0) > 99 ? '99+' : me?.unreadNotices}
-                  </span>
-                )}
-              </Link>
-              <Link
-                to={createTo}
-                className="flex size-9 shrink-0 items-center justify-center text-brand"
-                aria-label={t('create_new_thread')}
-                title={t('create_new_thread')}
-              >
-                <Icon name="plus_circle" className="size-[22px]" />
-              </Link>
+              {light.headerNoticeIcon && (
+                <Link
+                  to="/me?s=notices"
+                  className="relative flex size-9 shrink-0 items-center justify-center text-ink-soft"
+                  aria-label={t('messages_short')}
+                  title={t('messages_short')}
+                >
+                  <Icon name="bell" className="size-5" />
+                  {(me?.unreadNotices ?? 0) > 0 && (
+                    <span className="absolute right-0 top-0 min-w-4 rounded-full bg-destructive px-1 text-center text-[11px] font-medium leading-4 text-white tabular-nums">
+                      {(me?.unreadNotices ?? 0) > 99 ? '99+' : me?.unreadNotices}
+                    </span>
+                  )}
+                </Link>
+              )}
+              {light.headerCreateBtn && (
+                <Link
+                  to={createTo}
+                  className="flex size-9 shrink-0 items-center justify-center text-brand"
+                  aria-label={t('create_new_thread')}
+                  title={t('create_new_thread')}
+                >
+                  <Icon name="plus_circle" className="size-[22px]" />
+                </Link>
+              )}
             </div>
             {/* 移动二级行：导航 tabs + 汉堡（.header_nav_2_mobile_menu） */}
             <div className="flex h-[37px] items-center gap-1.5 border-t border-zh-line px-3 lg:hidden">

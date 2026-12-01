@@ -157,6 +157,10 @@ interface LightPayload {
   themeMode: 0 | 1 | 2;
   /** 顶栏语言切换按钮（多语言站才有意义） */
   langSwitch: boolean;
+  /** 顶栏「发新帖」按钮 */
+  headerCreateBtn: boolean;
+  /** 顶栏通知铃铛（含未读红点） */
+  headerNoticeIcon: boolean;
 }
 
 /** 标签样式白名单（对齐 idx_tag 的 badge-* 取值，缺省 primary） */
@@ -304,6 +308,8 @@ export function parseLightConfig(config: Record<string, unknown>): LightPayload 
       return n === 1 ? 1 : n === 2 ? 2 : 0;
     })(),
     langSwitch: on(config.lang_switch, true),
+    headerCreateBtn: on(config.header_create_btn, true),
+    headerNoticeIcon: on(config.header_notice_icon, true),
   };
 }
 
@@ -2056,6 +2062,68 @@ const LIGHT_SCHEMA: ExtSchema = {
         '상단 바의 지구본 아이콘(인터페이스 언어 전환). 단일 언어 사이트는 끌 수 있으며, 방문자 언어는 계속 브라우저에서 자동 판별됩니다.',
         'Icono de globo en la barra superior para cambiar el idioma de la interfaz. Los sitios de un solo idioma pueden ocultarlo; el idioma del visitante seguirá ajustándose al navegador.',
         "Icône de globe dans la barre supérieure pour changer la langue de l'interface. Les sites monolingues peuvent la masquer ; la langue du visiteur reste détectée depuis le navigateur.",
+      ),
+    },
+    {
+      key: 'header_create_btn',
+      type: 'switch',
+      label: L(
+        '顶栏「发新帖」按钮',
+        '頂欄「發新帖」按鈕',
+        'Top Bar "New Thread" Button',
+        'Кнопка «Новая тема» в верхней панели',
+        'ปุ่ม "ตั้งกระทู้ใหม่" บนแถบบน',
+        'Schaltfläche „Neues Thema” in der Kopfzeile',
+        'ヘッダーの「新規スレッド」ボタン',
+        '상단 바 "새 글" 버튼',
+        'Botón «Nuevo tema» de la barra superior',
+        'Bouton « Nouveau sujet » de la barre supérieure',
+      ),
+      onValue: 1,
+      offValue: 0,
+      defaultOn: true,
+      help: L(
+        '顶栏右侧的蓝色「发新帖」按钮。关闭后仍可从版块页或个人中心发帖。',
+        '頂欄右側的藍色「發新帖」按鈕。關閉後仍可從版塊頁或個人中心發帖。',
+        'The blue New Thread button on the right of the top bar. Posting is still possible from a forum page or the user center.',
+        'Синяя кнопка «Новая тема» справа в верхней панели. Создавать темы по-прежнему можно со страницы раздела или из личного кабинета.',
+        'ปุ่ม "ตั้งกระทู้ใหม่" สีฟ้าทางขวาของแถบบน ปิดแล้วยังตั้งกระทู้ได้จากหน้าบอร์ดหรือศูนย์ผู้ใช้',
+        'Die blaue Schaltfläche „Neues Thema” rechts in der Kopfzeile. Beiträge erstellen ist weiterhin über Forenseiten oder das Benutzerzentrum möglich.',
+        'ヘッダー右側の青い「新規スレッド」ボタンです。非表示でもフォーラムページやユーザーセンターから投稿できます。',
+        '상단 바 오른쪽의 파란 "새 글" 버튼. 숨겨도 게시판 페이지나 사용자 센터에서 글을 쓸 수 있습니다.',
+        'El botón azul «Nuevo tema» a la derecha de la barra superior. Aunque se oculte, se puede publicar desde un foro o el centro de usuario.',
+        'Le bouton bleu « Nouveau sujet » à droite de la barre supérieure. La publication reste possible depuis un forum ou l’espace utilisateur.',
+      ),
+    },
+    {
+      key: 'header_notice_icon',
+      type: 'switch',
+      label: L(
+        '顶栏通知铃铛',
+        '頂欄通知鈴鐺',
+        'Top Bar Notification Bell',
+        'Колокольчик уведомлений в верхней панели',
+        'กระดิ่งแจ้งเตือนบนแถบบน',
+        'Benachrichtigungsglocke in der Kopfzeile',
+        'ヘッダーの通知ベル',
+        '상단 바 알림 종',
+        'Campana de notificaciones de la barra superior',
+        'Cloche de notifications de la barre supérieure',
+      ),
+      onValue: 1,
+      offValue: 0,
+      defaultOn: true,
+      help: L(
+        '顶栏右侧的通知铃铛（含未读数红点）。关闭后通知仍可在个人中心查看。',
+        '頂欄右側的通知鈴鐺（含未讀數紅點）。關閉後通知仍可在個人中心查看。',
+        'The notification bell on the right of the top bar, including the unread badge. Notifications stay available in the user center.',
+        'Колокольчик справа в верхней панели (со счётчиком непрочитанных). Уведомления остаются доступны в личном кабинете.',
+        'กระดิ่งแจ้งเตือนทางขวาของแถบบน (พร้อมจุดแดงจำนวนที่ยังไม่อ่าน) ปิดแล้วยังดูการแจ้งเตือนได้ในศูนย์ผู้ใช้',
+        'Die Benachrichtigungsglocke rechts in der Kopfzeile inklusive Ungelesen-Zähler. Benachrichtigungen bleiben im Benutzerzentrum verfügbar.',
+        'ヘッダー右側の通知ベル（未読バッジ付き）。非表示でもユーザーセンターで通知を確認できます。',
+        '상단 바 오른쪽의 알림 종(읽지 않은 수 배지 포함). 숨겨도 사용자 센터에서 알림을 볼 수 있습니다.',
+        'La campana de notificaciones a la derecha de la barra superior, con el contador de no leídas. Las notificaciones siguen disponibles en el centro de usuario.',
+        'La cloche de notifications à droite de la barre supérieure, avec le compteur de non-lus. Les notifications restent accessibles dans l’espace utilisateur.',
       ),
     },
     {
