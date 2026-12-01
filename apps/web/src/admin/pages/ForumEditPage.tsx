@@ -16,6 +16,7 @@ import { useNavigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { CONTENT_LANGS, CONTENT_LANG_NATIVE_NAMES, FORUM_LANG_UNRESTRICTED, type ContentLang } from '@freeidx/shared';
 import { createForum, getForums, updateForum, uploadForumIcon, deleteForumIcon } from '../api';
+import { buildForumIconDataUrl } from '../logo-payload';
 import type { AccessInput, ForumInput, GroupFullRow } from '../types';
 import { NameI18nModal } from '../NameI18nModal';
 import { useAdminT } from '../t';
@@ -153,13 +154,8 @@ export function ForumEditPage() {
       return;
     }
     try {
-      const data = await new Promise<string>((resolve, reject) => {
-        const fr = new FileReader();
-        fr.onload = () => resolve(String(fr.result));
-        fr.onerror = () => reject(new Error(t('forum_icon_read_err', '图片读取失败')));
-        fr.readAsDataURL(file);
-      });
-      const d = await uploadForumIcon(routeFid, data);
+      /* 上传前缩到 96px：前台只按 17px 显示，原图直传等于给每个版块背一张 1100px 大图 */
+      const d = await uploadForumIcon(routeFid, await buildForumIconDataUrl(file));
       setIconUrl(d.icon_url);
       setIconNotice('');
     } catch (e) {

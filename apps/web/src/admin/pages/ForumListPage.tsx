@@ -21,6 +21,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { CONTENT_LANG_NATIVE_NAMES, FORUM_LANG_UNRESTRICTED, type ContentLang } from '@freeidx/shared';
 import { deleteForum, getForums, updateForum, createForum, uploadForumIcon } from '../api';
+import { buildForumIconDataUrl } from '../logo-payload';
 import type { AdminForumRow, ForumInput } from '../types';
 import { useAdminT } from '../t';
 import { useBatchAction } from '../use-action';
@@ -192,13 +193,8 @@ export function ForumListPage() {
       return;
     }
     try {
-      const data = await new Promise<string>((resolve, reject) => {
-        const fr = new FileReader();
-        fr.onload = () => resolve(String(fr.result));
-        fr.onerror = () => reject(new Error(t('admin_image_read_failed', '图片读取失败')));
-        fr.readAsDataURL(file);
-      });
-      const d = await uploadForumIcon(r.fid, data);
+      /* 同上：先缩到 96px 再传（前台显示 17px） */
+      const d = await uploadForumIcon(r.fid, await buildForumIconDataUrl(file));
       setNotice('');
       setRows((prev) => prev.map((x) => (x.fid === r.fid ? { ...x, icon_url: d.icon_url } : x)));
     } catch (e) {

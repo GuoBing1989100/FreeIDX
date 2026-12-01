@@ -56,3 +56,39 @@ export async function buildLogoDataUrl(file: File): Promise<string> {
     return readAsDataUrl(file);
   }
 }
+
+/**
+ * 版块图标上传载荷：等比缩到最长边 96px（前台实际显示 17px，2× 屏 34px，96 足够锐）。
+ *
+ * 线上实测：一张 1100px 的 /files/forum/1.jpg 有 36KB，而它在版块导航里只占 17×17 ——
+ * 首屏每多一个版块就多背一次原图。与 logo 同一套理由，这里单独给一档更小的尺寸。
+ */
+const ICON_MAX_SIDE = 96;
+
+export async function buildForumIconDataUrl(file: File): Promise<string> {
+  if (file.type === 'image/gif' || file.type === 'image/svg+xml') return readAsDataUrl(file);
+  try {
+    const bitmap = await createImageBitmap(file);
+    try {
+      let { width, height } = bitmap;
+      if (Math.max(width, height) <= ICON_MAX_SIDE && file.size <= 12 * 1024) return await readAsDataUrl(file);
+      const scale = Math.min(ICON_MAX_SIDE / Math.max(width, height), 1);
+      width = Math.max(1, Math.round(width * scale));
+      height = Math.max(1, Math.round(height * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('no 2d context');
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(bitmap, 0, 0, width, height);
+      const webp = canvas.toDataURL('image/webp', 0.92);
+      return webp.startsWith('data:image/webp') || webp.startsWith('data:image/png') ? webp : canvas.toDataURL('image/png');
+    } finally {
+      bitmap.close();
+    }
+  } catch {
+    return readAsDataUrl(file);
+  }
+}
