@@ -43,6 +43,8 @@ export interface AdminForumRow {
   icon_url: string;
   /** 版块栏图标显示开关（0029）：1 = 显示（默认），0 = 前台版块栏只显示版块名 */
   icon_show: number;
+  /** 版块名颜色（0038）：#rrggbb；空串 = 未配置（主题默认色） */
+  name_color: string;
   /** 逗号分隔的版主 uid */
   moduids: string;
   seo_title: string;
@@ -104,6 +106,8 @@ export interface ForumInput {
   icon?: number;
   /** 版块栏图标显示开关（0029）：0 = 不显示图标；缺省 = 保持原值（新建按 1） */
   icon_show?: number;
+  /** 版块名颜色（0038）：#rrggbb；''/非法 = 清除（主题默认色）；缺省 = 保持原值 */
+  name_color?: string;
   moduids?: string;
   seo_title?: string;
   /** SEO 标题多语言（0028） */

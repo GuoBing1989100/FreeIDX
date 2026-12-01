@@ -560,6 +560,8 @@ function ThreadRow({
                 >
                   <option value={0}>{t('admin_top_none', '不置顶')}</option>
                   <option value={1}>{tft('top_level_1')}</option>
+                  {/* 0038 起 top=2 = 本版强置：版块内排最前 + 红色「强置」标记，不进首页 */}
+                  <option value={2}>{tft('top_level_2')}</option>
                   {canSiteTop && <option value={3}>{tft('top_level_3')}</option>}
                 </select>
               </label>

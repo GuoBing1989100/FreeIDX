@@ -34,13 +34,27 @@ export interface ThreadPageData {
 
 /** 关键词高亮见 components/Highlight.tsx（与搜索页共用唯一实现） */
 
-/** 置顶徽章（top=3 全站 jb-pink / top∈1..2 本版 jb-yellow） */
+/** 置顶徽章（top=3 全站 jb-pink / top=2 本版强置 jb-red / top=1 本版 jb-yellow） */
 function TopBadge({ top }: { top: number }) {
   const t = useT();
   if (top <= 0) return null;
+  if (top === 3) {
+    return (
+      <Pill jb="jb-pink" title={t('top_level_3')}>
+        {t('top_site_badge')}
+      </Pill>
+    );
+  }
+  if (top === 2) {
+    return (
+      <Pill jb="jb-red" title={t('top_level_2')}>
+        {t('top_strong_badge')}
+      </Pill>
+    );
+  }
   return (
-    <Pill jb={top === 3 ? 'jb-pink' : 'jb-yellow'} title={top === 3 ? t('top_level_3') : t('top_label')}>
-      {top === 3 ? t('top_site_badge') : t('top_label')}
+    <Pill jb="jb-yellow" title={t('top_level_1')}>
+      {t('top_label')}
     </Pill>
   );
 }
@@ -144,7 +158,9 @@ function ForumChip({ th, forum }: { th: ThreadListItem; forum?: ForumNode }) {
       ) : (
         <Icon name="folder" className="size-3.5 shrink-0" />
       )}
-      <span className="max-w-[8rem] truncate">{name}</span>
+      <span className="max-w-[8rem] truncate" style={forum?.nameColor ? { color: forum.nameColor } : undefined}>
+        {name}
+      </span>
     </Link>
   );
 }

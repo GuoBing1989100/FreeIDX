@@ -9,6 +9,7 @@ import {
   GroupId,
   RunLevel,
   effectiveBanScope,
+  normForumColor,
   normNameI18n,
   normalizeForumLang,
   type NavItem,
@@ -56,6 +57,8 @@ export interface ForumRow extends ForumForAccess {
   seo_keywords_i18n: string;
   /** 版块栏图标显示开关（0029）：1 = 显示（默认），0 = 只显示版块名 */
   icon_show: number;
+  /** 版块名颜色（0038）：#rrggbb，空串 = 未配置（主题默认文字色） */
+  name_color: string;
 }
 
 /**
@@ -130,6 +133,8 @@ export async function loadForumlist(cache: Cache, db: D1b): Promise<Record<numbe
       f.seo_keywords_i18n = String(f.seo_keywords_i18n ?? '');
       /* 0029：缺列/空值一律按「显示」处理（历史数据与默认口径一致） */
       f.icon_show = f.icon_show === 0 ? 0 : 1;
+      /* 0038：颜色只放行 #rrggbb（会进前端 style.color），非法值当未配置 */
+      f.name_color = normForumColor(f.name_color);
       out[f.fid] = { ...f, accesson: Number(f.accesson), accesslist: {} };
     }
     for (const a of access.results) {

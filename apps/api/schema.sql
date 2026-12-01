@@ -137,7 +137,8 @@ CREATE TABLE bbs_forum (
   announcement_i18n TEXT NOT NULL DEFAULT '',
   seo_title_i18n TEXT NOT NULL DEFAULT '',
   seo_keywords_i18n TEXT NOT NULL DEFAULT '',
-  icon_show INTEGER NOT NULL DEFAULT 1
+  icon_show INTEGER NOT NULL DEFAULT 1,
+  name_color TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE bbs_forum_access (

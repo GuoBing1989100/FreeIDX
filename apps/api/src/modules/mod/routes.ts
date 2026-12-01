@@ -148,7 +148,8 @@ export function modRoutes(): Hono<ReadEnv> {
     const value = Number(b.value ?? 0);
     // 置顶值域校验（top ∈ {0,1,2,3}）：任意值落库会破坏 top 语义，
     // 且列表快照查询按 `top BETWEEN 1 AND 2` / `= 3` 取数，非法值会让主题从所有列表消失。
-    /* 置顶只有两档：0 取消 / 1 本版置顶 / 3 全站置顶（旧客户端的 2 归一为本版置顶） */
+    /* 置顶三档：0 取消 / 1 本版置顶 / 2 本版强置（版块内排最前）/ 3 全站置顶（首页 + 所有版块）。
+       2 不占首页：服务端首页条件只认 top=3，强置只提升「本版块列表」的排序与视觉权重。 */
     if (action === 'top' && ![0, 1, 2, 3].includes(value)) {
       throw new AppError(Code.VALIDATION_ERROR, t('common.paramError'));
     }
@@ -186,7 +187,7 @@ export function modRoutes(): Hono<ReadEnv> {
       if (!forumAccessMod(ctx, fid, perm)) continue;
 
       if (action === 'top') {
-        const top = value === 2 ? 1 : value;
+        const top = value;
         if (top === 3 && ctx.gid !== GroupId.ADMIN && ctx.gid !== GroupId.SUPER_MOD) continue;
         if (top === Number(thread.top)) continue; // thread_top_change：值未变不动
         stmts.push(
@@ -199,7 +200,7 @@ export function modRoutes(): Hono<ReadEnv> {
         executed.push({ tid, action: 'top' });
         notices.push({
           recvuid: Number(thread.uid),
-          message: noticeModHtml({ action: value === 3 ? 'top3' : value === 1 ? 'top1' : 'top0', tid, subject: String(thread.subject) }, t),
+          message: noticeModHtml({ action: top === 3 ? 'top3' : top === 2 ? 'top2' : top === 1 ? 'top1' : 'top0', tid, subject: String(thread.subject) }, t),
         });
       } else if (action === 'untop') {
         if (Number(thread.top) === 0) continue;

@@ -258,9 +258,9 @@
     "mod_reopen": "Wieder öffnen",
     "mod_select_threads": "Bitte zuerst Themen auswählen",
     "mod_selected": "{count} ausgewählt",
-    "mod_top": "Anpinnen (Stufe 1)",
-    "batch_top_1": "Anpinnen · Forum Stufe 1",
-    "batch_top_2": "Anpinnen · Forum Stufe 2",
+    "mod_top": "Anheften (dieses Board)",
+    "batch_top_1": "Anheften · Board",
+    "batch_top_2": "Anheften · hervorgehoben",
     "batch_top_3": "Anpinnen · siteweit",
     "batch_undigest": "Digest entfernen",
     "batch_digest_1": "Digest · Stufe 1 ({days} Tage)",
@@ -495,8 +495,8 @@
     "top_label": "Angeheftet",
     "top_site_badge": "Siteweit",
     "admin_menu_income": "Einnahmen",
-    "top_level_1": "Im Forum anheften (1)",
-    "top_level_2": "Im Forum anheften (2)",
+    "top_level_1": "Im Board anheften",
+    "top_level_2": "Hervorheben (ganz oben)",
     "top_level_3": "Siteweit anheften (Startseite + alle Foren)",
     "top_manage": "Anpinn-Verwaltung",
     "total_rank": "Gesamtrang",
@@ -588,7 +588,9 @@
     "hide_locked_title": "Antworten Sie, um diesen Inhalt zu sehen",
     "hide_locked_btn": "Antworten",
     "code_copy": "Kopieren",
-    "code_copied": "Kopiert"
+    "code_copied": "Kopiert",
+    "top_hint_forum_strong": "Ganz oben im Board mit rotem Tag; nicht auf der Startseite",
+    "top_strong_badge": "Top"
   },
   "admin": {
     "site_text_i18n_title": "{field} in mehreren Sprachen",
@@ -1362,6 +1364,9 @@
     "setting_reply_same_interval_hint": "Mindestsekunden zwischen aufeinanderfolgenden Antworten desselben Nutzers im selben Thema; 0 = unbegrenzt; Standard 10",
     "user_title_label": "Titel",
     "user_title_hint": "Wird unter dem Gruppen-Badge auf Nutzerkarten angezeigt, für alle sichtbar; leer = ausgeblendet (4–8 Zeichen empfohlen)",
-    "user_title_placeholder": "z. B. Uploader / Veteran / Early"
+    "user_title_placeholder": "z. B. Uploader / Veteran / Early",
+    "forum_name_color": "Namensfarbe",
+    "forum_name_color_hint": "Nur die Anzeigefarbe des Boardnamens; leer = Theme-Standard",
+    "forum_name_color_clear": "Farbe löschen"
   }
 }

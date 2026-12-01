@@ -119,8 +119,10 @@ describe('版块管理 CRUD（T3-5）', () => {
     expect((await jsonOf(res)).code).toBe(Code.OK);
     const ins = calls.find((c) => /INSERT INTO bbs_forum \(name/.test(c.sql));
     expect(ins?.sql).toContain('icon_show');
-    // 绑定顺序：… seo_keywords_i18n, icon_show, create_date
-    expect(ins?.params?.at(-2)).toBe(1);
+    // 绑定顺序：… seo_keywords_i18n, icon_show, name_color, create_date
+    expect(ins?.params?.at(-3)).toBe(1);
+    // 0038：未提交名称颜色 → 空串（= 主题默认色）
+    expect(ins?.params?.at(-2)).toBe('');
   });
 
   it('POST：空版块名 → VALIDATION_ERROR', async () => {
@@ -184,6 +186,28 @@ describe('版块管理 CRUD（T3-5）', () => {
     const upd = calls.find((c) => /UPDATE bbs_forum SET/.test(c.sql));
     expect(upd?.sql).toBe('UPDATE bbs_forum SET icon_show=? WHERE fid=?');
     expect(upd?.params).toEqual([0, 8]);
+  });
+
+  it('PUT：名称颜色只接受 #rrggbb（0038，非法值落空串）', async () => {
+    const { env, calls } = makeEnv();
+    const res = await app.request(
+      '/api/admin/forums/8',
+      { method: 'PUT', headers: writeHeaders(await token()), body: JSON.stringify({ name_color: '#FF5E7F' }) },
+      env as never,
+    );
+    expect((await jsonOf(res)).code).toBe(Code.OK);
+    const upd = calls.find((c) => /UPDATE bbs_forum SET/.test(c.sql));
+    expect(upd?.sql).toBe('UPDATE bbs_forum SET name_color=? WHERE fid=?');
+    expect(upd?.params).toEqual(['#ff5e7f', 8]);
+
+    const { env: env2, calls: calls2 } = makeEnv();
+    const res2 = await app.request(
+      '/api/admin/forums/8',
+      { method: 'PUT', headers: writeHeaders(await token()), body: JSON.stringify({ name_color: 'red;background:url(x)' }) },
+      env2 as never,
+    );
+    expect((await jsonOf(res2)).code).toBe(Code.OK);
+    expect(calls2.find((c) => /UPDATE bbs_forum SET/.test(c.sql))?.params).toEqual(['', 8]);
   });
 
   it('PUT：空对象且不带 access → VALIDATION_ERROR（不产生 UPDATE）', async () => {

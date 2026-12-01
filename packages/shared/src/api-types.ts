@@ -58,6 +58,9 @@ export interface ForumNode {
   iconUrl?: string;
   /** 版块栏图标显示开关（0029）：0 = 前台版块栏只显示版块名、不渲染图标；缺省/1 = 显示 */
   iconShow?: number;
+  /** 版块名颜色（0038）：#rrggbb；缺省/空 = 未配置，用主题默认文字色。
+   *  只影响「名称的展示颜色」（版块栏 / 版块页标题 / 列表版块标签 / 发现页网格）。 */
+  nameColor?: string;
   /** 版块公告（公告卡/绿底 alert）。bootstrap 只下发这个单值；
    *  公告多语言（0028）由版块页自己的 GET /api/forums/:fid/threads 随 forum 对象下发。 */
   announcement?: string;

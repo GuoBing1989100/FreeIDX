@@ -258,9 +258,9 @@
     "mod_reopen": "Reopen",
     "mod_select_threads": "Please select threads first",
     "mod_selected": "{count} selected",
-    "mod_top": "Pin (level 1)",
-    "batch_top_1": "Pin · forum level 1",
-    "batch_top_2": "Pin · forum level 2",
+    "mod_top": "Sticky (this board)",
+    "batch_top_1": "Sticky · board",
+    "batch_top_2": "Sticky · board (highlighted)",
     "batch_top_3": "Pin · site-wide",
     "batch_undigest": "Remove digest",
     "batch_digest_1": "Digest · level 1 ({days} days)",
@@ -495,8 +495,8 @@
     "top_label": "Pinned",
     "top_site_badge": "Site-wide",
     "admin_menu_income": "Paid income",
-    "top_level_1": "Sticky in board (level 1)",
-    "top_level_2": "Sticky in board (level 2)",
+    "top_level_1": "Sticky in board",
+    "top_level_2": "Highlight sticky (top of board)",
     "top_level_3": "Sticky site-wide (home + all boards)",
     "top_manage": "Pin management",
     "total_rank": "Total Rank",
@@ -588,7 +588,9 @@
     "hide_locked_title": "Reply to this thread to view this content",
     "hide_locked_btn": "Reply now",
     "code_copy": "Copy",
-    "code_copied": "Copied"
+    "code_copied": "Copied",
+    "top_hint_forum_strong": "First in this board with a red tag; never on home",
+    "top_strong_badge": "Top"
   },
   "admin": {
     "site_text_i18n_title": "{field} translations",
@@ -1362,6 +1364,9 @@
     "setting_reply_same_interval_hint": "Minimum seconds between two consecutive replies by the same user in the same thread; 0 = unlimited; default 10",
     "user_title_label": "Title",
     "user_title_hint": "Shown under the group badge on user cards, visible to all visitors; leave blank to hide, 4–8 characters recommended",
-    "user_title_placeholder": "e.g. Uploader / Veteran / Early Bird"
+    "user_title_placeholder": "e.g. Uploader / Veteran / Early Bird",
+    "forum_name_color": "Name colour",
+    "forum_name_color_hint": "Only the displayed colour of the board name; empty = theme default",
+    "forum_name_color_clear": "Clear colour"
   }
 }

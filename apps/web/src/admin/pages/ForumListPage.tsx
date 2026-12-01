@@ -29,6 +29,7 @@ import { useAuth } from '../../store/auth';
 import { Alert, Button, Card, ConfirmModal, ErrorState, Input, PageTitle, Select, Switch, cx } from '../ui';
 import { NameI18nModal } from '../NameI18nModal';
 import { Icon } from '../../components/icons';
+import { normForumColor } from '@freeidx/shared';
 
 /** 提交口径 = 服务端 PUT 的标量字段集（不带 access） */
 function scalarInput(r: AdminForumRow): ForumInput {
@@ -42,6 +43,8 @@ function scalarInput(r: AdminForumRow): ForumInput {
     icon: r.icon,
     /* 0029：版块栏图标显示开关（逐版块独立，1=显示 / 0=只显示版块名） */
     icon_show: r.icon_show,
+    /* 0038：版块名颜色（逐版块独立，#rrggbb，空 = 主题默认色） */
+    name_color: r.name_color,
     moduids: r.moduids,
     seo_title: r.seo_title,
     seo_keywords: r.seo_keywords,
@@ -60,7 +63,7 @@ const DIFF_KEYS: (keyof ForumInput)[] = [
   'name', 'name_i18n', 'rank',
   'brief', 'brief_i18n',
   'announcement', 'announcement_i18n',
-  'accesson', 'orderby', 'icon', 'icon_show', 'moduids',
+  'accesson', 'orderby', 'icon', 'icon_show', 'name_color', 'moduids',
   'seo_title', 'seo_title_i18n',
   'seo_keywords', 'seo_keywords_i18n',
   'parent_fid', 'lang',
@@ -102,6 +105,7 @@ function BLANK_FORUM(): AdminForumRow {
     orderby: 0,
     icon: 0,
     icon_show: 1,
+    name_color: '',
     icon_file: '',
     icon_time: 0,
     icon_url: '',
@@ -305,7 +309,7 @@ export function ForumListPage() {
 
       <Card>
         <div className="overflow-x-auto">
-          <table className="adm-table w-full min-w-[1160px] text-base">
+          <table className="adm-table w-full min-w-[1272px] text-base">
             <thead>
               <tr>
                 <th scope="col" className="whitespace-nowrap text-left font-medium">{t('forum_name', '名称')}</th>
@@ -316,6 +320,7 @@ export function ForumListPage() {
                 <th scope="col" className="w-[72px] whitespace-nowrap font-medium">{t('forum_icon', '图标')}</th>
                 <th scope="col" className="w-[170px] whitespace-nowrap font-medium">{t('admin_upload_icon', '上传图标')}</th>
                 <th scope="col" className="w-[100px] whitespace-nowrap font-medium">{t('forum_icon_show', '图标显示')}</th>
+                <th scope="col" className="w-[112px] whitespace-nowrap font-medium">{t('forum_name_color', '名称颜色')}</th>
                 <th scope="col" className="w-[100px] whitespace-nowrap font-medium">{t('forum_rank', '排序')}</th>
                 <th scope="col" className="w-[100px] whitespace-nowrap text-center font-medium">{t('forum_edit', '编辑')}</th>
                 <th scope="col" className="w-[100px] whitespace-nowrap text-center font-medium">{t('forum_delete', '删除')}</th>
@@ -417,6 +422,28 @@ export function ForumListPage() {
                         onChange={(v) => patch(r.fid, { icon_show: v ? 1 : 0 })}
                         title={t('forum_icon_show_hint', '控制首页版块栏是否显示该版块图标')}
                       />
+                    </td>
+                    {/* 版块名颜色（0038）：原生取色器 + 清空；只影响名称文字色（版块栏/版块页标题/列表版块标签） */}
+                    <td>
+                      <div className="flex items-center justify-center gap-1">
+                        <input
+                          type="color"
+                          className="size-6 cursor-pointer rounded border border-line bg-card p-0"
+                          value={normForumColor(r.name_color) || '#2997f7'}
+                          aria-label={t('forum_name_color', '名称颜色')}
+                          title={t('forum_name_color_hint', '只改版块名的展示颜色；留空 = 主题默认色')}
+                          onChange={(e) => patch(r.fid, { name_color: e.target.value })}
+                        />
+                        <button
+                          type="button"
+                          className="rounded px-1 text-xs text-muted-2 transition-colors hover:text-ink"
+                          disabled={!normForumColor(r.name_color)}
+                          onClick={() => patch(r.fid, { name_color: '' })}
+                          title={t('forum_name_color_clear', '清除颜色')}
+                        >
+                          ✕
+                        </button>
+                      </div>
                     </td>
                     <td>
                       <Input type="number" className="w-[80px]" value={String(r.rank)} onChange={(e) => patch(r.fid, { rank: Number(e.target.value || 0) })} />

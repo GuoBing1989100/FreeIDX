@@ -258,9 +258,9 @@
     "mod_reopen": "Rouvrir",
     "mod_select_threads": "Veuillez d'abord sélectionner des sujets",
     "mod_selected": "{count} sélectionné(s)",
-    "mod_top": "Épingler (niveau 1)",
-    "batch_top_1": "Épingler · forum niveau 1",
-    "batch_top_2": "Épingler · forum niveau 2",
+    "mod_top": "Épingler (ce forum)",
+    "batch_top_1": "Épingler · forum",
+    "batch_top_2": "Épingler · en avant",
     "batch_top_3": "Épingler · tout le site",
     "batch_undigest": "Retirer le digest",
     "batch_digest_1": "Digest · niveau 1 ({days} j)",
@@ -495,8 +495,8 @@
     "top_label": "Épinglé",
     "top_site_badge": "Tout le site",
     "admin_menu_income": "Revenus",
-    "top_level_1": "Épingler dans le forum (niveau 1)",
-    "top_level_2": "Épingler dans le forum (niveau 2)",
+    "top_level_1": "Épingler dans le forum",
+    "top_level_2": "Épingler en avant (en tête)",
     "top_level_3": "Épingler sur tout le site (accueil + tous les forums)",
     "top_manage": "Gestion des épinglés",
     "total_rank": "Classement général",
@@ -588,7 +588,9 @@
     "hide_locked_title": "Répondez pour voir ce contenu",
     "hide_locked_btn": "Répondre",
     "code_copy": "Copier",
-    "code_copied": "Copié"
+    "code_copied": "Copié",
+    "top_hint_forum_strong": "En tête du forum avec badge rouge ; jamais sur l’accueil",
+    "top_strong_badge": "Top"
   },
   "admin": {
     "site_text_i18n_title": "{field} en plusieurs langues",
@@ -1362,6 +1364,9 @@
     "setting_reply_same_interval_hint": "Secondes minimales entre réponses consécutives du même utilisateur dans le même sujet ; 0 = illimité ; défaut 10",
     "user_title_label": "Titre",
     "user_title_hint": "Affiché sous le badge de groupe des cartes utilisateur, visible par tous ; vide = masqué (4–8 caractères conseillés)",
-    "user_title_placeholder": "ex. Ressources / Vétéran / Pionnier"
+    "user_title_placeholder": "ex. Ressources / Vétéran / Pionnier",
+    "forum_name_color": "Couleur du nom",
+    "forum_name_color_hint": "Uniquement la couleur affichée du nom ; vide = couleur du thème",
+    "forum_name_color_clear": "Effacer la couleur"
   }
 }

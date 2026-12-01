@@ -120,6 +120,9 @@ export function ForumPage() {
   const node = forumlist.find((f) => f.fid === fid);
   const forum = { ...node, ...q.data?.forum };
   const name = fname({ name: forum.name ?? '', nameI18n: forum.nameI18n });
+  /* 0038：后台给版块配的名称颜色（#rrggbb）；未配置返回 undefined = 走主题默认色 */
+  const colorOf = (f?: { nameColor?: string }): { color: string } | undefined =>
+    f?.nameColor ? { color: f.nameColor } : undefined;
   const brief = localized(forum.brief ?? '', forum.briefI18n);
   const announcement = localized(forum.announcement ?? '', forum.announcementI18n);
   const mods = parseModuids(forum.moduids);
@@ -220,7 +223,7 @@ export function ForumPage() {
                       <Icon name="folder" className="size-5 text-zh-grey" />
                     </span>
                   )}
-                  <span className="min-w-0 truncate font-medium">{name}</span>
+                  <span className="min-w-0 truncate font-medium" style={colorOf(forum)}>{name}</span>
                 </div>
                 <div className="mt-2 text-xs leading-[2] text-zh-grey">{brief || t('no_brief_yet')}</div>
                 <ForumStats forum={forum} />
@@ -255,7 +258,7 @@ export function ForumPage() {
               </span>
             )}
             <div className="min-w-0 flex-1">
-              <h5 className="text-base font-medium">{name}</h5>
+              <h5 className="text-base font-medium" style={colorOf(forum)}>{name}</h5>
               <div className="mt-3 flex flex-wrap gap-x-3 gap-y-2 text-xs">
                 <span>
                   <span className="text-lt-grey">{t('thread_count_label')}</span>

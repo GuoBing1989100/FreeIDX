@@ -339,8 +339,13 @@ function SideNav({ items, ariaLabel, divider = true }: { items: SideNavItem[]; a
             <Icon name="folder" className="size-[18px]" />
           </span>
         ))}
-      {/* 版块名多语言：俄语/德语等较长时换行显示，break-words 兜底超长单词 */}
-      {!collapsed && <span className="min-w-0 flex-1 break-words">{fname(f)}</span>}
+      {/* 版块名多语言：俄语/德语等较长时换行显示，break-words 兜底超长单词；
+          0038：后台给版块配的名称颜色只作用在文字上（图标/底色不受影响） */}
+      {!collapsed && (
+        <span className="min-w-0 flex-1 break-words" style={f.nameColor ? { color: f.nameColor } : undefined}>
+          {fname(f)}
+        </span>
+      )}
     </Link>
   );
   return (

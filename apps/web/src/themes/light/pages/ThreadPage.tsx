@@ -1688,6 +1688,7 @@ export function ThreadPage() {
                 ? ([
                     [0, t('untop_label'), ''],
                     [1, t('top_level_1'), t('top_hint_forum')],
+                    [2, t('top_level_2'), t('top_hint_forum_strong')],
                     [3, t('top_level_3'), t('top_hint_site')],
                   ] as const)
                 : ([

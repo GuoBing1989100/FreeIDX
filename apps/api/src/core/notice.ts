@@ -107,6 +107,7 @@ export function noticeQuoteHtml(
 /** 版务动作文案键（lang 键 notice.mod*） */
 const MOD_TODO_KEY: Record<string, ApiKey> = {
   top1: 'notice.modTop1',
+  top2: 'notice.modTop2',
   top3: 'notice.modTop3',
   top0: 'notice.modTop0',
   close1: 'notice.modClose1',

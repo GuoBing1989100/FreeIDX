@@ -232,6 +232,7 @@ export const API_MESSAGES: Record<string, MsgDict> = {
   'notice.modMoveSuffix': M(' 到 {forum}', ' 到 {forum}', ' to {forum}', ' в {forum}', ' ไปที่ {forum}', ' nach {forum}', '：移動先 {forum}', ' → {forum}', ' a {forum}', ' vers {forum}'),
   'notice.forumWrap': M('【{name}】', '【{name}】', '[{name}]', '[{name}]', '[{name}]', '[{name}]', '【{name}】', '[{name}]', '[{name}]', '[{name}]'),
   'notice.modTop1': M('板块置顶', '板塊置頂', 'pinned in board', 'закрепил в разделе', 'ปักหมุดในบอร์ด', 'im Board gepinnt', '板内ピン留め', '게시판 고정', 'fijado en el foro', 'épinglé dans le forum'),
+  'notice.modTop2': M('本版强置顶', '本版強置頂', 'highlighted at top of board', 'закрепил с выделением в разделе', 'ปักหมุดเด่นในบอร์ด', 'im Board hervorgehoben', '板内強調ピン留め', '게시판 강조 고정', 'destacado en el foro', 'mis en avant dans le forum'),
   'notice.modTop3': M('全站置顶', '全站置頂', 'pinned globally', 'закрепил на сайте', 'ปักหมุดทั้งไซต์', 'global gepinnt', '全サイトピン留め', '전체 고정', 'fijado globalmente', 'épinglé globalement'),
   'notice.modTop0': M('取消置顶', '取消置頂', 'unpinned', 'открепил', 'เลิกปักหมุด', 'Anpinnung aufgehoben', 'ピン留め解除', '고정 해제', 'desfijado', 'désépinglé'),
   'notice.modClose1': M('关闭处理', '關閉處理', 'closed', 'закрыл', 'ปิดกระทู้', 'geschlossen', 'クローズ', '닫음', 'cerrado', 'fermé'),

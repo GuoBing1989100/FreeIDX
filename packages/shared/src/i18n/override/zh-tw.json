@@ -258,9 +258,9 @@
     "mod_reopen": "重新開啟",
     "mod_select_threads": "請先選擇主題",
     "mod_selected": "已選 {count} 項",
-    "mod_top": "置頂（本版一級）",
-    "batch_top_1": "置頂 · 本版一級",
-    "batch_top_2": "置頂 · 本版二級",
+    "mod_top": "置頂（本版）",
+    "batch_top_1": "置頂 · 本版",
+    "batch_top_2": "置頂 · 本版強置",
     "batch_top_3": "置頂 · 全站",
     "batch_undigest": "取消精華",
     "batch_digest_1": "精華 · 一級（{days} 天）",
@@ -495,8 +495,8 @@
     "top_label": "置頂",
     "top_site_badge": "全站置頂",
     "admin_menu_income": "付費收入",
-    "top_level_1": "版塊置頂（一級）",
-    "top_level_2": "版塊置頂（二級）",
+    "top_level_1": "版塊置頂",
+    "top_level_2": "版塊強置頂（本版最前）",
     "top_level_3": "全站置頂（首頁與所有版塊前排）",
     "top_manage": "置頂管理",
     "total_rank": "總排行",
@@ -588,7 +588,9 @@
     "hide_locked_title": "此處內容需回覆本帖後可見",
     "hide_locked_btn": "去回覆",
     "code_copy": "複製",
-    "code_copied": "已複製"
+    "code_copied": "已複製",
+    "top_hint_forum_strong": "排在本版塊列表最前，帶紅色「強置」標記；不進首頁",
+    "top_strong_badge": "強置"
   },
   "admin": {
     "site_text_i18n_title": "{field}多語言",
@@ -1362,6 +1364,9 @@
     "setting_reply_same_interval_hint": "同一使用者於同一主題連續回覆的最短間隔（秒），0 = 不限制；預設 10",
     "user_title_label": "稱號",
     "user_title_hint": "顯示在用戶卡的組名下方，全站訪客可見；留空即不顯示，建議 4~8 個字",
-    "user_title_placeholder": "例如：資源組 / 元老 / 首發"
+    "user_title_placeholder": "例如：資源組 / 元老 / 首發",
+    "forum_name_color": "名稱顏色",
+    "forum_name_color_hint": "只改版塊名的展示顏色（版塊欄 / 版塊頁標題 / 列表版塊標籤）；留空 = 主題預設色",
+    "forum_name_color_clear": "清除顏色"
   }
 }

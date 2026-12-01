@@ -258,9 +258,9 @@
     "mod_reopen": "Reabrir",
     "mod_select_threads": "Selecciona temas primero",
     "mod_selected": "{count} seleccionado(s)",
-    "mod_top": "Fijar (nivel 1)",
-    "batch_top_1": "Fijar · foro nivel 1",
-    "batch_top_2": "Fijar · foro nivel 2",
+    "mod_top": "Fijar (este foro)",
+    "batch_top_1": "Fijar · foro",
+    "batch_top_2": "Fijar · destacado",
     "batch_top_3": "Fijar · todo el sitio",
     "batch_undigest": "Quitar digest",
     "batch_digest_1": "Digest · nivel 1 ({days} días)",
@@ -495,8 +495,8 @@
     "top_label": "Fijado",
     "top_site_badge": "Todo el sitio",
     "admin_menu_income": "Ingresos",
-    "top_level_1": "Fijar en el foro (nivel 1)",
-    "top_level_2": "Fijar en el foro (nivel 2)",
+    "top_level_1": "Fijar en el foro",
+    "top_level_2": "Fijar destacado (primero)",
     "top_level_3": "Fijar en todo el sitio (inicio + todos los foros)",
     "top_manage": "Gestión de fijados",
     "total_rank": "Ranking total",
@@ -588,7 +588,9 @@
     "hide_locked_title": "Responda para ver este contenido",
     "hide_locked_btn": "Responder",
     "code_copy": "Copiar",
-    "code_copied": "Copiado"
+    "code_copied": "Copiado",
+    "top_hint_forum_strong": "Primero del foro con etiqueta roja; no en la portada",
+    "top_strong_badge": "Top"
   },
   "admin": {
     "site_text_i18n_title": "{field} en varios idiomas",
@@ -1362,6 +1364,9 @@
     "setting_reply_same_interval_hint": "Segundos mínimos entre respuestas consecutivas del mismo usuario en el mismo tema; 0 = sin límite; predeterminado 10",
     "user_title_label": "Título",
     "user_title_hint": "Se muestra bajo la insignia de grupo en las tarjetas de usuario, visible para todos; vacío = oculto (4–8 caracteres)",
-    "user_title_placeholder": "ej. Recursos / Veterano / Pionero"
+    "user_title_placeholder": "ej. Recursos / Veterano / Pionero",
+    "forum_name_color": "Color del nombre",
+    "forum_name_color_hint": "Solo el color mostrado del nombre; vacío = color del tema",
+    "forum_name_color_clear": "Borrar color"
   }
 }

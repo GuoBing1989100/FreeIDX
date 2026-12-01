@@ -258,9 +258,9 @@
     "mod_reopen": "再開",
     "mod_select_threads": "先にスレッドを選択してください",
     "mod_selected": "{count} 件選択中",
-    "mod_top": "固定表示（レベル1）",
-    "batch_top_1": "固定 · 板レベル1",
-    "batch_top_2": "固定 · 板レベル2",
+    "mod_top": "固定（板内）",
+    "batch_top_1": "固定 · 板内",
+    "batch_top_2": "固定 · 板内強調",
     "batch_top_3": "固定 · サイト全体",
     "batch_undigest": "ダイジェスト解除",
     "batch_digest_1": "ダイジェスト · レベル1（{days}日）",
@@ -495,8 +495,8 @@
     "top_label": "固定",
     "top_site_badge": "全体固定",
     "admin_menu_income": "有料収入",
-    "top_level_1": "版内固定（レベル1）",
-    "top_level_2": "版内固定（レベル2）",
+    "top_level_1": "板内固定",
+    "top_level_2": "板内強調固定（先頭）",
     "top_level_3": "サイト全体固定（ホーム＋全版）",
     "top_manage": "固定表示管理",
     "total_rank": "総合ランキング",
@@ -589,7 +589,9 @@
     "hide_locked_title": "この内容は返信すると表示されます",
     "hide_locked_btn": "返信する",
     "code_copy": "コピー",
-    "code_copied": "コピーしました"
+    "code_copied": "コピーしました",
+    "top_hint_forum_strong": "板内の先頭に赤いタグ付き。ホームには出ません",
+    "top_strong_badge": "強調"
   },
   "admin": {
     "site_text_i18n_title": "{field}の多言語設定",
@@ -1363,6 +1365,9 @@
     "setting_reply_same_interval_hint": "同一ユーザーが同じスレッドで連続返信する最短秒数。0 = 制限なし、既定 10",
     "user_title_label": "称号",
     "user_title_hint": "ユーザーカードのグループ名の下に表示され、全訪問者に見えます。空欄なら非表示（4〜8文字推奨）",
-    "user_title_placeholder": "例：リソース班 / 古参 / 先行"
+    "user_title_placeholder": "例：リソース班 / 古参 / 先行",
+    "forum_name_color": "名前の色",
+    "forum_name_color_hint": "版塊名の表示色のみ変更。空 = テーマ既定色",
+    "forum_name_color_clear": "色をクリア"
   }
 }

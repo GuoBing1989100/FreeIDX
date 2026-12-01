@@ -258,9 +258,9 @@
     "mod_reopen": "다시 열기",
     "mod_select_threads": "먼저 게시글을 선택하세요",
     "mod_selected": "{count}개 선택됨",
-    "mod_top": "고정 (레벨 1)",
-    "batch_top_1": "상단 고정 · 게시판 1급",
-    "batch_top_2": "상단 고정 · 게시판 2급",
+    "mod_top": "고정(이 게시판)",
+    "batch_top_1": "고정 · 게시판",
+    "batch_top_2": "고정 · 게시판 강조",
     "batch_top_3": "상단 고정 · 전체 사이트",
     "batch_undigest": "다이제스트 해제",
     "batch_digest_1": "다이제스트 · 1급({days}일)",
@@ -495,8 +495,8 @@
     "top_label": "고정",
     "top_site_badge": "전체 고정",
     "admin_menu_income": "유료 수익",
-    "top_level_1": "게시판 상단 고정(1)",
-    "top_level_2": "게시판 상단 고정(2)",
+    "top_level_1": "게시판 상단 고정",
+    "top_level_2": "게시판 강조 고정(맨 위)",
     "top_level_3": "사이트 전체 상단 고정(홈 + 모든 게시판)",
     "top_manage": "고정 관리",
     "total_rank": "전체 순위",
@@ -588,7 +588,9 @@
     "hide_locked_title": "이 내용은 댓글을 남기면 볼 수 있습니다",
     "hide_locked_btn": "댓글 쓰기",
     "code_copy": "복사",
-    "code_copied": "복사됨"
+    "code_copied": "복사됨",
+    "top_hint_forum_strong": "게시판 맨 위에 빨간 표시, 홈에는 안 나옴",
+    "top_strong_badge": "강조"
   },
   "admin": {
     "site_text_i18n_title": "{field} 다국어",
@@ -1362,6 +1364,9 @@
     "setting_reply_same_interval_hint": "같은 사용자가 같은 글에 연속 댓글을 남기는 최소 간격(초), 0 = 제한 없음, 기본 10",
     "user_title_label": "칭호",
     "user_title_hint": "사용자 카드의 그룹명 아래에 표시되며 모든 방문자에게 보입니다. 비우면 표시되지 않음 (4~8자 권장)",
-    "user_title_placeholder": "예: 자료팀 / 원로 / 선발"
+    "user_title_placeholder": "예: 자료팀 / 원로 / 선발",
+    "forum_name_color": "이름 색상",
+    "forum_name_color_hint": "게시판 이름 표시 색상만 변경. 비우면 테마 기본색",
+    "forum_name_color_clear": "색상 지우기"
   }
 }

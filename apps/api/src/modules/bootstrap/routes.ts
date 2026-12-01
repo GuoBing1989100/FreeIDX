@@ -54,6 +54,8 @@ export function bootstrapRoutes(): Hono<ReadEnv> {
         iconUrl: f.icon_url,
         /* 图标显示开关（0029）：0 = 前台版块栏只显示版块名，不渲染图标 */
         iconShow: f.icon_show,
+        /* 版块名颜色（0038）：#rrggbb，空串 = 未配置（前端按主题默认色） */
+        nameColor: f.name_color,
         announcement: f.announcement,
         /* 公告多语言（0028）**不下发**：只有版块页用它，而版块页自己的
            GET /api/forums/:fid/threads 已随 forum 对象带上 announcementI18n
