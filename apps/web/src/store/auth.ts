@@ -5,6 +5,7 @@ import {
   type AnnouncementItem,
   type ForumNode,
   type GroupRow,
+  type NavItem,
   type SiteSetting,
   type UserBrief,
 } from '@freeidx/shared';
@@ -25,10 +26,14 @@ const NAV_SNAPSHOT_KEY = 'freeidx:nav-snapshot';
 const NAV_SNAPSHOT_TTL = 7 * 86400;
 
 interface NavSnapshot {
-  v: 1;
+  /** v2 起带上 setting.nav：顶栏导航配置也在 setting 里，不存快照的话首帧只能拿到版块树，
+   *  于是刷新时顶栏会先渲染「一级版块列表」、bootstrap 回来再跳成后台配置的导航（用户看到的"版面错误"） */
+  v: 1 | 2;
   ts: number;
   forumlist: ForumNode[];
   grouplist: GroupRow[];
+  /** 后台「导航栏设置」的原始项（未过滤 on/sort，判断口径与 setting.nav 完全一致）；缺省 = 老快照 */
+  nav?: NavItem[];
 }
 
 function readNavSnapshot(): NavSnapshot | null {
@@ -36,7 +41,7 @@ function readNavSnapshot(): NavSnapshot | null {
     const raw = localStorage.getItem(NAV_SNAPSHOT_KEY);
     if (!raw) return null;
     const s = JSON.parse(raw) as NavSnapshot;
-    if (s?.v !== 1 || !Array.isArray(s.forumlist) || !Array.isArray(s.grouplist)) return null;
+    if ((s?.v !== 1 && s?.v !== 2) || !Array.isArray(s.forumlist) || !Array.isArray(s.grouplist)) return null;
     const age = Math.floor(Date.now() / 1000) - Number(s.ts ?? 0);
     if (!Number.isFinite(age) || age < 0 || age > NAV_SNAPSHOT_TTL) return null;
     return s;
@@ -46,11 +51,11 @@ function readNavSnapshot(): NavSnapshot | null {
   }
 }
 
-function writeNavSnapshot(forumlist: ForumNode[], grouplist: GroupRow[]): void {
+function writeNavSnapshot(forumlist: ForumNode[], grouplist: GroupRow[], nav?: SiteSetting['nav']): void {
   try {
     localStorage.setItem(
       NAV_SNAPSHOT_KEY,
-      JSON.stringify({ v: 1, ts: Math.floor(Date.now() / 1000), forumlist, grouplist } satisfies NavSnapshot),
+      JSON.stringify({ v: 2, ts: Math.floor(Date.now() / 1000), forumlist, grouplist, nav: nav ?? [] } satisfies NavSnapshot),
     );
   } catch {
     /* 写入失败仅本次会话少一份首帧快照，不影响功能 */
@@ -134,6 +139,8 @@ interface AuthState {
   setting: SiteSetting | null;
   forumlist: ForumNode[];
   grouplist: GroupRow[];
+  /** 首帧导航配置（来自本地快照；bootstrap 返回后以 setting.nav 为准，两者同构） */
+  navSnapshot: NavItem[];
   me: (UserBrief & {
     threads?: number;
     posts?: number;
@@ -202,6 +209,7 @@ export const useAuth = create<AuthState>((set, get) => ({
   /* 首帧即用快照渲染版块导航（bootstrap 返回后覆盖；无快照 → 空数组，与原行为一致） */
   forumlist: navSnapshot?.forumlist ?? [],
   grouplist: navSnapshot?.grouplist ?? [],
+  navSnapshot: navSnapshot?.nav ?? [],
   me: null,
   announcements: [],
   online: 0,
@@ -231,7 +239,7 @@ export const useAuth = create<AuthState>((set, get) => ({
           error: null,
         });
         // 回填版块树快照：下次首帧（含刷新/新开标签）左栏直接出内容，不再等 bootstrap
-        writeNavSnapshot(d.forumlist ?? [], d.grouplist ?? []);
+        writeNavSnapshot(d.forumlist ?? [], d.grouplist ?? [], d.setting?.nav);
         // 回填品牌快照：下次刷新首帧直接是后台上传的 logo / favicon，不再闪内置字标
         writeBrandSnapshot(d.setting ?? {});
       } catch (e) {

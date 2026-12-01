@@ -461,9 +461,10 @@ export function ThreadPage() {
 
   const d = q.data;
   const th = d?.thread;
-  /* 标签页标题：主题加载后覆盖 Layout 基线为「主题标题 - 站点名」 */
+  /* 标签页标题：主题加载后覆盖 Layout 基线为「主题标题 - 站点名」。
+     setting 未到时不写（壳页 SSR 的标题比内置品牌 "FreeIDX" 正确），避免刷新闪一下品牌名 */
   useEffect(() => {
-    if (th?.subject) document.title = `${th.subject} - ${setting?.sitename || 'FreeIDX'}`;
+    if (th?.subject && setting?.sitename) document.title = `${th.subject} - ${setting.sitename}`;
   }, [th?.subject, setting?.sitename]);
   const perms = d?.perms;
   /* 精华有效期提示文案：跟随后台设置（缺省 30/15/7），避免弹窗写死天数与站点实际规则不一致 */

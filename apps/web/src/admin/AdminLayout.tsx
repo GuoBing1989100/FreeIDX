@@ -166,7 +166,10 @@ export function AdminLayout() {
      现在只有「后台页面不存在」这类不属任何侧栏菜单的路径取到 null；SPA 只有一个 document，
      留空会一直空到用户回前台，所以这里为空时退回站点名（§7 记为有意偏离）。 */
   useEffect(() => {
-    document.title = title ?? setting?.sitename ?? '';
+    /* 只有明确知道该写什么才写：setting 未到时保留壳页 SSR 的站点标题，
+       否则会先用空串把标题刷没、再被填回来（刷新时标签页闪一下） */
+    const next = title ?? setting?.sitename ?? '';
+    if (next) document.title = next;
   }, [title, setting?.sitename]);
 
   /* 顶栏图标钮：圆角方钮，hover 浅灰底，图标染墨色 */

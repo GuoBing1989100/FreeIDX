@@ -432,6 +432,9 @@ function UserMenu() {
 export function Layout({ children }: { children?: ReactNode }) {
   /* 站点名称/介绍/描述按当前界面语言取词（标题、页脚、meta） */
   const setting = useLocalizedSetting();
+  /* 首帧导航：setting 未到时用本地快照里的同一份 nav（见 store/auth.ts NavSnapshot v2）。
+     没有它，刷新时顶栏会先按「一级版块」兜底渲染，bootstrap 回来再跳成后台配置的导航。 */
+  const navSnapshot = useAuth((s) => s.navSnapshot);
   const forumlist = useAuth((s) => s.forumlist);
   const me = useAuth((s) => s.me);
   const load = useAuth((s) => s.load);
@@ -498,21 +501,29 @@ export function Layout({ children }: { children?: ReactNode }) {
    * 三方逐字一致，不会出现「首帧是一个标题、JS 就绪后变另一个」。
    */
   /* setting 由 useLocalizedSetting 按 [setting, lang] 记忆化，引用稳定 → 语言切换或配置变更才重算 */
-  const siteTitle = useMemo(() => (setting ? siteTitleOf(setting) : 'FreeIDX'), [setting]);
+  const siteTitle = useMemo(() => (setting ? siteTitleOf(setting) : ''), [setting]);
 
+  /* setting 未到时**不要**写 document.title：壳页（injectShell）已按后台设置 SSR 了
+     「站点名 - 一句话定位」，这里若用内置品牌兜底，就会出现"刷新后标签页先变 FreeIDX、
+     数据回来再变回来"的闪回（与 logo 闪回同一类问题）。没有设置就让服务端那份留着。 */
   useEffect(() => {
-    document.title = siteTitle || 'FreeIDX';
+    if (!siteTitle) return;
+    document.title = siteTitle;
   }, [pathname, siteTitle]);
 
   /* 顶栏导航与一级版块均为派生数据：Layout 在每个页面常驻、路由与 store 变化都会重渲染，
      故按来源引用记忆化；原 topForums 用 filter + some 为 O(版块数²)，改为 Set 查找 O(n)。 */
   /* 「未配置」与「已配置但全部停用」必须分开：前者回退版块列表（默认导航），后者按配置渲染（可能 0 项）。
      若只看过滤后的数量，把唯一一项停用后前台会突然回退成一堆一级版块，与后台所见完全不一致。 */
-  const navConfigured = (setting?.nav?.length ?? 0) > 0;
+  /* 导航项来源：bootstrap 回来后以 setting.nav 为准；未回来时用快照里的 nav。
+    两者都为「未配置（0 项）」才回退一级版块——「未配置」与「已配置但全部停用」仍须分开。 */
+  const navSource = setting ? setting.nav : navSnapshot;
+  const navConfigured = (navSource?.length ?? 0) > 0;
+  /* 一次 bootstrap 都没完成、也没有任何快照：此时既不知道后台导航配置，也不该拿版块名冒充导航 */
+  const navUnknown = !setting && navSnapshot.length === 0;
   const customNav = useMemo(
-    () =>
-      (setting?.nav ?? []).filter((n) => n.on && n.label && n.url).sort((a, b) => a.sort - b.sort),
-    [setting?.nav],
+    () => (navSource ?? []).filter((n) => n.on && n.label && n.url).sort((a, b) => a.sort - b.sort),
+    [navSource],
   );
   /* 二级版块：顶栏/移动二级行/抽屉宫格只显示一级版块（父不可见的子版块回退为一级，避免入口丢失） */
   const topForums = useMemo(() => {
@@ -532,7 +543,9 @@ export function Layout({ children }: { children?: ReactNode }) {
   const rankActive = pathname.startsWith('/rank');
   /* 自定义导航项：label 是默认名称，命中当前语言的 labels 则覆盖（后台「导航栏设置」可配）；
      icon 同样来自后台配置，渲染前按图标集白名单校验（历史数据/改名后的无效名 = 只显示名称） */
-  const forumItems = navConfigured
+  const forumItems = navUnknown
+    ? []
+    : navConfigured
     ? customNav.map((n) => ({
         ...n,
         label: lname(n.label, n.labels),
@@ -600,6 +613,12 @@ export function Layout({ children }: { children?: ReactNode }) {
                 {light.enabled && light.discPage && (
                   <NavItem to="/discovery" label={discLabel} active={discActive} icon="trending_up" />
                 )}
+                {/* 首帧（bootstrap 未回、也无快照）：导航位置放 3 条灰骨架占位。
+                    既不给"版块名冒充导航"的错版，也不让导航区从 0 宽度突然撑开（CLS） */}
+                {navUnknown &&
+                  [0, 1, 2].map((i) => (
+                    <span key={i} className="mx-2 h-4 w-14 shrink-0 animate-pulse rounded bg-lt-soft" aria-hidden="true" />
+                  ))}
                 {forumItems.slice(0, 8).map((f) => (
                   <NavItem
                     key={f.url}
@@ -741,6 +760,10 @@ export function Layout({ children }: { children?: ReactNode }) {
                 {light.enabled && light.discPage && (
                   <NavItem to="/discovery" label={discLabel} active={discActive} compact icon="trending_up" />
                 )}
+                {navUnknown &&
+                  [0, 1].map((i) => (
+                    <span key={i} className="h-4 w-12 shrink-0 animate-pulse rounded bg-lt-soft" aria-hidden="true" />
+                  ))}
                 {forumItems.slice(0, 6).map((f) => (
                   <NavItem
                     key={f.url}
