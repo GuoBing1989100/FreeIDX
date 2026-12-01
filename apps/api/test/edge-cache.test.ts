@@ -11,10 +11,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { app } from '../src/index';
-import { l0Clear } from '../src/core/cache';
 import { API_TTL, bumpListEpoch } from '../src/core/cache/edge';
-import { l0Clear } from '../src/core/cache';
-import { Cache } from '../src/core/cache';
+import { Cache, l0Clear } from '../src/core/cache';
 import { fakeAssets, fakeCaches, fakeD1Sql, fakeKv, fakeR2, type SqlRule } from './helpers/fake-d1';
 
 const SETTING = JSON.stringify({
