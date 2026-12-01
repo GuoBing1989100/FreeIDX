@@ -591,7 +591,12 @@
     "code_copy": "Копировать",
     "code_copied": "Скопировано",
     "top_hint_forum_strong": "Первым в разделе с красной меткой; не на главной",
-    "top_strong_badge": "Топ"
+    "top_strong_badge": "Топ",
+    "forum_locked_kicker": "Только для участников",
+    "forum_locked_desc": "Вы ещё не VIP и не можете войти в этот раздел. Оформите членство, чтобы получить доступ.",
+    "forum_locked_back": "На главную",
+    "forum_locked_vip": "О членстве",
+    "forum_locked_badge": "Участники"
   },
   "admin": {
     "site_text_i18n_title": "«{field}» на других языках",
@@ -1368,6 +1373,8 @@
     "user_title_placeholder": "напр. Ресурсы / Ветеран / Первый",
     "forum_name_color": "Цвет названия",
     "forum_name_color_hint": "Только цвет отображения названия; пусто = цвет темы",
-    "forum_name_color_clear": "Сбросить цвет"
+    "forum_name_color_clear": "Сбросить цвет",
+    "forum_show_locked": "Показывать закрытые",
+    "forum_show_locked_hint": "Вкл.: пользователи без доступа всё равно видят раздел, при входе — страница «только для участников». Выкл.: раздел полностью скрыт"
   }
 }

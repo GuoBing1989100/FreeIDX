@@ -8,6 +8,7 @@ import { ApiError, apiGet, modThreads } from '../../../lib/api';
 import { idParam, posInt } from '../../../lib/params';
 import { useForumName, useLocalizedName, useT } from '../../../lib/i18n';
 import { NotFoundPage } from './NotFoundPage';
+import { ForumLockedPage } from './ForumLockedPage';
 import { Pagination } from '../../../components/Pagination';
 import { plainTitle } from '../../../components/Highlight';
 import { ThreadList, type ThreadPageData } from '../../../components/ThreadList';
@@ -199,6 +200,21 @@ export function ForumPage() {
 
   /* 404 页：版块不存在（后端 NOT_FOUND）→ 整页 404 替代错误行；其余错误原样展示 */
   if (q.isError && q.error instanceof ApiError && q.error.code === Code.NOT_FOUND) return <NotFoundPage />;
+  /* 0039「看得到、进不去」：该版块在版块树里是锁定入口（locked=1），请求被 allowread 拒绝时
+     渲染解释页（会员/权限说明），而不是甩一行红字错误 —— 这里也不依赖 q.data，用树里的名称/图标 */
+  if (node?.locked === 1 && q.isError && q.error instanceof ApiError && q.error.code === Code.NO_PERMISSION) {
+    return (
+      <>
+        <TwoCol left={<HomeSideNav />} aside={null}>
+          <ForumLockedPage
+            name={fname({ name: node.name ?? '', nameI18n: node.nameI18n })}
+            iconUrl={node.iconUrl}
+            color={node.nameColor}
+          />
+        </TwoCol>
+      </>
+    );
+  }
 
   return (
     <>

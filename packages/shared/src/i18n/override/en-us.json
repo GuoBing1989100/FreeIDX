@@ -590,7 +590,12 @@
     "code_copy": "Copy",
     "code_copied": "Copied",
     "top_hint_forum_strong": "First in this board with a red tag; never on home",
-    "top_strong_badge": "Top"
+    "top_strong_badge": "Top",
+    "forum_locked_kicker": "Members only",
+    "forum_locked_desc": "You are not a VIP yet, so you cannot enter this board. Get a membership to access everything here.",
+    "forum_locked_back": "Back to home",
+    "forum_locked_vip": "See membership",
+    "forum_locked_badge": "Members"
   },
   "admin": {
     "site_text_i18n_title": "{field} translations",
@@ -1367,6 +1372,8 @@
     "user_title_placeholder": "e.g. Uploader / Veteran / Early Bird",
     "forum_name_color": "Name colour",
     "forum_name_color_hint": "Only the displayed colour of the board name; empty = theme default",
-    "forum_name_color_clear": "Clear colour"
+    "forum_name_color_clear": "Clear colour",
+    "forum_show_locked": "Show locked",
+    "forum_show_locked_hint": "On: users without access still see it in the board list, and get a \"members only\" page. Off: the board is completely hidden from them"
   }
 }

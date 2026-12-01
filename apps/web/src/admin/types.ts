@@ -45,6 +45,8 @@ export interface AdminForumRow {
   icon_show: number;
   /** 版块名颜色（0038）：#rrggbb；空串 = 未配置（主题默认色） */
   name_color: string;
+  /** 无权限时是否仍显示版块入口（0039）：1 = 显示（点击有「仅会员可见」提示），0 = 不出现 */
+  show_locked: number;
   /** 逗号分隔的版主 uid */
   moduids: string;
   seo_title: string;
@@ -108,6 +110,8 @@ export interface ForumInput {
   icon_show?: number;
   /** 版块名颜色（0038）：#rrggbb；''/非法 = 清除（主题默认色）；缺省 = 保持原值 */
   name_color?: string;
+  /** 0039：无权限也显示入口（1）/ 历史行为（0）；缺省 = 保持原值（新建按 0） */
+  show_locked?: number;
   moduids?: string;
   seo_title?: string;
   /** SEO 标题多语言（0028） */

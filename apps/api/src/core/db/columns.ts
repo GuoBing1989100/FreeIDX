@@ -24,9 +24,10 @@ export const THREAD_DETAIL_COLS = THREAD_LIST_COLS + ',firstpid,mods,userip';
  *  name_i18n 为版块名多语言 JSON（0027：空串 = 未配置，展示回退 name）；
  *  brief_i18n / announcement_i18n / seo_title_i18n / seo_keywords_i18n 为 0028 的四份多语言 JSON（同结构，空串 = 未配置）；
  *  icon_show 为版块栏图标显示开关（0029：1 = 显示，0 = 只显示版块名）；
- *  name_color 为版块名颜色（0038：#rrggbb，空串 = 未配置 → 主题默认色） */
+ *  name_color 为版块名颜色（0038：#rrggbb，空串 = 未配置 → 主题默认色）；
+ *  show_locked 为「无权限也显示入口」开关（0039：1 = 导航里显示锁定入口，0 = 历史行为） */
 export const FORUM_COLS =
-  'fid,name,rank,threads,todayposts,todaythreads,brief,announcement,accesson,orderby,icon,moduids,seo_title,seo_keywords,icon_file,icon_time,thread_check,post_check,edit_check,parent_fid,lang,name_i18n,brief_i18n,announcement_i18n,seo_title_i18n,seo_keywords_i18n,icon_show,name_color';
+  'fid,name,rank,threads,todayposts,todaythreads,brief,announcement,accesson,orderby,icon,moduids,seo_title,seo_keywords,icon_file,icon_time,thread_check,post_check,edit_check,parent_fid,lang,name_i18n,brief_i18n,announcement_i18n,seo_title_i18n,seo_keywords_i18n,icon_show,name_color,show_locked';
 
 /** 详情页回帖：取 fmt 展示 + message 原文（冻结契约 PostItem.message? "仅详情页返回"，供内联编辑初值）；ok 为审核位 */
 export const POST_PAGE_COLS =

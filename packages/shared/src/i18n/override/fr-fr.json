@@ -590,7 +590,12 @@
     "code_copy": "Copier",
     "code_copied": "Copié",
     "top_hint_forum_strong": "En tête du forum avec badge rouge ; jamais sur l’accueil",
-    "top_strong_badge": "Top"
+    "top_strong_badge": "Top",
+    "forum_locked_kicker": "Réservé aux membres",
+    "forum_locked_desc": "Vous n’êtes pas encore VIP : impossible d’entrer dans ce forum. Prenez un abonnement pour accéder à tout son contenu.",
+    "forum_locked_back": "Retour à l’accueil",
+    "forum_locked_vip": "Voir l’abonnement",
+    "forum_locked_badge": "Membres"
   },
   "admin": {
     "site_text_i18n_title": "{field} en plusieurs langues",
@@ -1367,6 +1372,8 @@
     "user_title_placeholder": "ex. Ressources / Vétéran / Pionnier",
     "forum_name_color": "Couleur du nom",
     "forum_name_color_hint": "Uniquement la couleur affichée du nom ; vide = couleur du thème",
-    "forum_name_color_clear": "Effacer la couleur"
+    "forum_name_color_clear": "Effacer la couleur",
+    "forum_show_locked": "Afficher verrouillés",
+    "forum_show_locked_hint": "Oui : visible avec une page « réservé aux membres ». Non : le forum est totalement masqué"
   }
 }

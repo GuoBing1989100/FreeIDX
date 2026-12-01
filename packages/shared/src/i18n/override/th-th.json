@@ -590,7 +590,12 @@
     "code_copy": "คัดลอก",
     "code_copied": "คัดลอกแล้ว",
     "top_hint_forum_strong": "อยู่บนสุดของบอร์ดพร้อมป้ายสีแดง; ไม่ขึ้นหน้าแรก",
-    "top_strong_badge": "เด่น"
+    "top_strong_badge": "เด่น",
+    "forum_locked_kicker": "สำหรับสมาชิกเท่านั้น",
+    "forum_locked_desc": "คุณยังไม่ใช่ VIP จึงเข้าบอร์ดนี้ไม่ได้ สมัครสมาชิกเพื่อเข้าถึงเนื้อหาทั้งหมด",
+    "forum_locked_back": "กลับหน้าแรก",
+    "forum_locked_vip": "ดูสมาชิก",
+    "forum_locked_badge": "สมาชิก"
   },
   "admin": {
     "site_text_i18n_title": "{field} หลายภาษา",
@@ -1367,6 +1372,8 @@
     "user_title_placeholder": "เช่น ทีมทรัพยากร / รุ่นเก่า / ผู้บุกเบิก",
     "forum_name_color": "สีชื่อ",
     "forum_name_color_hint": "เปลี่ยนเฉพาะสีที่แสดงของชื่อบอร์ด; ว่าง = สีเริ่มต้นของธีม",
-    "forum_name_color_clear": "ล้างสี"
+    "forum_name_color_clear": "ล้างสี",
+    "forum_show_locked": "แสดงแบบล็อก",
+    "forum_show_locked_hint": "เปิด: ผู้ใช้ที่ไม่มีสิทธิ์ยังเห็นบอร์ดนี้ และเจอหน้า \"สำหรับสมาชิกเท่านั้น\" ปิด: ซ่อนบอร์ดนี้ทั้งหมด"
   }
 }

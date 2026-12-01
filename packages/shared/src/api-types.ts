@@ -61,6 +61,10 @@ export interface ForumNode {
   /** 版块名颜色（0038）：#rrggbb；缺省/空 = 未配置，用主题默认文字色。
    *  只影响「名称的展示颜色」（版块栏 / 版块页标题 / 列表版块标签 / 发现页网格）。 */
   nameColor?: string;
+  /** 0039「看得到、进不去」：1 = 当前访问者没有读权限，只是导航里的入口占位。
+   *  这种节点不带简介/公告/主题数；点进去由版块页接口返回 NO_PERMISSION，
+   *  前端渲染「仅会员可见」提示页而不是让版块整个消失。缺省/0 = 正常可读版块。 */
+  locked?: number;
   /** 版块公告（公告卡/绿底 alert）。bootstrap 只下发这个单值；
    *  公告多语言（0028）由版块页自己的 GET /api/forums/:fid/threads 随 forum 对象下发。 */
   announcement?: string;

@@ -590,7 +590,12 @@
     "code_copy": "Copiar",
     "code_copied": "Copiado",
     "top_hint_forum_strong": "Primero del foro con etiqueta roja; no en la portada",
-    "top_strong_badge": "Top"
+    "top_strong_badge": "Top",
+    "forum_locked_kicker": "Solo miembros",
+    "forum_locked_desc": "Aún no eres VIP, por lo que no puedes entrar en este foro. Hazte miembro para acceder a todo el contenido.",
+    "forum_locked_back": "Volver al inicio",
+    "forum_locked_vip": "Ver membresía",
+    "forum_locked_badge": "Miembros"
   },
   "admin": {
     "site_text_i18n_title": "{field} en varios idiomas",
@@ -1367,6 +1372,8 @@
     "user_title_placeholder": "ej. Recursos / Veterano / Pionero",
     "forum_name_color": "Color del nombre",
     "forum_name_color_hint": "Solo el color mostrado del nombre; vacío = color del tema",
-    "forum_name_color_clear": "Borrar color"
+    "forum_name_color_clear": "Borrar color",
+    "forum_show_locked": "Mostrar bloqueados",
+    "forum_show_locked_hint": "Sí: quienes no tienen acceso lo ven y reciben un aviso de «solo miembros». No: el foro queda oculto"
   }
 }

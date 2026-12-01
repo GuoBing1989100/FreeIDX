@@ -138,7 +138,8 @@ CREATE TABLE bbs_forum (
   seo_title_i18n TEXT NOT NULL DEFAULT '',
   seo_keywords_i18n TEXT NOT NULL DEFAULT '',
   icon_show INTEGER NOT NULL DEFAULT 1,
-  name_color TEXT NOT NULL DEFAULT ''
+  name_color TEXT NOT NULL DEFAULT '',
+  show_locked INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE bbs_forum_access (

@@ -411,6 +411,61 @@ describe('只读接口集成（T1-4 DoD）', () => {
     expect(calls.some((c) => /FROM bbs_forum ORDER BY rank ASC, fid ASC/.test(c.sql))).toBe(true);
   });
 
+  /* ===== 0039「看得到、进不去」：show_locked ===== */
+  it('GET /api/bootstrap：show_locked=1 的无权限版块只下发入口，元数据清空并标 locked=1', async () => {
+    const rules = baseRules({
+      forum: [
+        { ...FORUM_OPEN, fid: 1 },
+        {
+          ...FORUM_OPEN, fid: 7, name: 'VIP资源获取', rank: 7, accesson: 1,
+          brief: '付费资源', threads: 99, todayposts: 5, announcement: '仅会员', show_locked: 1,
+        },
+      ],
+    });
+    const { env } = envFor(rules);
+    const body = await json(await app.request('/api/bootstrap', {}, env as never));
+    expect(body.code).toBe(Code.OK);
+    const d = body.data as {
+      forumlist: { fid: number; locked: number; brief: string; threads: number; announcement: string }[];
+    };
+    const vip = d.forumlist.find((f) => f.fid === 7);
+    // 入口在：让游客/普通用户看得见这个版块的存在
+    expect(vip).toBeTruthy();
+    expect(vip!.locked).toBe(1);
+    // 但元数据不泄露：简介 / 主题数 / 公告一律空
+    expect(vip!.brief).toBe('');
+    expect(vip!.threads).toBe(0);
+    expect(vip!.announcement).toBe('');
+    // 有权限的版块照旧 locked=0
+    expect(d.forumlist.find((f) => f.fid === 1)!.locked).toBe(0);
+  });
+
+  it('GET /api/bootstrap：show_locked=0（默认）的无权限版块仍然完全不出现', async () => {
+    const rules = baseRules({
+      forum: [
+        { ...FORUM_OPEN, fid: 1 },
+        { ...FORUM_OPEN, fid: 7, name: 'VIP资源获取', rank: 7, accesson: 1 },
+      ],
+    });
+    const { env } = envFor(rules);
+    const body = await json(await app.request('/api/bootstrap', {}, env as never));
+    expect(body.code).toBe(Code.OK);
+    const d = body.data as { forumlist: { fid: number }[] };
+    expect(d.forumlist.map((f) => f.fid)).toEqual([1]);
+  });
+
+  it('GET /api/bootstrap：show_locked=1 但本来就有权限 → 当正常版块下发（locked=0，元数据完整）', async () => {
+    const rules = baseRules({
+      forum: [{ ...FORUM_OPEN, fid: 3, name: '开放版块', show_locked: 1, brief: '有权限', threads: 8 }],
+      access: [],
+    });
+    const { env } = envFor(rules);
+    const body = await json(await app.request('/api/bootstrap', {}, env as never));
+    const d = body.data as { forumlist: { fid: number; locked: number; brief: string }[] };
+    expect(d.forumlist[0]!.locked).toBe(0);
+    expect(d.forumlist[0]!.brief).toBe('有权限');
+  });
+
   it('GET /api/bootstrap：版块绑定语言下发，且 locale 形式归一化为内容语言（0024）', async () => {
     const rules = baseRules({ forum: [{ ...FORUM_OPEN, lang: 'ja-jp' }] });
     const { env } = envFor(rules);

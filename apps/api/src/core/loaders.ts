@@ -59,6 +59,8 @@ export interface ForumRow extends ForumForAccess {
   icon_show: number;
   /** 版块名颜色（0038）：#rrggbb，空串 = 未配置（主题默认文字色） */
   name_color: string;
+  /** 无权限时是否仍显示版块入口（0039）：1 = 显示（点击提示无权限），0 = 历史行为（不出现） */
+  show_locked: number;
 }
 
 /**
@@ -135,6 +137,8 @@ export async function loadForumlist(cache: Cache, db: D1b): Promise<Record<numbe
       f.icon_show = f.icon_show === 0 ? 0 : 1;
       /* 0038：颜色只放行 #rrggbb（会进前端 style.color），非法值当未配置 */
       f.name_color = normForumColor(f.name_color);
+      /* 0039：缺列/空值按「不显示」处理（历史数据零变化） */
+      f.show_locked = f.show_locked === 1 ? 1 : 0;
       out[f.fid] = { ...f, accesson: Number(f.accesson), accesslist: {} };
     }
     for (const a of access.results) {

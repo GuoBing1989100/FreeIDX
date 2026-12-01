@@ -119,10 +119,25 @@ describe('版块管理 CRUD（T3-5）', () => {
     expect((await jsonOf(res)).code).toBe(Code.OK);
     const ins = calls.find((c) => /INSERT INTO bbs_forum \(name/.test(c.sql));
     expect(ins?.sql).toContain('icon_show');
-    // 绑定顺序：… seo_keywords_i18n, icon_show, name_color, create_date
-    expect(ins?.params?.at(-3)).toBe(1);
+    // 绑定顺序：… seo_keywords_i18n, icon_show, name_color, show_locked, create_date
+    expect(ins?.params?.at(-4)).toBe(1);
     // 0038：未提交名称颜色 → 空串（= 主题默认色）
-    expect(ins?.params?.at(-2)).toBe('');
+    expect(ins?.params?.at(-3)).toBe('');
+    // 0039：未提交锁定可见 → 0（历史行为：没权限就不出现）
+    expect(ins?.params?.at(-2)).toBe(0);
+  });
+
+  it('PUT：只提交 show_locked → 只更新该列（0039 逐版块开关）', async () => {
+    const { env, calls } = makeEnv();
+    const res = await app.request(
+      '/api/admin/forums/7',
+      { method: 'PUT', headers: writeHeaders(await token()), body: JSON.stringify({ show_locked: 1 }) },
+      env as never,
+    );
+    expect((await jsonOf(res)).code).toBe(Code.OK);
+    const upd = calls.find((c) => /UPDATE bbs_forum SET/.test(c.sql));
+    expect(upd?.sql).toBe('UPDATE bbs_forum SET show_locked=? WHERE fid=?');
+    expect(upd?.params).toEqual([1, 7]);
   });
 
   it('POST：空版块名 → VALIDATION_ERROR', async () => {

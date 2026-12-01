@@ -591,7 +591,12 @@
     "code_copy": "コピー",
     "code_copied": "コピーしました",
     "top_hint_forum_strong": "板内の先頭に赤いタグ付き。ホームには出ません",
-    "top_strong_badge": "強調"
+    "top_strong_badge": "強調",
+    "forum_locked_kicker": "会員限定",
+    "forum_locked_desc": "あなたはまだ VIP ではないため、この版塊に入れません。会員になるとすべての内容にアクセスできます。",
+    "forum_locked_back": "ホームへ戻る",
+    "forum_locked_vip": "会員について",
+    "forum_locked_badge": "会員"
   },
   "admin": {
     "site_text_i18n_title": "{field}の多言語設定",
@@ -1368,6 +1373,8 @@
     "user_title_placeholder": "例：リソース班 / 古参 / 先行",
     "forum_name_color": "名前の色",
     "forum_name_color_hint": "版塊名の表示色のみ変更。空 = テーマ既定色",
-    "forum_name_color_clear": "色をクリア"
+    "forum_name_color_clear": "色をクリア",
+    "forum_show_locked": "ロック表示",
+    "forum_show_locked_hint": "オン：権限のないユーザーにも一覧に表示され、開くと「会員限定」ページになります。オフ：完全に非表示"
   }
 }

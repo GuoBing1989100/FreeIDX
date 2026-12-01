@@ -590,7 +590,12 @@
     "code_copy": "복사",
     "code_copied": "복사됨",
     "top_hint_forum_strong": "게시판 맨 위에 빨간 표시, 홈에는 안 나옴",
-    "top_strong_badge": "강조"
+    "top_strong_badge": "강조",
+    "forum_locked_kicker": "회원 전용",
+    "forum_locked_desc": "아직 VIP가 아니어서 이 게시판에 들어갈 수 없습니다. 멤버십을 시작하면 모든 내용을 볼 수 있습니다.",
+    "forum_locked_back": "홈으로",
+    "forum_locked_vip": "멤버십 보기",
+    "forum_locked_badge": "회원"
   },
   "admin": {
     "site_text_i18n_title": "{field} 다국어",
@@ -1367,6 +1372,8 @@
     "user_title_placeholder": "예: 자료팀 / 원로 / 선발",
     "forum_name_color": "이름 색상",
     "forum_name_color_hint": "게시판 이름 표시 색상만 변경. 비우면 테마 기본색",
-    "forum_name_color_clear": "색상 지우기"
+    "forum_name_color_clear": "색상 지우기",
+    "forum_show_locked": "잠금 표시",
+    "forum_show_locked_hint": "켜기: 권한 없는 사용자도 목록에 보이고 \"회원 전용\" 안내가 나옵니다. 끄기: 완전히 숨김"
   }
 }

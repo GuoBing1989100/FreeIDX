@@ -346,6 +346,9 @@ function SideNav({ items, ariaLabel, divider = true }: { items: SideNavItem[]; a
           {fname(f)}
         </span>
       )}
+      {/* 0039：无读权限但后台允许显示入口的版块 —— 只多一个小锁，不改成不可点，
+          点进去由版块页给出「仅会员可见」提示（比这里灰掉更容易让人去了解会员） */}
+      {f.locked === 1 && <Icon name="lock" className="size-3.5 shrink-0 text-zh-grey" aria-hidden="true" />}
     </Link>
   );
   return (

@@ -590,7 +590,12 @@
     "code_copy": "复制",
     "code_copied": "已复制",
     "top_hint_forum_strong": "排在本版块列表最前，带红色「强置」标记；不进首页",
-    "top_strong_badge": "强置"
+    "top_strong_badge": "强置",
+    "forum_locked_kicker": "仅会员可见",
+    "forum_locked_desc": "你还不是 VIP，无法进入该版块。开通会员后即可访问这里的全部内容。",
+    "forum_locked_back": "返回首页",
+    "forum_locked_vip": "了解会员",
+    "forum_locked_badge": "仅会员"
   },
   "admin": {
     "site_text_i18n_title": "{field}多语言",
@@ -1367,6 +1372,8 @@
     "user_title_placeholder": "例如：资源组 / 元老 / 首发",
     "forum_name_color": "名称颜色",
     "forum_name_color_hint": "只改版块名的展示颜色（版块栏 / 版块页标题 / 列表版块标签）；留空 = 主题默认色",
-    "forum_name_color_clear": "清除颜色"
+    "forum_name_color_clear": "清除颜色",
+    "forum_show_locked": "锁定可见",
+    "forum_show_locked_hint": "开启后：没有访问权限的用户也能在版块栏看到它，点进去提示「仅会员可见」；关闭则该版块对他们完全隐藏"
   }
 }

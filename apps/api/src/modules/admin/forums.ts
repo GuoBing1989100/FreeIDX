@@ -166,7 +166,7 @@ export function adminForumRoutes(): Hono<ReadEnv> {
     const ts = now();
     const r = await db
       .prepare<{ fid: number }>(
-        'INSERT INTO bbs_forum (name,rank,brief,announcement,accesson,orderby,icon,moduids,seo_title,seo_keywords,parent_fid,lang,name_i18n,brief_i18n,announcement_i18n,seo_title_i18n,seo_keywords_i18n,icon_show,name_color,threads,todayposts,todaythreads,create_date) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,0,0,?) RETURNING fid',
+        'INSERT INTO bbs_forum (name,rank,brief,announcement,accesson,orderby,icon,moduids,seo_title,seo_keywords,parent_fid,lang,name_i18n,brief_i18n,announcement_i18n,seo_title_i18n,seo_keywords_i18n,icon_show,name_color,show_locked,threads,todayposts,todaythreads,create_date) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,0,0,?) RETURNING fid',
       )
       .bind(
         name,
@@ -191,6 +191,8 @@ export function adminForumRoutes(): Hono<ReadEnv> {
         b.icon_show === undefined ? 1 : as01(b.icon_show),
         /* 0038：版块名颜色，未提交/非法一律空串（= 主题默认色） */
         normForumColor(b.name_color),
+        /* 0039：无权限也显示入口；未提交按默认「不显示」（与列默认值一致） */
+        b.show_locked === undefined ? 0 : as01(b.show_locked),
         ts,
       )
       .first<{ fid: number }>();
@@ -250,6 +252,8 @@ export function adminForumRoutes(): Hono<ReadEnv> {
     if ('icon_show' in b) put('icon_show', as01(b.icon_show));
     /* 0038：版块名颜色（携带才写；显式传空串/非法值 = 清除，回退主题默认色） */
     if ('name_color' in b) put('name_color', normForumColor(b.name_color));
+    /* 0039：无权限也显示版块入口（1）/ 历史行为（0） */
+    if ('show_locked' in b) put('show_locked', as01(b.show_locked));
 
     /* 二级版块约束：不得自引用；仅有子版块的版块不能再被设为子版块（否则成三级）；父必须是一级版块 */
     let parentFid = Number(cur.parent_fid ?? 0);

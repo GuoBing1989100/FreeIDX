@@ -210,9 +210,17 @@ export function DiscoveryPage() {
                             {/* 0038：版块名颜色（后台逐版块配） */}
                             <span style={f.nameColor ? { color: f.nameColor } : undefined}>{fname(f)}</span>
                           </Link>
-                          <span className="shrink-0 rounded-full bg-[#303133] px-2 py-0.5 text-[12px] leading-none text-white tabular-nums">
-                            {f.threads}
-                          </span>
+                          {/* 0039：锁定入口（无读权限、后台允许展示）—— 主题数不对外，改挂一个锁角标 */}
+                          {f.locked === 1 ? (
+                            <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-lt-soft px-2 py-0.5 text-[12px] leading-none text-zh-grey">
+                              <Icon name="lock" className="size-3" />
+                              {t('forum_locked_badge')}
+                            </span>
+                          ) : (
+                            <span className="shrink-0 rounded-full bg-[#303133] px-2 py-0.5 text-[12px] leading-none text-white tabular-nums">
+                              {f.threads}
+                            </span>
+                          )}
                           <span className="shrink-0 rounded-full bg-destructive/10 px-2 py-0.5 text-[12px] leading-none text-destructive tabular-nums">
                             {f.todayposts}
                           </span>

@@ -45,6 +45,8 @@ function scalarInput(r: AdminForumRow): ForumInput {
     icon_show: r.icon_show,
     /* 0038：版块名颜色（逐版块独立，#rrggbb，空 = 主题默认色） */
     name_color: r.name_color,
+    /* 0039：无权限也显示版块入口（逐版块独立） */
+    show_locked: r.show_locked,
     moduids: r.moduids,
     seo_title: r.seo_title,
     seo_keywords: r.seo_keywords,
@@ -63,7 +65,7 @@ const DIFF_KEYS: (keyof ForumInput)[] = [
   'name', 'name_i18n', 'rank',
   'brief', 'brief_i18n',
   'announcement', 'announcement_i18n',
-  'accesson', 'orderby', 'icon', 'icon_show', 'name_color', 'moduids',
+  'accesson', 'orderby', 'icon', 'icon_show', 'name_color', 'show_locked', 'moduids',
   'seo_title', 'seo_title_i18n',
   'seo_keywords', 'seo_keywords_i18n',
   'parent_fid', 'lang',
@@ -106,6 +108,7 @@ function BLANK_FORUM(): AdminForumRow {
     icon: 0,
     icon_show: 1,
     name_color: '',
+    show_locked: 0,
     icon_file: '',
     icon_time: 0,
     icon_url: '',
@@ -309,7 +312,7 @@ export function ForumListPage() {
 
       <Card>
         <div className="overflow-x-auto">
-          <table className="adm-table w-full min-w-[1272px] text-base">
+          <table className="adm-table w-full min-w-[1382px] text-base">
             <thead>
               <tr>
                 <th scope="col" className="whitespace-nowrap text-left font-medium">{t('forum_name', '名称')}</th>
@@ -321,6 +324,7 @@ export function ForumListPage() {
                 <th scope="col" className="w-[170px] whitespace-nowrap font-medium">{t('admin_upload_icon', '上传图标')}</th>
                 <th scope="col" className="w-[100px] whitespace-nowrap font-medium">{t('forum_icon_show', '图标显示')}</th>
                 <th scope="col" className="w-[112px] whitespace-nowrap font-medium">{t('forum_name_color', '名称颜色')}</th>
+                <th scope="col" className="w-[110px] whitespace-nowrap font-medium">{t('forum_show_locked', '锁定可见')}</th>
                 <th scope="col" className="w-[100px] whitespace-nowrap font-medium">{t('forum_rank', '排序')}</th>
                 <th scope="col" className="w-[100px] whitespace-nowrap text-center font-medium">{t('forum_edit', '编辑')}</th>
                 <th scope="col" className="w-[100px] whitespace-nowrap text-center font-medium">{t('forum_delete', '删除')}</th>
@@ -421,6 +425,14 @@ export function ForumListPage() {
                         checked={r.icon_show !== 0}
                         onChange={(v) => patch(r.fid, { icon_show: v ? 1 : 0 })}
                         title={t('forum_icon_show_hint', '控制首页版块栏是否显示该版块图标')}
+                      />
+                    </td>
+                    {/* 0039：无权限也显示入口 —— 开=没权限的人也能在导航里看到这个版块，点进去是「仅会员可见」提示页 */}
+                    <td>
+                      <Switch
+                        checked={r.show_locked === 1}
+                        onChange={(v) => patch(r.fid, { show_locked: v ? 1 : 0 })}
+                        title={t('forum_show_locked_hint', '开启后：没有访问权限的用户也能在版块栏看到它，点进去提示「仅会员可见」；关闭则该版块对他们完全隐藏')}
                       />
                     </td>
                     {/* 版块名颜色（0038）：原生取色器 + 清空；只影响名称文字色（版块栏/版块页标题/列表版块标签） */}

@@ -562,7 +562,8 @@ export function Layout({ children }: { children?: ReactNode }) {
         url: `/forum/${f.fid}`,
         sort: f.rank,
         on: 1 as const,
-        icon: undefined as IconName | undefined,
+        /* 0039：锁定入口在顶栏用一个锁图标提示「进不去」（点进去有解释页） */
+        icon: (f.locked === 1 ? 'lock' : undefined) as IconName | undefined,
         iconUrl: undefined as string | undefined,
       }));
   const contact: IconName[] = ['message', 'comment', 'envelope'];

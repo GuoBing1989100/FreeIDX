@@ -590,7 +590,12 @@
     "code_copy": "Kopieren",
     "code_copied": "Kopiert",
     "top_hint_forum_strong": "Ganz oben im Board mit rotem Tag; nicht auf der Startseite",
-    "top_strong_badge": "Top"
+    "top_strong_badge": "Top",
+    "forum_locked_kicker": "Nur für Mitglieder",
+    "forum_locked_desc": "Du bist noch kein VIP und kannst dieses Board nicht betreten. Mit einer Mitgliedschaft erhältst du Zugang.",
+    "forum_locked_back": "Zur Startseite",
+    "forum_locked_vip": "Mitgliedschaft ansehen",
+    "forum_locked_badge": "Mitglieder"
   },
   "admin": {
     "site_text_i18n_title": "{field} in mehreren Sprachen",
@@ -1367,6 +1372,8 @@
     "user_title_placeholder": "z. B. Uploader / Veteran / Early",
     "forum_name_color": "Namensfarbe",
     "forum_name_color_hint": "Nur die Anzeigefarbe des Boardnamens; leer = Theme-Standard",
-    "forum_name_color_clear": "Farbe löschen"
+    "forum_name_color_clear": "Farbe löschen",
+    "forum_show_locked": "Gesperrt anzeigen",
+    "forum_show_locked_hint": "An: Nutzer ohne Zugriff sehen das Board und erhalten eine „Nur für Mitglieder“-Seite. Aus: das Board ist komplett verborgen"
   }
 }

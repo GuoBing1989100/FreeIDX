@@ -590,7 +590,12 @@
     "code_copy": "複製",
     "code_copied": "已複製",
     "top_hint_forum_strong": "排在本版塊列表最前，帶紅色「強置」標記；不進首頁",
-    "top_strong_badge": "強置"
+    "top_strong_badge": "強置",
+    "forum_locked_kicker": "僅會員可見",
+    "forum_locked_desc": "你還不是 VIP，無法進入該版塊。開通會員後即可存取這裡的全部內容。",
+    "forum_locked_back": "返回首頁",
+    "forum_locked_vip": "了解會員",
+    "forum_locked_badge": "僅會員"
   },
   "admin": {
     "site_text_i18n_title": "{field}多語言",
@@ -1367,6 +1372,8 @@
     "user_title_placeholder": "例如：資源組 / 元老 / 首發",
     "forum_name_color": "名稱顏色",
     "forum_name_color_hint": "只改版塊名的展示顏色（版塊欄 / 版塊頁標題 / 列表版塊標籤）；留空 = 主題預設色",
-    "forum_name_color_clear": "清除顏色"
+    "forum_name_color_clear": "清除顏色",
+    "forum_show_locked": "鎖定可見",
+    "forum_show_locked_hint": "開啟後：沒有存取權限的使用者也能在版塊欄看到它，點進去提示「僅會員可見」；關閉則該版塊對他們完全隱藏"
   }
 }
