@@ -21,7 +21,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { CONTENT_LANG_NATIVE_NAMES, FORUM_LANG_UNRESTRICTED, type ContentLang } from '@freeidx/shared';
 import { deleteForum, getForums, updateForum, createForum, uploadForumIcon } from '../api';
-import { buildForumIconDataUrl } from '../logo-payload';
+import { buildForumIconDataUrl, refetchAsDataUrl } from '../logo-payload';
 import type { AdminForumRow, ForumInput } from '../types';
 import { useAdminT } from '../t';
 import { useBatchAction } from '../use-action';
@@ -129,6 +129,8 @@ export function ForumListPage() {
   const [notice, setNotice] = useState('');
   /** 折叠的一级版块 fid（默认全部展开）；驱动子版块显隐 */
   const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
+  /** 一键重建图标进度（null=空闲；必须在任何 early return 之前声明，否则违反 hooks 顺序） */
+  const [rebuilding, setRebuilding] = useState<{ done: number; total: number } | null>(null);
   const toggleCollapsed = (fid: number) =>
     setCollapsed((s) => {
       const n = new Set(s);
@@ -258,6 +260,33 @@ export function ForumListPage() {
     setConfirming(r);
   };
 
+  /**
+   * 一键重建图标：历史版块图标是原图直传（线上实测 1100px / 36KB，前台只显示 17px）。
+   * 这里把每张拉回来重编码到 96px 再覆盖上传，站长不用逐个重传。
+   */
+  const rebuildIcons = async () => {
+    const targets = rows.filter((r) => r.icon_url && r.fid > 0);
+    if (!targets.length) {
+      setNotice(t('admin_icon_rebuild_none', '没有已上传图标的版块，无需重建。'));
+      return;
+    }
+    setNotice('');
+    setRebuilding({ done: 0, total: targets.length });
+    let done = 0;
+    for (const r of targets) {
+      try {
+        const d = await uploadForumIcon(r.fid, await refetchAsDataUrl(r.icon_url));
+        setRows((prev) => prev.map((x) => (x.fid === r.fid ? { ...x, icon_url: d.icon_url } : x)));
+        done += 1;
+      } catch {
+        /* 单张失败不影响其余，最后统一报成功数 */
+      }
+      setRebuilding((p) => (p ? { done: p.done + 1, total: p.total } : p));
+    }
+    setRebuilding(null);
+    setNotice(t('admin_icon_rebuild_done', '已重建 {done}/{total} 个版块图标。', { done, total: targets.length }));
+  };
+
   return (
     <div className="space-y-3">
       <PageTitle>{t('forum_admin', '版块管理')}</PageTitle>
@@ -265,6 +294,13 @@ export function ForumListPage() {
         <Alert tone={batch.flash.tone}>{batch.flash.text}</Alert>
       )}
       {notice && <Alert tone="warn">{notice}</Alert>}
+      <div className="flex justify-end">
+        <Button variant="default" onClick={rebuildIcons} disabled={!!rebuilding}>
+          {rebuilding
+            ? t('admin_icon_rebuild_running', '正在重建 {done}/{total}…', { done: rebuilding.done, total: rebuilding.total })
+            : t('admin_icon_rebuild', '重建图标（压缩）')}
+        </Button>
+      </div>
       {!q.isPending && rows.length === 0 && <Card>{t('admin_no_forum_create', '还没有版块，点下方「[+]增加一行」建一个。')}</Card>}
 
       <Card>

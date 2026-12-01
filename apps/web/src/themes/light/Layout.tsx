@@ -572,6 +572,8 @@ export function Layout({ children }: { children?: ReactNode }) {
     <div
       className={cx(
         'theme-zh flex min-h-dvh flex-col bg-background text-foreground',
+        /* 0=系统默认（不下载中文品牌字体）  1=鸿蒙 HarmonyOS Sans  2=得意黑 */
+        light.bodyFontStyle === 1 && 'font-harmony',
         light.bodyFontStyle === 2 && 'font-smiley',
       )}
     >

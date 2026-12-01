@@ -48,8 +48,15 @@
   --font-app: 'Microsoft YaHei', 'PingFang SC', 'Helvetica Neue', Helvetica, 微软雅黑, 华文细黑, STHeiti, sans-serif;
 }
 
-/* 中文界面（zh-cn / zh-tw）：HarmonyOS Sans SC 优先，回退微软雅黑（body_font_style=1） */
-html[lang^='zh'] {
+/*
+ * 中文品牌字体（HarmonyOS Sans SC）只在后台把「正文字体」设为 1 时才启用。
+ *
+ * 此前这里是 `html[lang^='zh'] { --font-app: HarmonyOS, ... }` 无条件生效：后台选 0（系统默认）也照样
+ * 下载 12 片中文子集，首页实测命中 9 片、410KB，占首屏总流量的 39%——「系统默认」这个选项等于没接上。
+ * 现在 --font-app 默认就是系统栈，只有 .font-harmony 容器内才把品牌字体提到最前，
+ * unicode-range 分片按实际使用触发，0 档零下载。
+ */
+.font-harmony {
   --font-app: 'HarmonyOS_Sans_SC_Medium', 'Microsoft YaHei', 'PingFang SC', 'Helvetica Neue', Helvetica, Arial,
     sans-serif;
 }

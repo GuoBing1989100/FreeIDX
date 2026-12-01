@@ -92,3 +92,15 @@ export async function buildForumIconDataUrl(file: File): Promise<string> {
     return readAsDataUrl(file);
   }
 }
+
+/**
+ * 把已上传的图片拉回来重压缩（后台「重建图标」用）：历史上传的原图仍躺在 R2 里，
+ * 代码改了上传逻辑也不会追溯旧文件，只能读回来 → 重编码 → 覆盖上传。
+ */
+export async function refetchAsDataUrl(url: string): Promise<string> {
+  const res = await fetch(url, { credentials: 'omit', cache: 'no-store' });
+  if (!res.ok) throw new Error(`fetch ${res.status}`);
+  const blob = await res.blob();
+  const file = new File([blob], 'src', { type: blob.type || 'image/png' });
+  return buildForumIconDataUrl(file);
+}
