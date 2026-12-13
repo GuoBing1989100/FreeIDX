@@ -116,7 +116,7 @@ function getTitleCls(th: { digest: number; closed: number }): string {
  *  locked=true（收费帖未购）时不渲染下载行，直接给购买入口——服务端 gate 会拒下载，暴露按钮只会误导。 */
 function Attaches({ post, locked, onPay }: { post: PostItem; locked?: boolean; onPay?: () => void }) {
   const t = useT();
-  if (!post.attaches?.length) return null;
+  if (!post.attaches?.length && !(post.lockedAttachCount ?? 0) && !locked) return null;
   return (
     <div className="mt-5 overflow-hidden rounded-[5px] border border-zh-line bg-lt-soft">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zh-line px-4 py-2.5">
@@ -124,7 +124,7 @@ function Attaches({ post, locked, onPay }: { post: PostItem; locked?: boolean; o
           <Icon name="attachment" className="size-4 text-lt-grey" />
           <h4 className="text-sm font-medium">{t('attach_list')}</h4>
         </div>
-        <span className="text-xs text-lt-grey">{t('attach_count', { count: post.attaches.length })}</span>
+        <span className="text-xs text-lt-grey">{t('attach_count', { count: post.attaches?.length ?? 0 })}</span>
       </div>
       <div className="p-2">
         {locked ? (
@@ -139,7 +139,7 @@ function Attaches({ post, locked, onPay }: { post: PostItem; locked?: boolean; o
             </button>
           </div>
         ) : (
-          <AttachRows attaches={post.attaches} />
+          <AttachRows attaches={post.attaches ?? []} lockedCount={post.lockedAttachCount ?? 0} />
         )}
       </div>
     </div>
@@ -517,6 +517,7 @@ export function ThreadPage() {
         doctype: vars.doctype,
         quotepid: vars.quotepid > 0 ? vars.quotepid : undefined,
         attachAids: vars.attachAids,
+        replyHideAids: vars.replyHideAids,
         turnstileToken: vars.turnstileToken,
       }),
     onMutate: async (vars) => {
@@ -573,6 +574,7 @@ export function ThreadPage() {
         message: vars.change.doctype === 2 ? vars.change.markdown : vars.change.html,
         doctype: vars.change.doctype,
         attachAids: vars.change.attachAids,
+        replyHideAids: vars.change.replyHideAids,
         // 首帖编辑可改标题（服务端仅 isfirst 生效）；楼层编辑不带该字段
         ...(vars.change.subject !== undefined ? { subject: vars.change.subject } : {}),
         // 首帖编辑携带收费设置（否/空数 → content_buy=0）
@@ -664,6 +666,7 @@ export function ThreadPage() {
         markdown: '',
         doctype: 0,
         attachAids: [],
+        replyHideAids: [],
         turnstileToken: quickTs,
         quotepid: quoted?.pid ?? 0,
       });
@@ -739,6 +742,7 @@ export function ThreadPage() {
       markdown: firstDoctype === 2 ? firstMsg : '',
       doctype: firstDoctype,
       attachAids: [],
+      replyHideAids: [],
     });
     setEditRestoredHtml(null);
     setEditRestoredMd(null);
@@ -778,6 +782,7 @@ export function ThreadPage() {
           sellNum: '',
           sellType: 1,
           attachAids: editChange.attachAids,
+          replyHideAids: editChange.replyHideAids,
         }),
       );
     }, 800);
@@ -1146,6 +1151,7 @@ export function ThreadPage() {
                                 markdown: pendingEditDraft.markdown,
                                 doctype: pendingEditDraft.doctype,
                                 attachAids: pendingEditDraft.attachAids ?? [],
+                                replyHideAids: pendingEditDraft.replyHideAids ?? [],
                               });
                               setPendingEditDraft(null);
                             }}
@@ -1191,7 +1197,7 @@ export function ThreadPage() {
                         return edit
                           .mutateAsync({
                             pid: op.pid,
-                            change: { html: c.html, markdown: c.markdown, doctype: c.doctype, attachAids: c.attachAids, subject },
+                            change: { html: c.html, markdown: c.markdown, doctype: c.doctype, attachAids: c.attachAids, replyHideAids: c.replyHideAids, subject },
                             // 收费设置（非 allowsell 组不带此二参，服务端忽略）
                             ...(canSell ? { contentBuy: opSellOn ? Number(opSellNum || 0) : 0, contentBuyType: opSellType } : {}),
                             tags: opTags,

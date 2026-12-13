@@ -57,7 +57,7 @@ function baseRules(attach = defaultAttach()): SqlRule[] {
   return [
     { test: /SELECT aid,filename,isimage FROM bbs_attach WHERE uid/, rows: [] },
     {
-      test: /SELECT aid,uid,tid,pid,filename,orgfilename,filesize,isimage,status,credits FROM bbs_attach WHERE aid/,
+      test: /SELECT aid,uid,tid,pid,filename,orgfilename,filesize,isimage,status,credits.*FROM bbs_attach WHERE aid/,
       first: () => ({ ...attach }),
     },
     { test: /INSERT INTO bbs_attach/, first: { aid: 42 }, rows: [{ aid: 42 }] },

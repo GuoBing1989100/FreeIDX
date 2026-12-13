@@ -82,6 +82,7 @@ async function threadCreate(args: Record<string, unknown>, ctx: McpCallCtx): Pro
       lang: args.lang,
       // MCP 无上传通道：显式忽略模型可能臆造的附件 ID
       attachAids: [],
+      replyHideAids: [],
     },
     ctx.ip,
     ctx.t,
@@ -101,6 +102,7 @@ async function replyCreate(args: Record<string, unknown>, ctx: McpCallCtx): Prom
       doctype: Number(args.doctype ?? 0),
       quotepid: Number(args.quotepid ?? 0),
       attachAids: [],
+      replyHideAids: [],
     },
     ctx.ip,
     ctx.t,

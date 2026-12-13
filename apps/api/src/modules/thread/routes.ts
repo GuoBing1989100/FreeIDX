@@ -108,6 +108,7 @@ interface AttachRow {
   downloads: number;
   create_date: number;
   credits: number;
+  reply_hide: number;
 }
 
 const now = () => Math.floor(Date.now() / 1000);
@@ -690,7 +691,7 @@ export function threadRoutes(): Hono<ReadEnv> {
         // 刻意不取 filename（R2 key）：详情不下发对象 key，防 `/files/attach/*` 匿名直取绕过付费/权限校验
         db
           .prepare(
-            `SELECT aid,pid,orgfilename,filesize,isimage,width,height,downloads,create_date,credits FROM bbs_attach WHERE pid IN (${inList}) ORDER BY aid ASC`,
+            `SELECT aid,pid,orgfilename,filesize,isimage,width,height,downloads,create_date,credits,reply_hide FROM bbs_attach WHERE pid IN (${inList}) ORDER BY aid ASC`,
           )
           .bind(...pids),
       );
@@ -754,6 +755,7 @@ export function threadRoutes(): Hono<ReadEnv> {
         downloads: a.downloads,
         createDate: a.create_date,
         credits: a.credits,
+        ...(Number(a.reply_hide) === 1 ? { replyHide: true } : {}),
       };
       const list = attachesByPid.get(a.pid) ?? [];
       list.push(item);
@@ -839,10 +841,16 @@ export function threadRoutes(): Hono<ReadEnv> {
     const hiddenVisible = viewer.uid > 0 && (Number(thread.uid) === viewer.uid || Boolean(repliedRow));
 
     const allowViewIp = !!grouplist[viewer.gid]?.allowviewip;
+    /* 附件级回复可见的详情口径：与下载闸门一致——主题作者 / 已回复 / 管理员可见；
+       未解锁时过滤 reply_hide 附件，并按楼层下发 lockedAttachCount（前端渲染锁定条）。 */
+    const canSeeReplyHide = hiddenVisible || viewer.gid === 1;
     const postsOut = posts.map((p) => {
       const author = usersMap.get(p.uid);
       const quote = quotedRows.find((q) => q.pid === p.quotepid);
       const canUpd = canUpdatePost(ctx, thread.fid, p.uid);
+      const allAttaches = attachesByPid.get(p.pid) ?? [];
+      const visibleAttaches = canSeeReplyHide ? allAttaches : allAttaches.filter((x) => !x.replyHide);
+      const lockedAttachCount = canSeeReplyHide ? 0 : allAttaches.filter((x) => x.replyHide).length;
       return {
         pid: p.pid,
         tid: p.tid,
@@ -874,7 +882,8 @@ export function threadRoutes(): Hono<ReadEnv> {
         allowdelete: canDeletePost(ctx, thread.fid, p.uid),
         likes: postLikeCount.get(p.pid) ?? 0,
         liked: postLikedSet.has(p.pid),
-        attaches: attachesByPid.get(p.pid) ?? [],
+        attaches: visibleAttaches,
+        ...(lockedAttachCount > 0 ? { lockedAttachCount } : {}),
         ...(quote
           ? {
               quoted: {

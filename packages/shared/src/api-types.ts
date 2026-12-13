@@ -176,6 +176,8 @@ export interface AttachItem {
   createDate: number;
   /** 付费附件价格（积分，0=免费，§15.1）：前端据此渲染付费墙与下载放行 */
   credits?: number;
+  /** 附件级回复可见：true=需回复本帖后才可预览/下载（仅在当前用户已解锁时随详情下发） */
+  replyHide?: boolean;
 }
 
 export interface PostItem {
@@ -203,6 +205,8 @@ export interface PostItem {
   allowupdate: boolean;
   allowdelete: boolean;
   attaches?: AttachItem[];
+  /** 本楼层被「回复可见」隐藏的附件数（未解锁时下发，前端渲染锁定条；已解锁或无隐藏件时缺省） */
+  lockedAttachCount?: number;
   quoted?: { pid: number; username: string; messageSnippet: string };
   /** 楼层点赞数（bbs_post_like 实时 COUNT） */
   likes: number;
@@ -445,6 +449,8 @@ export interface CreateThreadReq {
   message: string;
   doctype: number;
   attachAids?: number[];
+  /** 附件级回复可见：勾选的附件 aid（须为 attachAids 子集），关联时写 bbs_attach.reply_hide */
+  replyHideAids?: number[];
   /** 收费帖设置：仅 allowsell 组生效；>0 即收费，type 1=经验 2=金币 3=人民币（单位分） */
   contentBuy?: number;
   contentBuyType?: number;
@@ -461,6 +467,8 @@ export interface CreatePostReq {
   doctype: number;
   quotepid?: number;
   attachAids?: number[];
+  /** 附件级回复可见：勾选的附件 aid（须为 attachAids 子集），关联时写 bbs_attach.reply_hide */
+  replyHideAids?: number[];
   turnstileToken?: string;
 }
 

@@ -302,12 +302,23 @@ async function threadGet(args: Record<string, unknown>, ctx: McpCallCtx): Promis
     }));
 
   const attachR = await db
-    .prepare<{ aid: number; pid: number; orgfilename: string; filesize: number; isimage: number; credits: number }>(
-      'SELECT aid,pid,orgfilename,filesize,isimage,credits FROM bbs_attach WHERE tid = ? ORDER BY aid ASC LIMIT 50',
+    .prepare<{ aid: number; pid: number; orgfilename: string; filesize: number; isimage: number; credits: number; reply_hide: number }>(
+      'SELECT aid,pid,orgfilename,filesize,isimage,credits,reply_hide FROM bbs_attach WHERE tid = ? ORDER BY aid ASC LIMIT 50',
     )
     .bind(tid)
     .all();
-  const attachments = attachmentsOf(attachR.results);
+  /* 附件级回复可见：MCP 读出口与网页详情同口径——作者/管理员/已回复可见，其余仅下发非回复可见附件；
+     附件下载仍走 /api/attachments 闸门（MCP 令牌不直接持有 R2 key）。 */
+  const replyHideVisible =
+    ctx.principal.uid > 0 &&
+    (Number(thread.uid) === ctx.principal.uid ||
+      ctx.principal.gid === 1 ||
+      (await db
+        .prepare<{ x: number }>('SELECT 1 AS x FROM bbs_post WHERE tid = ? AND uid = ? AND ok = 1 LIMIT 1')
+        .bind(tid, ctx.principal.uid)
+        .first<{ x: number }>()) !== null);
+  const visibleAttachRows = replyHideVisible ? attachR.results : attachR.results.filter((a) => Number(a.reply_hide) !== 1);
+  const attachments = attachmentsOf(visibleAttachRows);
 
   const body = first
     ? purchased

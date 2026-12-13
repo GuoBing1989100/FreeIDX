@@ -69,12 +69,14 @@ interface ReadAttach {
   isimage: number;
   status: number;
   credits: number;
+  /** 附件级回复可见：1=需回复本帖后才可预览/下载 */
+  reply_hide: number;
 }
 
 async function readAttach(db: D1b, aid: number, t: ApiT): Promise<ReadAttach> {
   const a = await db
     .prepare<ReadAttach>(
-      'SELECT aid,uid,tid,pid,filename,orgfilename,filesize,isimage,status,credits FROM bbs_attach WHERE aid = ?',
+      'SELECT aid,uid,tid,pid,filename,orgfilename,filesize,isimage,status,credits,reply_hide FROM bbs_attach WHERE aid = ?',
     )
     .bind(aid)
     .first<ReadAttach>();
@@ -282,13 +284,31 @@ async function attachVisibilityGate(
   const guestCtx = makeAccessCtx({ uid: 0, gid: 0 }, forumlist, grouplist);
   const guestReadable =
     forumAccessUser(guestCtx, Number(th.fid), 'allowread') &&
-    forumAccessUser(guestCtx, Number(th.fid), 'allowdown');
+    forumAccessUser(guestCtx, Number(th.fid), 'allowdown') &&
+    Number(a.reply_hide) !== 1;
   // 版块可见性 + 主题审核态：免费附件同样不能绕过（按 aid 遍历即可读到私密版块/待审主题的附件）
   if (!forumAccessUser(ctx, Number(th.fid), 'allowread') || !forumAccessUser(ctx, Number(th.fid), 'allowdown')) {
     throw new AppError(Code.NO_PERMISSION, t('attach.downloadDenied'));
   }
   if (Number(th.ok) !== 1 && v.uid !== Number(th.uid) && v.gid !== 1 && !forumAccessMod(ctx, Number(th.fid), 'allowdelete')) {
     throw new AppError(Code.NO_PERMISSION, t('attach.downloadDenied'));
+  }
+  /* 附件级回复可见（reply_hide=1）：主题作者 / 附件上传者 / 管理员放行；其余登录用户须在本帖有 ok=1 回帖，
+     游客一律拒绝。预览与下载共用本闸门，堵住按 aid 直取等绕过路径。 */
+  if (
+    Number(a.reply_hide) === 1 &&
+    v.uid !== Number(th.uid) &&
+    v.uid !== Number(a.uid) &&
+    v.gid !== 1
+  ) {
+    const replied =
+      v.uid > 0
+        ? await core.db
+            .prepare<{ x: number }>('SELECT 1 AS x FROM bbs_post WHERE tid = ? AND uid = ? AND ok = 1 LIMIT 1')
+            .bind(Number(a.tid), v.uid)
+            .first<{ x: number }>()
+        : null;
+    if (!replied) throw new AppError(Code.NO_PERMISSION, t('attach.replyRequired'));
   }
 
   /* 付费主题未购拦截：访问者非主题作者、非管理员、未购（paylist type=1）→ 拒绝。
@@ -366,7 +386,7 @@ async function previewAttachment(c: Ctx): Promise<Response> {
     /* gated = 「不能进公共缓存」。除付费外还必须覆盖两类「登录后才看得到」的情况：
        - 主题非 ok=1：作者/版主/管理员仍可预览，但副本不应被游客命中；
        - 游客视角不可读/不可下：组内可见的私密版块图片同样不能落 CDN / 边缘。 */
-    gated = price > 0 || Number(th.content_buy ?? 0) > 0 || Number(th.ok) !== 1 || !guestReadable;
+    gated = price > 0 || Number(th.content_buy ?? 0) > 0 || Number(th.ok) !== 1 || Number(a.reply_hide) === 1 || !guestReadable;
   }
   /* `?t=1` = 列表缩略图：命中返回 400px WebP，缺失自动回退原图（存量附件零影响）。
      权限判定在上方已全部走完——读哪个对象都不改变可见性，故复用同一套闸门。 */
@@ -528,6 +548,8 @@ interface AssocArgs {
   pid: number;
   isfirst: boolean;
   aids: number[];
+  /** 需标记为回复可见的附件 aid（须为本批 status=0 且命中 aids 的行；其余忽略） */
+  replyHideAids?: number[];
 }
 
 /**
@@ -566,10 +588,11 @@ export async function associateAttachments(a: AssocArgs): Promise<void> {
     await bucket.delete(oldKey);
     if (Number(r.isimage) > 0) images++;
     else files++;
+    const replyHide = (a.replyHideAids ?? []).includes(Number(r.aid)) ? 1 : 0;
     stmts.push(
       a.db
-        .prepare('UPDATE bbs_attach SET tid = ?, pid = ?, filename = ?, status = 1 WHERE aid = ?')
-        .bind(a.tid, a.pid, newKey, Number(r.aid)) as unknown as Stmt,
+        .prepare('UPDATE bbs_attach SET tid = ?, pid = ?, filename = ?, status = 1, reply_hide = ? WHERE aid = ?')
+        .bind(a.tid, a.pid, newKey, replyHide, Number(r.aid)) as unknown as Stmt,
     );
   }
   // 计数用「累加本批」而非「覆盖」：本批仅取 status=0 待关联件，每个 aid 一生只被计一次，

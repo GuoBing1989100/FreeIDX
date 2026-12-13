@@ -27,6 +27,8 @@ export interface ComposerChange {
   /** 0=HTML 富文本，2=Markdown（提交时原样透传给后端） */
   doctype: number;
   attachAids: number[];
+  /** 勾选「回复可见」的附件 aid（attachAids 子集），随发帖/回帖/编辑提交 */
+  replyHideAids: number[];
 }
 /** 提交载荷：发帖/回帖挂了人机验证时带上一次性 token（token 300s 过期且 siteverify 一次即消耗） */
 export interface ComposerSubmit extends ComposerChange {
@@ -41,6 +43,10 @@ interface UploadItem {
   aid: number;
   name: string;
   isImage: boolean;
+  /** 该附件是否勾选「回复可见」（仅本次新上传/回填的临时件；提交时随 replyHideAids 上送） */
+  replyHide?: boolean;
+  /** 编辑态回填的历史已关联附件（status=1）：服务端不支持改其 reply_hide，故不显示勾选 */
+  existing?: boolean;
 }
 
 /** 表情总数（emoicon 1..126，共 126 张） */
@@ -53,7 +59,7 @@ interface ComposerProps {
   /** 初始模式来源：2=Markdown，其余=富文本（编辑既有帖子时取 op.doctype） */
   initialDoctype?: number;
   /** 编辑既有帖子时回填已关联附件（不回填 = 编辑界面看不到附件，也就无法删除/重命名其列表） */
-  initialAttach?: { aid: number; name: string; isImage: boolean }[];
+  initialAttach?: { aid: number; name: string; isImage: boolean; replyHide?: boolean }[];
   quoted?: QuotedSummary | null;
   placeholder?: string;
   submitLabel?: string;
@@ -163,8 +169,10 @@ export function Composer(props: ComposerProps) {
     onCancel,
   } = props;
 
-  const toItems = (list?: { aid: number; name: string; isImage: boolean }[]): UploadItem[] =>
-    (list ?? []).filter((a) => a.aid > 0).map((a) => ({ aid: a.aid, name: a.name, isImage: a.isImage }));
+  const toItems = (list?: { aid: number; name: string; isImage: boolean; replyHide?: boolean }[]): UploadItem[] =>
+    (list ?? [])
+      .filter((a) => a.aid > 0)
+      .map((a) => ({ aid: a.aid, name: a.name, isImage: a.isImage, replyHide: Boolean(a.replyHide), existing: true }));
   const attachRef = useRef<UploadItem[]>(toItems(initialAttach));
   const [attach, setAttach] = useState<UploadItem[]>(toItems(initialAttach));
   /** 编辑模式：rich=TipTap 富文本（doctype 0）；md=纯 Markdown 源码（doctype 2） */
@@ -196,6 +204,7 @@ export function Composer(props: ComposerProps) {
       markdown: mdText ?? mdRef.current,
       doctype: modeRef.current === 'md' ? 2 : 0,
       attachAids: list.map((a) => a.aid),
+      replyHideAids: list.filter((a) => a.replyHide).map((a) => a.aid),
     });
   };
 
@@ -419,6 +428,14 @@ export function Composer(props: ComposerProps) {
     emit(editor, next);
   };
 
+  /** 切换某附件的「回复可见」勾选（仅影响本次提交的 replyHideAids；服务端在关联时写 bbs_attach.reply_hide） */
+  const toggleAttachHide = (aid: number) => {
+    const next = attachRef.current.map((a) => (a.aid === aid ? { ...a, replyHide: !a.replyHide } : a));
+    attachRef.current = next;
+    setAttach(next);
+    emit(editor, next);
+  };
+
   const submit = async () => {
     if (!editor) return;
     const isMd = modeRef.current === 'md';
@@ -447,6 +464,7 @@ export function Composer(props: ComposerProps) {
         markdown,
         doctype: isMd ? 2 : 0,
         attachAids: attach.map((a) => a.aid),
+        replyHideAids: attach.filter((a) => a.replyHide).map((a) => a.aid),
         turnstileToken: tsToken,
       });
     } catch (e) {
@@ -650,9 +668,22 @@ export function Composer(props: ComposerProps) {
       {attach.length > 0 && (
         <div className="flex flex-wrap gap-2 px-3 pb-2">
           {attach.map((a) => (
-            <span key={a.aid} className="rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground">
+            <span key={a.aid} className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground">
               {a.isImage ? t('image_short') : t('file_short')} {a.name}
-              <button type="button" className="ml-1.5 text-muted-foreground transition-colors hover:text-destructive" onClick={() => removeAttach(a.aid)}>
+              {!a.existing && (
+                <button
+                  type="button"
+                  title={t('attach_reply_hide_hint')}
+                  aria-pressed={Boolean(a.replyHide)}
+                  onClick={() => toggleAttachHide(a.aid)}
+                  className={`ml-1 rounded px-1.5 py-0.5 transition-colors ${
+                    a.replyHide ? 'bg-brand/15 font-medium text-brand' : 'text-muted-foreground hover:bg-brand/10 hover:text-brand'
+                  }`}
+                >
+                  {t('attach_reply_hide')}
+                </button>
+              )}
+              <button type="button" className="ml-0.5 text-muted-foreground transition-colors hover:text-destructive" onClick={() => removeAttach(a.aid)}>
                 ×
               </button>
             </span>

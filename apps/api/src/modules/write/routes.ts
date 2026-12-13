@@ -108,6 +108,7 @@ async function createThread(c: Ctx): Promise<Response> {
       tags: (b as { tags?: unknown }).tags,
       lang: (b as { lang?: unknown }).lang,
       attachAids: b.attachAids ?? [],
+      replyHideAids: b.replyHideAids ?? [],
     },
     ipLongOf(c),
     t,
@@ -137,6 +138,7 @@ async function createReply(c: Ctx): Promise<Response> {
       doctype: Number(b.doctype ?? 0),
       quotepid: Number(b.quotepid ?? 0),
       attachAids: b.attachAids ?? [],
+      replyHideAids: b.replyHideAids ?? [],
     },
     ipLongOf(c),
     t,
@@ -159,6 +161,8 @@ async function updatePost(c: Ctx): Promise<Response> {
     message: string;
     doctype?: number;
     attachAids?: number[];
+    /** 附件级回复可见（仅本次新关联的临时件生效；历史已关联件不在此列） */
+    replyHideAids?: number[];
     contentBuy?: number;
     contentBuyType?: number;
     /** 标签：与创建同口径，传递即整体覆盖（空数组 = 清空）；非首帖忽略 */
@@ -196,6 +200,8 @@ async function updatePost(c: Ctx): Promise<Response> {
   const localized = await localizeRemoteImages({ db: core.db, env: c.env }, { uid: viewer.uid, message });
   message = localized.message;
   const attachAids = [...(b.attachAids ?? []), ...localized.aids];
+  // 附件级回复可见：仅本次提交的临时件可标记（associate 只处理 status=0）；与 attachAids 的交集在 associate 内校验
+  const replyHideAids = [...(b.replyHideAids ?? [])];
 
   const doctype = Number(b.doctype ?? 0);
   /* 与创建同口径：doctype>10 是未知编辑器（0 传统 / 1 富文本 / 2 Markdown），落库后渲染层无法降级，
@@ -315,7 +321,7 @@ async function updatePost(c: Ctx): Promise<Response> {
   /* 标题/摘要/价格/审核态都可能变：推进列表代际，游客列表立刻换新副本 */
   await bumpListEpoch(core.cache);
   if (movedForum) await core.cache.del('forumlist');
-  await associateAttachments({ db: core.db, env: c.env, uid: viewer.uid, tid, pid, isfirst, aids: attachAids });
+  await associateAttachments({ db: core.db, env: c.env, uid: viewer.uid, tid, pid, isfirst, aids: attachAids, replyHideAids });
   await emit(core, 'post:updated', { pid, tid, uid: Number(post.uid) });
   await scheduleSeo(core, c, tid, 'gen');
   return ok(c, t('write.editDone'), { data: { pid, tid } });

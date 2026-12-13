@@ -172,6 +172,7 @@ export function ComposePage() {
         message: change.doctype === 2 ? change.markdown : change.html,
         doctype: change.doctype,
         attachAids: change.attachAids,
+        replyHideAids: change.replyHideAids,
         // 收费设置（未开启组服务端静默忽略）
         contentBuy: sellOn ? Number(sellNum || 0) : 0,
         contentBuyType: sellType,

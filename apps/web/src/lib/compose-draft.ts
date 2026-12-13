@@ -22,6 +22,8 @@ export interface ComposeDraft {
   sellType: number;
   /** 编辑草稿：附件 aid 列表（发帖稿为空） */
   attachAids?: number[];
+  /** 附件级回复可见勾选的 aid（attachAids 子集；旧草稿无此字段按空数组处理） */
+  replyHideAids?: number[];
   /** 最近一次保存时间（ms），用于「发现上次草稿」提示 */
   savedAt: number;
 }
@@ -54,6 +56,7 @@ function parse(raw: string | null): ComposeDraft | null {
     sellNum: typeof o.sellNum === 'string' ? o.sellNum : '',
     sellType: typeof o.sellType === 'number' ? o.sellType : 1,
     attachAids: Array.isArray(o.attachAids) ? o.attachAids.filter((x): x is number => typeof x === 'number') : [],
+    replyHideAids: Array.isArray(o.replyHideAids) ? o.replyHideAids.filter((x): x is number => typeof x === 'number') : [],
     savedAt: typeof o.savedAt === 'number' ? o.savedAt : 0,
   };
 }

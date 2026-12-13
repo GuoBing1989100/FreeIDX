@@ -214,6 +214,8 @@ interface UpdatePostReq {
   message: string;
   doctype: number;
   attachAids?: number[];
+  /** 附件级回复可见（仅本次新关联的临时件生效；历史已关联件不支持编辑标记） */
+  replyHideAids?: number[];
   /** 首帖收费设置（仅 allowsell 组且仅首帖生效；0/空数 = 取消收费） */
   contentBuy?: number;
   contentBuyType?: number;

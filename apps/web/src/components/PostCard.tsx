@@ -245,11 +245,11 @@ export function PostCard(props: {
           />
         )}
 
-        {p.attaches && p.attaches.length > 0 && (
+        {(p.attaches && p.attaches.length > 0) || (p.lockedAttachCount ?? 0) > 0 ? (
           <div className="mt-3 rounded-[4px] border border-zh-line p-2 text-xs">
-            <AttachRows attaches={p.attaches} />
+            <AttachRows attaches={p.attaches ?? []} lockedCount={p.lockedAttachCount ?? 0} />
           </div>
-        )}
+        ) : null}
         {/* 楼层操作区（post_func_position=1：正文/附件块之后右对齐） */}
         {light.postFuncPosition === 1 && <div className="mt-1.5 flex justify-end">{actions}</div>}
         {/* 楼层页脚信息（thread_footer_info，仅楼主楼层；whitespace-pre-line 保留换行） */}

@@ -85,6 +85,8 @@ export interface ThreadDraft {
   tags: unknown;
   lang: unknown;
   attachAids: number[];
+  /** 本次随帖提交、需标记为「回复可见」的附件 aid（须为 attachAids 子集，associate 时按本 uid+status=0 校验） */
+  replyHideAids: number[];
 }
 
 export interface ReplyDraft {
@@ -92,6 +94,8 @@ export interface ReplyDraft {
   doctype: number;
   quotepid: number;
   attachAids: number[];
+  /** 本次回帖提交、需标记为「回复可见」的附件 aid（须为 attachAids 子集） */
+  replyHideAids: number[];
 }
 
 const now = (): number => Math.floor(Date.now() / 1000);
@@ -424,7 +428,7 @@ export async function createThreadCore(
   /* 列表代际：游客首页/版块列表立刻换键（否则要等 60s+120s 的边缘缓存窗口） */
   await bumpListEpoch(deps.cache);
   await deps.cache.del('forumlist');
-  await associateAttachments({ db: deps.db, env: deps.env, uid: viewer.uid, tid, pid, isfirst: true, aids: attachAids });
+  await associateAttachments({ db: deps.db, env: deps.env, uid: viewer.uid, tid, pid, isfirst: true, aids: attachAids, replyHideAids: draft.replyHideAids });
   await emit(core, 'thread:created', { tid, fid, uid: viewer.uid });
   await emit(core, 'post:created', { pid, tid, uid: viewer.uid, isfirst: 1 });
   const gain = await grantForPost(core, { uid: viewer.uid, isfirst: 1, pid, ts });
@@ -566,7 +570,7 @@ export async function createReplyCore(
   await bumpListEpoch(deps.cache);
   await deps.cache.del('forumlist');
   await deps.cache.del(`user:${viewer.uid}`);
-  await associateAttachments({ db: deps.db, env: deps.env, uid: viewer.uid, tid, pid, isfirst: false, aids: attachAids });
+  await associateAttachments({ db: deps.db, env: deps.env, uid: viewer.uid, tid, pid, isfirst: false, aids: attachAids, replyHideAids: draft.replyHideAids });
   await emit(core, 'post:created', { pid, tid, uid: viewer.uid, isfirst: 0 });
   const gain = await grantForPost(core, { uid: viewer.uid, isfirst: 0, pid, ts });
   await upgradeAfterGrant(core, viewer.uid, ctx.grouplist, viewer.gid);
