@@ -41,8 +41,10 @@ export interface BadgeView {
   color: string;
   /** 档位（越大越高，侧栏/帖子旁只展示最高一枚） */
   level: number;
+  /** exp=经验徽章 / gold=金币军职勋章 / manual=手动徽章 */
+  kind?: string;
   description: string;
-  /** register=注册默认 / exp=经验自动 / admin=管理员派发 */
+  /** register=注册默认 / exp=经验自动 / gold=金币自动 / admin=管理员派发 */
   source: string;
   obtainDate: number;
 }
@@ -62,6 +64,22 @@ export interface BadgeProgress {
     description: string;
   } | null;
   needExp: number;
+}
+
+/** 金币→下一枚军职勋章进度（个人主页/侧栏/详情作者卡） */
+export interface MedalProgress {
+  currentGold: number;
+  top: BadgeView | null;
+  next: {
+    badgeId: number;
+    name: string;
+    icon: string;
+    color: string;
+    level: number;
+    needGold: number;
+    description: string;
+  } | null;
+  needGold: number;
 }
 
 export interface ForumNode {

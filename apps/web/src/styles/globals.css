@@ -922,6 +922,23 @@ li[id^='pid-']:target {
   background: rgba(217, 119, 6, 0.11);
 }
 
+/* 圆章作为标题行右侧水印：绝对定位、不占 flex 文档流，避免 52px 圆章把单行标题行撑高、
+   在标题与作者行之间留出大块空白；:has 仅在确有印章的行预留右侧空间，无章帖子不浪费宽度。 */
+.theme-zh .thread-title-row {
+  position: relative;
+}
+.theme-zh .thread-title-row:has(.seal-stamp) {
+  padding-right: 50px;
+}
+.theme-zh .thread-title-row .seal-stamp {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  transform: translateY(-50%) rotate(-10deg);
+}
+
 /* ============ 移动端视觉打磨（<768px）：统一间距/卡片/列表/侧栏，消除拼接感 ============ */
 @media (max-width: 767.98px) {
   /* 主内容区收窄边距，给列表/卡片更多宽度 */
@@ -990,6 +1007,9 @@ li[id^='pid-']:target {
     flex-wrap: wrap;
     row-gap: 4px;
     column-gap: 4px;
+  }
+  .theme-zh .thread-title-row:has(.seal-stamp) {
+    padding-right: 44px;
   }
   .theme-zh .thread-title-row .seal-stamp {
     width: 38px;

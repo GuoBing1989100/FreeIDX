@@ -41,11 +41,14 @@ function parseBadgeBody(b: Record<string, unknown>, t: ApiT, partial = false): P
   }
   if (!partial || b.level !== undefined) out.level = intIn(b.level, 0, 999, 1);
   if (!partial || b.needExp !== undefined) out.needExp = intIn(b.needExp, 0, 2_147_483_647, 0);
+  if (!partial || b.needGold !== undefined) out.needGold = intIn(b.needGold, 0, 2_147_483_647, 0);
   if (!partial || b.description !== undefined) out.description = str(b.description, 200);
   if (!partial || b.sort !== undefined) out.sort = intIn(b.sort, -9999, 9999, 0);
   if (!partial || b.enabled !== undefined) out.enabled = b.enabled === true || Number(b.enabled) === 1 ? 1 : 0;
   if (!partial || b.isDefault !== undefined) out.isDefault = b.isDefault === true || Number(b.isDefault) === 1 ? 1 : 0;
-  if (!partial || b.kind !== undefined) out.kind = b.kind === 'exp' ? 'exp' : 'manual';
+  if (!partial || b.kind !== undefined) {
+    out.kind = (['exp', 'gold', 'manual'].includes(String(b.kind)) ? String(b.kind) : 'manual') as BadgeDef['kind'];
+  }
   return out;
 }
 
@@ -75,8 +78,8 @@ export function adminBadgeRoutes(): Hono<ReadEnv> {
     const ts = Math.floor(Date.now() / 1000);
     const r = await db
       .prepare(
-        `INSERT INTO bbs_badge (name, icon, color, level, need_exp, description, kind, is_default, sort, enabled, create_date)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO bbs_badge (name, icon, color, level, need_exp, description, kind, is_default, sort, enabled, create_date, need_gold)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         fields.name ?? '',
@@ -90,6 +93,7 @@ export function adminBadgeRoutes(): Hono<ReadEnv> {
         fields.sort ?? 0,
         fields.enabled ?? 1,
         ts,
+        fields.needGold ?? 0,
       )
       .run();
     return ok(c, t('common.saved'), { data: { badgeId: Number(r.meta?.last_row_id ?? 0) } });
@@ -136,7 +140,7 @@ export function adminBadgeRoutes(): Hono<ReadEnv> {
     const sets: string[] = [];
     const params: (string | number)[] = [];
     const map: Record<string, string> = {
-      name: 'name', icon: 'icon', color: 'color', level: 'level', needExp: 'need_exp',
+      name: 'name', icon: 'icon', color: 'color', level: 'level', needExp: 'need_exp', needGold: 'need_gold',
       description: 'description', kind: 'kind', isDefault: 'is_default', sort: 'sort', enabled: 'enabled',
     };
     for (const [k, col] of Object.entries(map)) {

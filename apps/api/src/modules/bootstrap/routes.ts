@@ -15,7 +15,7 @@ import { unescapeHtmlEntities } from '../../core/fmt';
 import { getEmailProvider } from '../../core/email';
 import { getExtensions } from '../../core/extensions';
 import { loadThemeId } from '../../core/theme';
-import { ensureUserBadges, getBadgeProgress, type BadgeView, type BadgeProgress } from '../../core/badge';
+import { ensureUserBadges, getBadgeProgress, getMedalProgress, type BadgeView, type BadgeProgress, type MedalProgress } from '../../core/badge';
 import { ok } from '../../middleware/envelope';
 import { core, avatarAutoOf, type ReadEnv } from '../shared';
 
@@ -228,6 +228,12 @@ interface BootstrapMe {
   topBadge: BadgeView | null;
   /** 经验→下一档徽章进度 */
   badgeProgress: BadgeProgress;
+  /** 军职勋章（kind=gold，勋章墙用） */
+  medals: BadgeView[];
+  /** 当前最高军职勋章（侧栏/个人页展示） */
+  topMedal: BadgeView | null;
+  /** 金币→下一枚军职勋章进度 */
+  medalProgress: MedalProgress;
 }
 
 /**
@@ -260,8 +266,10 @@ async function loadMe(db: D1b, uid: number, grouplist: Record<number, GroupForAc
   if (!u) return null;
   const avatarAuto = avatarAutoOf(Number(u.avatar), u.avatar_auto);
   // 徽章：读时幂等补偿（注册默认 + 经验链），并计算下一档进度
-  const badges = await ensureUserBadges(db, uid, Number(u.credits));
+  const golds = Number(u.golds ?? 0);
+  const badges = await ensureUserBadges(db, uid, Number(u.credits), golds);
   const badgeProgress = await getBadgeProgress(db, uid, Number(u.credits), badges);
+  const medalProgress = await getMedalProgress(db, uid, golds, badges);
   return {
     uid: Number(u.uid),
     gid: Number(u.gid),
@@ -301,5 +309,9 @@ async function loadMe(db: D1b, uid: number, grouplist: Record<number, GroupForAc
     badges,
     topBadge: badgeProgress.top,
     badgeProgress,
+    /** 军职勋章（金币链）：勋章墙 + 当前最高 + 下一级金币进度 */
+    medals: badges.filter((b) => b.kind === 'gold'),
+    topMedal: medalProgress.top,
+    medalProgress,
   };
 }

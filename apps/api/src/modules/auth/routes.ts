@@ -326,7 +326,7 @@ export function authRoutes(): Hono<ReadEnv> {
     }
     if (grantStmts.length) await db.batch(grantStmts);
     // 注册即得初级徽章（is_default）；若注册默认经验已达经验链阈值也一并授予（幂等）
-    await ensureUserBadges(db, uid, Number(dflt.credits ?? 0));
+    await ensureUserBadges(db, uid, Number(dflt.credits ?? 0), 0);
 
     await grant(c, uid, 0, 101);
     return ok(c, t('auth.registerDone'), { data: { uid, username, gid: 101 } });

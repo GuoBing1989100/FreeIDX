@@ -434,8 +434,9 @@ export interface AdminBadgeRow {
   color: string;
   level: number;
   needExp: number;
+  needGold: number;
   description: string;
-  kind: 'exp' | 'manual';
+  kind: 'exp' | 'gold' | 'manual';
   isDefault: number;
   sort: number;
   enabled: number;
@@ -459,8 +460,9 @@ export interface BadgeInput {
   color?: string;
   level?: number;
   needExp?: number;
+  needGold?: number;
   description?: string;
-  kind?: 'exp' | 'manual';
+  kind?: 'exp' | 'gold' | 'manual';
   isDefault?: number;
   sort?: number;
   enabled?: number;

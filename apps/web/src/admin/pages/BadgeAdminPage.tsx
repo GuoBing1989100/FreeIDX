@@ -30,8 +30,9 @@ interface BadgeForm {
   color: string;
   level: string;
   needExp: string;
+  needGold: string;
   description: string;
-  kind: 'exp' | 'manual';
+  kind: 'exp' | 'gold' | 'manual';
   isDefault: boolean;
   sort: string;
   enabled: boolean;
@@ -43,6 +44,7 @@ const EMPTY_FORM: BadgeForm = {
   color: '#f59e0b',
   level: '1',
   needExp: '0',
+  needGold: '0',
   description: '',
   kind: 'manual',
   isDefault: false,
@@ -59,6 +61,7 @@ function toForm(b?: AdminBadgeRow): BadgeForm {
     color: b.color,
     level: String(b.level),
     needExp: String(b.needExp),
+    needGold: String(b.needGold ?? 0),
     description: b.description,
     kind: b.kind,
     isDefault: b.isDefault === 1,
@@ -90,6 +93,7 @@ export function BadgeAdminPage() {
         color: editing.color.trim(),
         level: Number(editing.level) || 0,
         needExp: Number(editing.needExp) || 0,
+        needGold: Number(editing.needGold) || 0,
         description: editing.description.trim(),
         kind: editing.kind,
         isDefault: editing.isDefault ? 1 : 0,
@@ -158,13 +162,22 @@ export function BadgeAdminPage() {
       {saveAct.flash && <Alert tone={saveAct.flash.tone}>{saveAct.flash.text}</Alert>}
       {delAct.flash && <Alert tone={delAct.flash.tone}>{delAct.flash.text}</Alert>}
 
-      <Card title={t('admin_badge_list_hint', '徽章列表（经验链按阈值自动授予；手动徽章在用户编辑页派发）')}>
+      <Card
+        title={
+          <span className="flex flex-wrap items-center justify-between gap-3">
+            <span>{t('admin_badge_list_hint', '徽章列表（经验链 / 金币勋章按阈值自动授予；手动徽章在用户编辑页派发）')}</span>
+            <Button size="sm" onClick={() => setEditing({ ...EMPTY_FORM })}>
+              + {t('admin_badge_create', '新建徽章 / 勋章')}
+            </Button>
+          </span>
+        }
+      >
         <Table
           head={[
             t('admin_badge_col_icon', '图标'),
             t('admin_badge_col_name', '名称'),
             t('admin_badge_col_level', '等级'),
-            t('admin_badge_col_need_exp', '经验阈值'),
+            t('admin_badge_col_need_exp', '阈值（经验/金币）'),
             t('admin_badge_col_kind', '类型'),
             t('admin_badge_col_default', '注册默认'),
             t('admin_badge_col_enabled', '启用'),
@@ -182,8 +195,8 @@ export function BadgeAdminPage() {
                 {b.description && <div className="mt-0.5 max-w-[260px] truncate text-xs text-muted-2" title={b.description}>{b.description}</div>}
               </td>
               <td className="tabular-nums">Lv.{b.level}</td>
-              <td className="tabular-nums">{b.needExp > 0 ? b.needExp : '—'}</td>
-              <td>{b.kind === 'exp' ? t('admin_badge_kind_exp', '经验链') : t('admin_badge_kind_manual', '手动')}</td>
+              <td className="tabular-nums">{b.kind === 'gold' ? (b.needGold > 0 ? b.needGold : '—') : b.needExp > 0 ? b.needExp : '—'}</td>
+              <td>{b.kind === 'exp' ? t('admin_badge_kind_exp', '经验链') : b.kind === 'gold' ? t('admin_badge_kind_gold', '金币勋章') : t('admin_badge_kind_manual', '手动')}</td>
               <td>{b.isDefault === 1 ? t('admin_badge_yes', '是') : t('admin_badge_no', '否')}</td>
               <td>{b.enabled === 1 ? t('admin_badge_yes', '是') : t('admin_badge_no', '否')}</td>
               <td className="tabular-nums">{b.userCount}</td>
@@ -246,13 +259,20 @@ export function BadgeAdminPage() {
               <Field label={t('admin_badge_field_level', '等级档位')} hint={t('admin_badge_field_level_hint', '越大越高；侧栏/帖子旁展示最高一枚')}>
                 <Input type="number" min={0} max={999} value={editing.level} onChange={(e) => setEditing({ ...editing, level: e.target.value })} />
               </Field>
-              <Field label={t('admin_badge_field_need_exp', '经验阈值')} hint={t('admin_badge_field_need_exp_hint', '经验链：达到该经验自动授予；0 = 不按经验自动')}>
-                <Input type="number" min={0} value={editing.needExp} onChange={(e) => setEditing({ ...editing, needExp: e.target.value })} />
-              </Field>
+              {editing.kind === 'gold' ? (
+                <Field label={t('admin_badge_field_need_gold', '金币阈值')} hint={t('admin_badge_field_need_gold_hint', '金币勋章：当前金币达到该值自动授予；0 = 注册即得（如小兵）')}>
+                  <Input type="number" min={0} value={editing.needGold} onChange={(e) => setEditing({ ...editing, needGold: e.target.value })} />
+                </Field>
+              ) : (
+                <Field label={t('admin_badge_field_need_exp', '经验阈值')} hint={t('admin_badge_field_need_exp_hint', '经验链：达到该经验自动授予；0 = 不按经验自动')}>
+                  <Input type="number" min={0} value={editing.needExp} onChange={(e) => setEditing({ ...editing, needExp: e.target.value })} />
+                </Field>
+              )}
               <Field label={t('admin_badge_field_kind', '类型')}>
-                <Select value={editing.kind} onChange={(e) => setEditing({ ...editing, kind: e.target.value as 'exp' | 'manual' })}>
+                <Select value={editing.kind} onChange={(e) => setEditing({ ...editing, kind: e.target.value as 'exp' | 'gold' | 'manual' })}>
                   <option value="manual">{t('admin_badge_kind_manual_opt', '手动徽章（管理员派发）')}</option>
-                  <option value="exp">{t('admin_badge_kind_exp_opt', '经验链（按阈值自动授予）')}</option>
+                  <option value="exp">{t('admin_badge_kind_exp_opt', '经验链（按经验阈值自动授予）')}</option>
+                  <option value="gold">{t('admin_badge_kind_gold_opt', '金币勋章（按金币阈值自动授予，军职）')}</option>
                 </Select>
               </Field>
               <Field label={t('admin_badge_field_sort', '排序')} hint={t('admin_badge_field_sort_hint', '越小越靠前')}>

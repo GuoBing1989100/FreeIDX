@@ -16,8 +16,11 @@ export interface BadgeDef {
   color: string;
   level: number;
   needExp: number;
+  /** 金币勋章（kind='gold'）的金币阈值；经验徽章为 0 */
+  needGold: number;
   description: string;
-  kind: 'exp' | 'manual';
+  /** exp=经验成长链；gold=金币军职勋章链；manual=管理员手动自制 */
+  kind: 'exp' | 'gold' | 'manual';
   isDefault: number;
   sort: number;
   enabled: number;
@@ -30,9 +33,21 @@ export interface BadgeView {
   icon: string;
   color: string;
   level: number;
+  kind: string;
   description: string;
   source: string;
   obtainDate: number;
+}
+
+export interface MedalProgress {
+  /** 当前金币余额 */
+  currentGold: number;
+  /** 当前最高军职勋章（无则 null） */
+  top: BadgeView | null;
+  /** 下一枚未达成的金币勋章（无则 null） */
+  next: BadgeDef | null;
+  /** 距下一枚勋章还差多少金币 */
+  needGold: number;
 }
 
 export interface BadgeProgress {
@@ -58,8 +73,9 @@ function defFromRow(r: Record<string, number | string>): BadgeDef {
     color: String(r.color ?? '#f59e0b'),
     level: Number(r.level ?? 1),
     needExp: Number(r.need_exp ?? 0),
+    needGold: Number(r.need_gold ?? 0),
     description: String(r.description ?? ''),
-    kind: String(r.kind ?? 'manual') === 'exp' ? 'exp' : 'manual',
+    kind: (['exp', 'gold', 'manual'].includes(String(r.kind)) ? String(r.kind) : 'manual') as BadgeDef['kind'],
     isDefault: Number(r.is_default ?? 0),
     sort: Number(r.sort ?? 0),
     enabled: Number(r.enabled ?? 1),
@@ -74,6 +90,7 @@ function viewFromRow(r: Record<string, number | string>): BadgeView {
     icon: String(r.icon ?? ''),
     color: String(r.color ?? '#f59e0b'),
     level: Number(r.level ?? 0),
+    kind: String(r.kind ?? 'manual'),
     description: String(r.description ?? ''),
     source: String(r.source ?? 'admin'),
     obtainDate: Number(r.obtain_date ?? 0),
@@ -97,7 +114,7 @@ export async function badgeDefMap(db: D1b): Promise<Map<number, BadgeDef>> {
 export async function getUserBadges(db: D1b, uid: number): Promise<BadgeView[]> {
   const r = await db
     .prepare<Record<string, number | string>>(
-      `SELECT b.badge_id, b.name, b.icon, b.color, b.level, b.description, ub.source, ub.obtain_date
+      `SELECT b.badge_id, b.name, b.icon, b.color, b.level, b.kind, b.description, ub.source, ub.obtain_date
        FROM bbs_user_badge ub JOIN bbs_badge b ON b.badge_id = ub.badge_id
        WHERE ub.uid = ? AND b.enabled = 1
        ORDER BY b.level DESC, b.sort ASC, b.badge_id ASC`,
@@ -113,15 +130,25 @@ export function topBadgeOf(views: BadgeView[]): BadgeView | null {
   return [...views].sort((a, b) => b.level - a.level || a.badgeId - b.badgeId)[0] ?? null;
 }
 
-/** 计算某用户按经验/默认应自动获得、但尚未拥有的徽章 */
-function dueBadges(defs: BadgeDef[], owned: Set<number>, credits: number): { badgeId: number; source: string; level: number }[] {
+/** 计算某用户按经验/金币/默认应自动获得、但尚未拥有的徽章 */
+function dueBadges(
+  defs: BadgeDef[],
+  owned: Set<number>,
+  credits: number,
+  golds: number,
+): { badgeId: number; source: string; level: number }[] {
   const out: { badgeId: number; source: string; level: number }[] = [];
   for (const d of defs) {
     if (!d.enabled || owned.has(d.badgeId)) continue;
     if (d.isDefault === 1) {
+      // 注册默认（如初级徽章、小兵军职）优先，避免与金币链重复入队
       out.push({ badgeId: d.badgeId, source: 'register', level: d.level });
-    } else if (d.kind === 'exp' && d.needExp > 0 && credits >= d.needExp) {
+      continue;
+    }
+    if (d.kind === 'exp' && d.needExp > 0 && credits >= d.needExp) {
       out.push({ badgeId: d.badgeId, source: 'exp', level: d.level });
+    } else if (d.kind === 'gold' && golds >= d.needGold) {
+      out.push({ badgeId: d.badgeId, source: 'gold', level: d.level });
     }
   }
   return out;
@@ -131,7 +158,7 @@ function dueBadges(defs: BadgeDef[], owned: Set<number>, credits: number): { bad
  * 确保单用户的自动徽章（默认 + 经验链），幂等。返回最新徽章列表。
  * 读时懒补偿：bootstrap / 公开主页调用；重复调用无副作用（PK 冲突忽略）。
  */
-export async function ensureUserBadges(db: D1b, uid: number, credits: number): Promise<BadgeView[]> {
+export async function ensureUserBadges(db: D1b, uid: number, credits: number, golds: number): Promise<BadgeView[]> {
   if (uid <= 0) return [];
   try {
   const [defs, ownedRows] = await Promise.all([
@@ -139,7 +166,12 @@ export async function ensureUserBadges(db: D1b, uid: number, credits: number): P
     db.prepare<{ badge_id: number }>('SELECT badge_id FROM bbs_user_badge WHERE uid = ?').bind(uid).all(),
   ]);
   const owned = new Set(ownedRows.results.map((r) => Number(r.badge_id)));
-  const due = dueBadges(defs, owned, Math.max(0, Math.trunc(credits || 0)));
+  const due = dueBadges(
+    defs,
+    owned,
+    Math.max(0, Math.trunc(credits || 0)),
+    Math.max(0, Math.trunc(golds || 0)),
+  );
   if (due.length) {
     const ts = now();
     const stmts: Stmt[] = due.map((d) =>
@@ -206,6 +238,7 @@ export async function ensureUsersTopBadges(
         icon: def.icon,
         color: def.color,
         level: Number(r.level ?? def.level),
+        kind: def.kind,
         description: def.description,
         source: String(r.source ?? 'admin'),
         obtainDate: Number(r.obtain_date ?? 0),
@@ -216,7 +249,8 @@ export async function ensureUsersTopBadges(
   const stmts: Stmt[] = [];
   for (const u of uniq) {
     const owned = ownedByUser.get(u.uid) ?? new Set<number>();
-    const due = dueBadges(defs, owned, Math.max(0, Math.trunc(u.credits || 0)));
+    // 批量作者路径（帖子列表/楼层）只服务经验徽章 topBadge，金币勋章不在此展示，gold 传 0 不补授
+    const due = dueBadges(defs, owned, Math.max(0, Math.trunc(u.credits || 0)), 0);
     for (const d of due) {
       stmts.push(
         db
@@ -233,6 +267,7 @@ export async function ensureUsersTopBadges(
           icon: def.icon,
           color: def.color,
           level: d.level,
+          kind: def.kind,
           description: def.description,
           source: d.source,
           obtainDate: ts,
@@ -288,5 +323,36 @@ export async function getBadgeProgress(db: D1b, uid: number, credits: number, vi
   } catch (e) {
     console.error('[badge] getBadgeProgress degraded to zero progress:', e);
     return { currentExp: exp0, currentLevel: 0, top: null, next: null, needExp: 0 };
+  }
+}
+
+/** 从徽章列表取当前最高军职勋章（kind='gold'，level 最大；并列取 sort 小、badge_id 小） */
+export function topMedalOf(views: BadgeView[]): BadgeView | null {
+  const medals = views.filter((v) => v.kind === 'gold');
+  if (!medals.length) return null;
+  return [...medals].sort((a, b) => b.level - a.level || a.badgeId - b.badgeId)[0] ?? null;
+}
+
+/** 个人主页/侧栏军职进度：当前最高勋章 + 下一枚金币门槛与差值 */
+export async function getMedalProgress(db: D1b, uid: number, golds: number, views?: BadgeView[]): Promise<MedalProgress> {
+  const g0 = Math.max(0, Math.trunc(golds || 0));
+  try {
+    const [defs, ownedViews] = await Promise.all([listBadgeDefs(db, true), Promise.resolve(views ?? null)]);
+    const list = ownedViews ?? (await getUserBadges(db, uid));
+    const top = topMedalOf(list);
+    // 勋章只升不降、永久保留：下一枚取「尚未拥有」的最低阈值军职，避免金币消费后余额下降回选已拥有的低阶勋章
+    const ownedIds = new Set(list.map((v) => v.badgeId));
+    const next = defs
+      .filter((d) => d.kind === 'gold' && !ownedIds.has(d.badgeId))
+      .sort((a, b) => a.needGold - b.needGold || a.level - b.level)[0] ?? null;
+    return {
+      currentGold: g0,
+      top,
+      next,
+      needGold: next ? Math.max(0, next.needGold - g0) : 0,
+    };
+  } catch (e) {
+    console.error('[badge] getMedalProgress degraded to zero progress:', e);
+    return { currentGold: g0, top: null, next: null, needGold: 0 };
   }
 }

@@ -21,7 +21,7 @@ import { RelatedThreads } from '../../../components/RelatedThreads';
 import { ThreadSkeleton } from '../../../components/ThreadSkeleton';
 import { ThreadToc } from '../../../components/ThreadToc';
 import { VBadge } from '../../../components/VBadge';
-import { UserBadge } from '../../../components/Badge';
+import { UserBadge, AuthorBadgePanel } from '../../../components/Badge';
 import { ThreadRewards } from '../../../components/ThreadRewards';
 import { NotFoundPage } from './NotFoundPage';
 import { Turnstile, turnstileDisabled } from '../../../components/Turnstile';
@@ -1707,6 +1707,17 @@ export function ThreadPage() {
                       </span>
                     )}
                   </div>
+                  {/* 作者徽章/军职勋章/金币积分/经验进度（公开资料接口下发，桌面右栏；修复详情页作者卡不显示徽章） */}
+                  {au && (
+                    <AuthorBadgePanel
+                      topBadge={au.topBadge}
+                      badgeProgress={au.badgeProgress}
+                      topMedal={au.topMedal}
+                      medalProgress={au.medalProgress}
+                      golds={au.golds}
+                      credits={au.credits}
+                    />
+                  )}
                   <div className="mt-3 grid grid-cols-3 gap-2 border-t border-zh-line pt-3">
                     {(
                       [

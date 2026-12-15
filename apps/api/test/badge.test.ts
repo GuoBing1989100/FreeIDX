@@ -11,11 +11,13 @@ import { l0Clear } from '../src/core/cache';
 import { issueAdminToken } from '../src/core/auth/admin';
 import {
   topBadgeOf,
+  topMedalOf,
   ensureUserBadges,
   ensureUsersTopBadges,
   grantBadge,
   revokeBadge,
   getBadgeProgress,
+  getMedalProgress,
   type BadgeView,
 } from '../src/core/badge';
 import type { D1b } from '../src/core/db';
@@ -35,10 +37,19 @@ function viewRow(badgeId: number, level: number, source = 'exp') {
   return { badge_id: badgeId, name: `徽章${badgeId}`, icon: '🏅', color: '#f59e0b', level, description: '', source, obtain_date: 1 };
 }
 
-/** core 集成测试规则（读时懒补偿链路） */
-function coreRules(opts: { owned?: unknown[]; finalViews?: unknown[] } = {}): SqlRule[] {
+/** 蛇形 D1 行：金币军职勋章链（小兵注册默认 + 屯长/司马金币阈值） */
+function goldDefRows() {
   return [
-    { test: /FROM bbs_badge WHERE enabled = 1/, rows: () => defRows() },
+    { badge_id: 6, name: '小兵', icon: '🪖', color: '#94a3b8', level: 1, need_exp: 0, need_gold: 0, description: '', kind: 'gold', is_default: 1, sort: 60, enabled: 1, create_date: 0 },
+    { badge_id: 7, name: '屯长', icon: '🔰', color: '#a16207', level: 2, need_exp: 0, need_gold: 100, description: '', kind: 'gold', is_default: 0, sort: 61, enabled: 1, create_date: 0 },
+    { badge_id: 9, name: '司马', icon: '🗡️', color: '#64748b', level: 4, need_exp: 0, need_gold: 1500, description: '', kind: 'gold', is_default: 0, sort: 63, enabled: 1, create_date: 0 },
+  ];
+}
+
+/** core 集成测试规则（读时懒补偿链路） */
+function coreRules(opts: { owned?: unknown[]; finalViews?: unknown[]; defs?: unknown[] } = {}): SqlRule[] {
+  return [
+    { test: /FROM bbs_badge WHERE enabled = 1/, rows: () => opts.defs ?? defRows() },
     { test: /SELECT badge_id FROM bbs_user_badge WHERE uid = \?/, rows: () => opts.owned ?? [] },
     { test: /SELECT uid, badge_id, level, source, obtain_date FROM bbs_user_badge WHERE uid IN/, rows: () => opts.owned ?? [] },
     { test: /JOIN bbs_badge/, rows: () => opts.finalViews ?? [] },
@@ -56,7 +67,7 @@ function makeCoreEnv(rules: SqlRule[]) {
 }
 
 function bv(badgeId: number, level: number): BadgeView {
-  return { badgeId, name: `b${badgeId}`, icon: '', color: '#000000', level, description: '', source: 'exp', obtainDate: 0 };
+  return { badgeId, name: `b${badgeId}`, icon: '', color: '#000000', level, kind: 'exp', description: '', source: 'exp', obtainDate: 0 };
 }
 
 describe('徽章 core 纯逻辑', () => {
@@ -81,12 +92,38 @@ describe('徽章 core 纯逻辑', () => {
     expect(max.needExp).toBe(0);
     expect(max.currentLevel).toBe(3);
   });
+
+  it('topMedalOf：只取 kind=gold 且 level 最高；无金币勋章为 null', () => {
+    const mixed = [
+      { ...bv(2, 2), kind: 'exp' },
+      { ...bv(7, 2), kind: 'gold' },
+      { ...bv(9, 4), kind: 'gold' },
+    ];
+    expect(topMedalOf(mixed)?.badgeId).toBe(9);
+    expect(topMedalOf([bv(1, 1)])).toBeNull();
+  });
+
+  it('getMedalProgress：当前最高军职 + 下一枚未拥有勋章差值；全拥有满级 null；消费降级不回选已拥有', async () => {
+    const { db } = makeCoreEnv(coreRules({ defs: goldDefRows() }));
+    const owned67 = [{ ...bv(6, 1), kind: 'gold' }, { ...bv(7, 2), kind: 'gold' }];
+    const p = await getMedalProgress(db, 1, 200, owned67);
+    expect(p.currentGold).toBe(200);
+    expect(p.top?.badgeId).toBe(7);
+    expect(p.next?.badgeId).toBe(9);
+    expect(p.needGold).toBe(1300);
+
+    const all = [...owned67, { ...bv(9, 4), kind: 'gold' }];
+    const max = await getMedalProgress(db, 1, 50, all);
+    expect(max.top?.badgeId).toBe(9);
+    expect(max.next).toBeNull();
+    expect(max.needGold).toBe(0);
+  });
 });
 
 describe('徽章读时懒补偿（ensureUserBadges）', () => {
   it('注册默认徽章：credits=0 也授予 source=register', async () => {
     const { db, calls } = makeCoreEnv(coreRules({ finalViews: [viewRow(1, 1, 'register')] }));
-    const out = await ensureUserBadges(db, 1, 0);
+    const out = await ensureUserBadges(db, 1, 0, 0);
     const ins = calls.filter((c) => /INSERT OR IGNORE INTO bbs_user_badge/.test(c.sql));
     expect(ins).toHaveLength(1);
     expect(ins[0]!.params).toEqual([1, 1, 1, 'register', expect.any(Number)]);
@@ -97,7 +134,7 @@ describe('徽章读时懒补偿（ensureUserBadges）', () => {
     const { db, calls } = makeCoreEnv(
       coreRules({ owned: [{ badge_id: 1 }], finalViews: [viewRow(1, 1), viewRow(2, 2), viewRow(3, 3)] }),
     );
-    await ensureUserBadges(db, 1, 500);
+    await ensureUserBadges(db, 1, 500, 0);
     const ins = calls.filter((c) => /INSERT OR IGNORE INTO bbs_user_badge/.test(c.sql));
     const pairs = ins.map((c) => [c.params[1], c.params[3]]);
     expect(pairs).toEqual(expect.arrayContaining([[2, 'exp'], [3, 'exp']]));
@@ -108,15 +145,30 @@ describe('徽章读时懒补偿（ensureUserBadges）', () => {
     const { db, calls } = makeCoreEnv(
       coreRules({ owned: [{ badge_id: 1 }, { badge_id: 2 }, { badge_id: 3 }], finalViews: [viewRow(1, 1), viewRow(2, 2), viewRow(3, 3)] }),
     );
-    await ensureUserBadges(db, 1, 500);
+    await ensureUserBadges(db, 1, 500, 0);
     expect(calls.some((c) => /INSERT/.test(c.sql))).toBe(false);
   });
 
   it('异常降级：徽章表缺失/查询失败时返回空数组且不抛错', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { db } = makeCoreEnv([]);
-    await expect(ensureUserBadges(db, 1, 100)).resolves.toEqual([]);
+    await expect(ensureUserBadges(db, 1, 100, 0)).resolves.toEqual([]);
     spy.mockRestore();
+  });
+
+  it('金币勋章：golds=1500 小兵走 register、屯长/司马走 gold 自动授予', async () => {
+    const { db, calls } = makeCoreEnv(
+      coreRules({
+        defs: goldDefRows(),
+        owned: [],
+        finalViews: [viewRow(6, 1, 'register'), viewRow(7, 2, 'gold'), viewRow(9, 4, 'gold')],
+      }),
+    );
+    await ensureUserBadges(db, 1, 0, 1500);
+    const ins = calls.filter((c) => /INSERT OR IGNORE INTO bbs_user_badge/.test(c.sql));
+    const pairs = ins.map((c) => [c.params[1], c.params[3]]);
+    expect(pairs).toEqual(expect.arrayContaining([[6, 'register'], [7, 'gold'], [9, 'gold']]));
+    expect(ins).toHaveLength(3);
   });
 });
 
@@ -221,6 +273,23 @@ describe('后台徽章管理 HTTP', () => {
     expect(ins!.params[2]).toBe('#abcdef');
     expect(ins!.params[3]).toBe(5);
     expect(ins!.params[6]).toBe('manual');
+  });
+
+  it('POST /api/admin/badges：新建金币勋章，kind=gold 与 needGold 落库', async () => {
+    const { env, calls } = makeAdminEnv([{ test: /INSERT INTO bbs_badge/, rows: [] }]);
+    const res = await app.request(
+      '/api/admin/badges',
+      {
+        method: 'POST',
+        headers: await writeHeaders(),
+        body: JSON.stringify({ name: '骠骑将军', icon: '🐎', color: '#dc2626', level: 7, needGold: 60000, kind: 'gold', isDefault: 0, sort: 66, enabled: 1 }),
+      },
+      env,
+    );
+    expect((await jsonOf(res)).code).toBe(Code.OK);
+    const ins = calls.find((c) => /INSERT INTO bbs_badge/.test(c.sql));
+    expect(ins!.params[6]).toBe('gold');
+    expect(ins!.params[11]).toBe(60000);
   });
 
   it('POST /api/admin/badges：名称为空 → 校验失败', async () => {

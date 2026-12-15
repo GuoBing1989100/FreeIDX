@@ -13,7 +13,7 @@ import { THREAD_LIST_COLS, USER_PUBLIC_COLS, T } from '../../core/db/columns';
 import { cursorCond } from '../../core/db/paginate';
 import { postListAccessFilter, threadListAccessFilter, type AccessCtx } from '../../core/access';
 import { loadForumlist, loadGrouplist, loadViewer, makeAccessCtx } from '../../core/loaders';
-import { ensureUserBadges, getBadgeProgress } from '../../core/badge';
+import { ensureUserBadges, getBadgeProgress, getMedalProgress } from '../../core/badge';
 import { core, intParam, avatarAutoOf, type ReadEnv } from '../shared';
 
 /** 在线口径：bbs_session.last_date 距今 15 分钟内（与 /api/online 列表同源表） */
@@ -81,8 +81,10 @@ export function userRoutes(): Hono<ReadEnv> {
     const group = grouplist[Number(u.gid)];
     const avatarAuto = avatarAutoOf(Number(u.avatar), u.avatar_auto);
     // 徽章：读时幂等补偿 + 下一档进度（公开主页所有人可见）
-    const badges = await ensureUserBadges(db, uid, Number(u.credits));
+    const golds = Number(u.golds ?? 0);
+    const badges = await ensureUserBadges(db, uid, Number(u.credits), golds);
     const badgeProgress = await getBadgeProgress(db, uid, Number(u.credits), badges);
+    const medalProgress = await getMedalProgress(db, uid, golds, badges);
 
     // online + 社交计数并行取（A 组：A6 在线 / A3 关注）
     const ts = now();
@@ -115,6 +117,10 @@ export function userRoutes(): Hono<ReadEnv> {
         badges,
         topBadge: badgeProgress.top,
         badgeProgress,
+        /** 军职勋章（金币链）：勋章墙 + 当前最高 + 下一级金币进度 */
+        medals: badges.filter((b) => b.kind === 'gold'),
+        topMedal: medalProgress.top,
+        medalProgress,
         createDate: Number(u.create_date),
         loginDate: Number(u.login_date),
         online: Number(sess?.last_date ?? 0) > ts - ONLINE_WINDOW,

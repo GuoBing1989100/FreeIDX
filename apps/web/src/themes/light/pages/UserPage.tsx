@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { ApiError, apiGet, fmtDate, toggleFollow } from '../../../lib/api';
-import { Code, type BadgeProgress, type BadgeView } from '@freeidx/shared';
+import { Code, type BadgeProgress, type BadgeView, type MedalProgress } from '@freeidx/shared';
 import { NotFoundPage } from './NotFoundPage';
 import { apiErrorMessage } from '../../../lib/errors';
 import { idParam } from '../../../lib/params';
@@ -13,7 +13,7 @@ import { PmButton } from '../../../components/PmButton';
 import { ThreadList } from '../../../components/ThreadList';
 import { UserReplyList } from '../../../components/UserReplyList';
 import { VBadge } from '../../../components/VBadge';
-import { BadgeWall, UserBadge } from '../../../components/Badge';
+import { BadgeWall, UserBadge, MedalWall, MedalCard } from '../../../components/Badge';
 import { useCursorThreads } from '../../../hooks/useCursorThreads';
 import { useAuth } from '../../../store/auth';
 import { useAuthModal } from '../../../store/authModal';
@@ -50,6 +50,10 @@ export interface UserProfile {
   topBadge?: BadgeView | null;
   /** 经验→下一档进度 */
   badgeProgress?: BadgeProgress;
+  /** 军职勋章（金币链） */
+  medals?: BadgeView[];
+  topMedal?: BadgeView | null;
+  medalProgress?: MedalProgress;
 }
 
 /** NumberBoard 磁贴（#f8f9fa 浅底 5px 圆角 + 加粗数字 + #909399 描述） */
@@ -235,6 +239,15 @@ export function UserPage() {
                   <div className="mt-4">
                     <p className="mb-2 text-xs font-semibold text-lt-grey">{t('badge_wall_title')}</p>
                     <BadgeWall badges={p.badges} />
+                  </div>
+                )}
+                {p.medals && p.medals.length > 0 && (
+                  <div className="mt-4">
+                    <p className="mb-2 text-xs font-semibold text-lt-grey">{t('medal_wall_title')}</p>
+                    <MedalCard medal={p.topMedal} progress={p.medalProgress} />
+                    <div className="mt-2">
+                      <MedalWall medals={p.medals} />
+                    </div>
                   </div>
                 )}
                 {bp && (

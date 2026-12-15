@@ -6,11 +6,11 @@
  */
 import { Fragment, useEffect, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import type { BadgeProgress, BadgeView, ForumNode } from '@freeidx/shared';
+import type { BadgeProgress, BadgeView, ForumNode, MedalProgress } from '@freeidx/shared';
 import { Icon, type IconName } from './icons';
 import { Avatar } from './Avatar';
 import { Skeleton } from './Skeleton';
-import { UserBadge, BadgeIcon } from './Badge';
+import { UserBadge, BadgeIcon, MedalCard } from './Badge';
 import { useForumName, useT } from '../lib/i18n';
 import { useAuthModal } from '../store/authModal';
 import { useAuth } from '../store/auth';
@@ -644,7 +644,7 @@ export function TitleBadge({ text, className = '' }: { text?: string; className?
 }
 
 export function UserSideCard(props: {
-  me: { uid: number; username: string; avatar: number; gid: number; threads: number; posts: number; credits: number; golds: number; following: number; followers: number; title?: string; badges?: BadgeView[]; topBadge?: BadgeView | null; badgeProgress?: BadgeProgress };
+  me: { uid: number; username: string; avatar: number; gid: number; threads: number; posts: number; credits: number; golds: number; following: number; followers: number; title?: string; badges?: BadgeView[]; topBadge?: BadgeView | null; badgeProgress?: BadgeProgress; medals?: BadgeView[]; topMedal?: BadgeView | null; medalProgress?: MedalProgress };
   groupName: string;
   progress: number;
 }) {
@@ -721,6 +721,15 @@ export function UserSideCard(props: {
               <span className="rounded bg-[rgba(41,151,247,0.1)] px-1.5 py-0.5 text-[11px] font-medium leading-none text-brand">
                 v{me.gid}
               </span>
+            </div>
+          )}
+          {/* 军职勋章（金币链）：当前最高勋章大卡 + 下一级金币进度，多枚时下方横排 */}
+          <MedalCard medal={me.topMedal} progress={me.medalProgress} />
+          {me.medals && me.medals.length > 1 && (
+            <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1">
+              {me.medals.slice(0, 6).map((m) => (
+                <UserBadge key={m.badgeId} badge={m} size="xs" />
+              ))}
             </div>
           )}
           {/* 金币 / 积分两格：手机端首页此前看不到金币数值，桌面端一并补齐，两端一致 */}

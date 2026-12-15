@@ -5,6 +5,7 @@ import {
   type AnnouncementItem,
   type BadgeProgress,
   type BadgeView,
+  type MedalProgress,
   type ForumNode,
   type GroupRow,
   type NavItem,
@@ -177,6 +178,10 @@ interface AuthState {
     topBadge?: BadgeView | null;
     /** 经验→下一档徽章进度 */
     badgeProgress?: BadgeProgress;
+    /** 军职勋章（金币链） */
+    medals?: BadgeView[];
+    topMedal?: BadgeView | null;
+    medalProgress?: MedalProgress;
   }) | null;
   /** 站点运行数据（posts/users 计数，bootstrap 随下发） */
   runtime?: { posts: number; users: number };
