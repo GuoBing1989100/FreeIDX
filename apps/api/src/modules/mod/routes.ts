@@ -401,6 +401,10 @@ export function modRoutes(): Hono<ReadEnv> {
       db
         .prepare('INSERT INTO bbs_modlog (uid,tid,pid,subject,comment,create_date,action) VALUES (?,?,?,?,?,?,?)')
         .bind(v.uid, tid, Number(thread.firstpid), String(thread.subject), note, ts, 'reward') as unknown as Stmt,
+      /* 公开奖励账本：详情页向所有访客展示发放人/金额/备注/时间（与 modlog 审计留痕并行） */
+      db
+        .prepare('INSERT INTO bbs_thread_reward (tid,uid,author_uid,gold,note,create_date) VALUES (?,?,?,?,?,?)')
+        .bind(tid, v.uid, authorUid, amount, note, ts) as unknown as Stmt,
     ];
     await db.batch(stmts);
     await cache.del(`user:${authorUid}`);

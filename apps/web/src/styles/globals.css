@@ -873,3 +873,97 @@ li[id^='pid-']:target {
   color: #0084ff;
   font-weight: 600;
 }
+
+/* ============ 0043 列表圆形印章水印（已测可用 / 测试不可用 / 回复得金币） ============ */
+.seal-stamp {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  padding: 5px;
+  border-radius: 9999px;
+  border: 2px solid currentColor;
+  box-shadow: inset 0 0 0 1.5px currentColor, 0 1px 5px rgba(0, 0, 0, 0.14);
+  transform: rotate(-10deg);
+  opacity: 0.94;
+  line-height: 1.12;
+  text-align: center;
+  user-select: none;
+  pointer-events: none;
+}
+.seal-stamp::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 9999px;
+  border: 1px solid currentColor;
+  opacity: 0.5;
+}
+.seal-stamp-line {
+  position: relative;
+  z-index: 1;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+}
+.seal-ok {
+  color: #16a34a;
+  background: rgba(22, 163, 74, 0.09);
+}
+.seal-bad {
+  color: #dc2626;
+  background: rgba(220, 38, 38, 0.09);
+}
+.seal-gold {
+  color: #d97706;
+  background: rgba(217, 119, 6, 0.11);
+}
+
+/* ============ 移动端视觉打磨（<768px）：统一间距/卡片/列表/侧栏，消除拼接感 ============ */
+@media (max-width: 767.98px) {
+  /* 主内容区收窄边距，给列表/卡片更多宽度 */
+  #body {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  /* 卡片圆角统一，避免直角与圆角混用的拼接感 */
+  .theme-zh .zh-card {
+    border-radius: 10px;
+  }
+  /* 帖子列表行：收紧纵向留白与左右内边距，元信息换行更紧凑 */
+  .theme-zh .thread-row {
+    padding: 0.62rem 0.75rem;
+  }
+  .theme-zh .thread-row .flex.flex-wrap {
+    gap: 0.25rem 0.6rem;
+  }
+  /* 印章在窄屏等比缩小，不挤压标题 */
+  .seal-stamp {
+    width: 42px;
+    height: 42px;
+    padding: 4px;
+  }
+  .seal-stamp-line {
+    font-size: 8.5px;
+  }
+  /* 右栏卡片在手机堆叠时缩小卡片间距 */
+  .theme-zh aside .zh-card {
+    margin-bottom: 0.75rem;
+  }
+  /* 详情主贴/回复卡圆角与桌面一致，正文行高舒适 */
+  .theme-zh .card-thread,
+  .theme-zh .card-postlist {
+    border-radius: 10px;
+  }
+  .theme-zh .post-body {
+    font-size: 14px;
+  }
+  /* 侧栏用户卡统计四格在窄屏保持可读 */
+  .theme-zh aside .zh-card .grid-cols-4 {
+    gap: 0.35rem;
+  }
+}
+

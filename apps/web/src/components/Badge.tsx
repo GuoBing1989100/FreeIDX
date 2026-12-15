@@ -10,7 +10,7 @@ import type { BadgeView } from '@freeidx/shared';
 const cx = (...parts: Array<string | false | null | undefined>): string => parts.filter(Boolean).join(' ');
 
 /** 图标：http(s)、/files、/ 开头视为图片 URL，否则按 emoji/文本渲染 */
-function BadgeIcon({ icon, size }: { icon: string; size: number }) {
+export function BadgeIcon({ icon, size }: { icon: string; size: number }) {
   const src = String(icon ?? '');
   if (/^https?:\/\//i.test(src) || src.startsWith('/')) {
     return (

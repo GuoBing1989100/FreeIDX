@@ -874,6 +874,38 @@ export function threadRoutes(): Hono<ReadEnv> {
       db,
       pageUids.map((uid) => ({ uid, credits: usersMap.get(uid)?.credits ?? 0 })),
     );
+    /* 管理员金币奖励公开记录（按 tid 倒序，JOIN 发放人资料；旧库未迁移时 best-effort 降级为空） */
+    let rewardRows: Array<{
+      reward_id: number; tid: number; uid: number; gold: number; note: string; create_date: number;
+      username: string; avatar: number; avatar_auto: number;
+    }> = [];
+    try {
+      const rewardRes = await db
+        .prepare(
+          `SELECT r.reward_id, r.tid, r.uid, r.gold, r.note, r.create_date,
+                  u.username, u.avatar, u.avatar_auto
+             FROM bbs_thread_reward r
+             LEFT JOIN bbs_user u ON u.uid = r.uid
+            WHERE r.tid = ?
+            ORDER BY r.reward_id DESC`,
+        )
+        .bind(tid)
+        .all();
+      rewardRows = rewardRes.results as typeof rewardRows;
+    } catch {
+      rewardRows = [];
+    }
+    const rewards = rewardRows.map((r) => ({
+      rewardId: Number(r.reward_id),
+      tid: Number(r.tid),
+      uid: Number(r.uid),
+      username: String(r.username ?? 'admin'),
+      avatar: Number(r.avatar ?? 0),
+      ...(Number(r.avatar_auto ?? 0) > 0 ? { avatarAuto: Number(r.avatar_auto) } : {}),
+      gold: Number(r.gold ?? 0),
+      note: String(r.note ?? ''),
+      createDate: Number(r.create_date ?? 0),
+    }));
     const postsOut = posts.map((p) => {
       const author = usersMap.get(p.uid);
       const quote = quotedRows.find((q) => q.pid === p.quotepid);
@@ -990,6 +1022,7 @@ export function threadRoutes(): Hono<ReadEnv> {
       /** 上一篇/下一篇（同版块 tid 邻接；无则 null） */
       prev: prevRow ? { tid: prevRow.tid, subject: prevRow.subject } : null,
       next: nextRow ? { tid: nextRow.tid, subject: nextRow.subject } : null,
+      rewards,
     };
     return ok(c, 'ok', { data: detail });
   });

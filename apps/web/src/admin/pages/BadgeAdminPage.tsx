@@ -5,7 +5,7 @@
  *  - UserBadgeManager：用户编辑页内嵌的派发/收回面板。
  * 后台文案统一走 useAdminT（admin 命名空间，缺失时第二参中文兜底）。
  */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   createBadge,
@@ -15,6 +15,7 @@ import {
   grantUserBadge,
   revokeUserBadge,
   updateBadge,
+  uploadBadgeIcon,
   type AdminBadgeRow,
   type BadgeInput,
 } from '../api';
@@ -109,6 +110,37 @@ export function BadgeAdminPage() {
     },
   );
 
+  /* 徽章图标本地上传：选图 → dataURL → R2 site/badge/ → 回填 /files 直链（仅管理员） */
+  const iconFileRef = useRef<HTMLInputElement>(null);
+  const [iconUploading, setIconUploading] = useState(false);
+  const [iconUploadErr, setIconUploadErr] = useState('');
+  const onPickIcon = (file: File | undefined | null) => {
+    if (!file) return;
+    if (!/^image\/(png|jpe?g|gif|webp)$/.test(file.type)) {
+      setIconUploadErr(t('admin_badge_upload_format', '仅支持 PNG / JPG / GIF / WebP 图片'));
+      return;
+    }
+    if (file.size > 512 * 1024) {
+      setIconUploadErr(t('admin_badge_upload_size', '图片需小于 512KB'));
+      return;
+    }
+    setIconUploadErr('');
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        setIconUploading(true);
+        const res = await uploadBadgeIcon(String(reader.result ?? ''));
+        setEditing((prev) => (prev ? { ...prev, icon: res.url } : prev));
+      } catch (e) {
+        setIconUploadErr((e as Error).message || t('admin_badge_upload_failed', '上传失败'));
+      } finally {
+        setIconUploading(false);
+        if (iconFileRef.current) iconFileRef.current.value = '';
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
   const list = q.data?.list ?? [];
 
   return (
@@ -185,13 +217,24 @@ export function BadgeAdminPage() {
             <Field label={t('admin_badge_field_name', '徽章名称')} hint={t('admin_badge_field_name_hint', '≤30 字，前台徽章上显示')}>
               <Input value={editing.name} maxLength={30} onChange={(e) => setEditing({ ...editing, name: e.target.value })} placeholder={t('admin_badge_name_placeholder', '如：论坛达人')} />
             </Field>
-            <Field label={t('admin_badge_field_icon', '图标')} hint={t('admin_badge_field_icon_hint', 'emoji（如 🏅）或图片 URL（/files/...、https://...）')}>
+            <Field label={t('admin_badge_field_icon', '图标')} hint={t('admin_badge_field_icon_hint', 'emoji（如 🏅）、粘贴图片 URL，或直接上传本地图片（PNG/JPG/GIF/WebP，≤512KB）')}>
               <div className="flex items-center gap-2">
-                <span className="flex h-9 w-9 items-center justify-center rounded border border-line-soft bg-surface">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded border border-line-soft bg-surface">
                   <BadgeIcon icon={editing.icon} size={22} />
                 </span>
-                <Input className="flex-1" value={editing.icon} onChange={(e) => setEditing({ ...editing, icon: e.target.value })} placeholder="🏅" />
+                <Input className="flex-1" value={editing.icon} onChange={(e) => setEditing({ ...editing, icon: e.target.value })} placeholder="🏅 https://…" />
+                <input
+                  ref={iconFileRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/gif,image/webp"
+                  className="hidden"
+                  onChange={(e) => onPickIcon(e.target.files?.[0])}
+                />
+                <Button type="button" size="sm" loading={iconUploading} onClick={() => iconFileRef.current?.click()}>
+                  {t('admin_badge_upload', '上传图片')}
+                </Button>
               </div>
+              {iconUploadErr && <p className="mt-1 text-xs text-destructive">{iconUploadErr}</p>}
             </Field>
             <Field label={t('admin_badge_field_color', '主题色')} hint={t('admin_badge_field_color_hint', '#rrggbb，用于徽章描边/柔光/进度条')}>
               <div className="flex items-center gap-2">

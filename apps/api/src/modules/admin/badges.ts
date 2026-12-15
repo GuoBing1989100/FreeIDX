@@ -12,7 +12,8 @@ import { Hono, type Context } from 'hono';
 import { Code } from '@freeidx/shared';
 import { AppError, ok } from '../../middleware/envelope';
 import type { ApiT } from '../../core/i18n';
-import { core, readJson, type ReadEnv } from '../shared';
+import { core, readJson, decodeBase64, type ReadEnv } from '../shared';
+import { filesBucket } from '../attach/core';
 import { listBadgeDefs, grantBadge, revokeBadge, type BadgeDef } from '../../core/badge';
 
 type Ctx = Context<ReadEnv>;
@@ -92,6 +93,34 @@ export function adminBadgeRoutes(): Hono<ReadEnv> {
       )
       .run();
     return ok(c, t('common.saved'), { data: { badgeId: Number(r.meta?.last_row_id ?? 0) } });
+  });
+
+  /**
+   * 徽章图标上传（base64 dataURL → R2 site/badge/，返回 /files/ 直链）。
+   * 仅 gid=1（adminGuard 全局覆盖 /api/admin/*）；图标经 /files/site/ 公共前缀匿名可读。
+   */
+  app.post('/api/admin/badges/upload-icon', async (c: Ctx) => {
+    const t = c.get('t');
+    const b = (await readJson(c)) as Record<string, unknown>;
+    const raw = String(b.data ?? '').trim();
+    const m = /^data:image\/(png|jpe?g|gif|webp);base64,([A-Za-z0-9+/=\s]+)$/.exec(raw);
+    if (!m) throw new AppError(Code.VALIDATION_ERROR, t('admin.iconFormat'));
+    const ext = m[1] === 'jpeg' ? 'jpg' : m[1];
+    let bytes: Uint8Array;
+    try {
+      bytes = decodeBase64(raw, t);
+    } catch {
+      throw new AppError(Code.VALIDATION_ERROR, t('admin.iconDecodeFailed'));
+    }
+    const MAX_BYTES = 512 * 1024;
+    if (!bytes.length || bytes.length > MAX_BYTES) {
+      throw new AppError(Code.FORM_FILE_TOO_LARGE, t('admin.iconTooLarge'), { size: bytes.length });
+    }
+    const key = `site/badge/${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${ext}`;
+    await filesBucket(c.env).put(key, bytes, {
+      httpMetadata: { contentType: `image/${ext === 'jpg' ? 'jpeg' : ext}` },
+    });
+    return ok(c, t('common.saved'), { data: { url: `/files/${key}` } });
   });
 
   /** 更新徽章 */

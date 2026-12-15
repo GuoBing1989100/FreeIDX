@@ -10,7 +10,7 @@ import type { BadgeProgress, BadgeView, ForumNode } from '@freeidx/shared';
 import { Icon, type IconName } from './icons';
 import { Avatar } from './Avatar';
 import { Skeleton } from './Skeleton';
-import { UserBadge } from './Badge';
+import { UserBadge, BadgeIcon } from './Badge';
 import { useForumName, useT } from '../lib/i18n';
 import { useAuthModal } from '../store/authModal';
 import { useAuth } from '../store/auth';
@@ -674,16 +674,55 @@ export function UserSideCard(props: {
             </span>
           )}
           <TitleBadge text={me.title} className="mt-1" />
-          {/* 徽章行：当前最高档徽章显眼展示；无徽章时回退 v{gid} 组号（gid 是权限组，非经验等级） */}
-          <div className="mt-1.5 flex min-h-[22px] items-center justify-center gap-1.5">
-            {me.topBadge ? (
-              <UserBadge badge={me.topBadge} size="md" showName />
-            ) : (
+          {/* 徽章区：当前最高档徽章以大图标+名称+档位醒目展示，多枚时下方横排；无徽章回退 v{gid} */}
+          {me.topBadge ? (
+            <div className="mt-2 w-full">
+              <div
+                className="flex items-center justify-center gap-2.5 rounded-xl border px-3 py-2"
+                style={{
+                  borderColor: `${me.topBadge.color}59`,
+                  background: `linear-gradient(135deg, ${me.topBadge.color}22, ${me.topBadge.color}08)`,
+                  boxShadow: `0 0 16px ${me.topBadge.color}26 inset`,
+                }}
+              >
+                <span
+                  className="grid size-11 shrink-0 place-items-center rounded-full bg-card/80"
+                  style={{ boxShadow: `0 0 14px ${me.topBadge.color}66` }}
+                >
+                  <BadgeIcon icon={me.topBadge.icon} size={30} />
+                </span>
+                <span className="min-w-0 text-left">
+                  <span className="flex items-center gap-1.5">
+                    <b className="truncate text-[13px] font-bold" style={{ color: me.topBadge.color }}>
+                      {me.topBadge.name}
+                    </b>
+                    <span
+                      className="shrink-0 rounded px-1 py-px text-[10px] font-bold leading-tight text-white"
+                      style={{ backgroundColor: me.topBadge.color }}
+                    >
+                      Lv.{me.topBadge.level}
+                    </span>
+                  </span>
+                  <span className="mt-0.5 block truncate text-[10px] text-muted-foreground">
+                    {me.topBadge.description || t('badge_current')}
+                  </span>
+                </span>
+              </div>
+              {me.badges && me.badges.length > 1 && (
+                <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1">
+                  {me.badges.slice(0, 6).map((b) => (
+                    <UserBadge key={b.badgeId} badge={b} size="xs" />
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="mt-1.5 flex min-h-[22px] items-center justify-center">
               <span className="rounded bg-[rgba(41,151,247,0.1)] px-1.5 py-0.5 text-[11px] font-medium leading-none text-brand">
                 v{me.gid}
               </span>
-            )}
-          </div>
+            </div>
+          )}
           {/* 金币 / 积分两格：手机端首页此前看不到金币数值，桌面端一并补齐，两端一致 */}
           <div className="mt-2 grid w-full grid-cols-2 gap-1.5">
             <div className="flex items-center justify-center gap-1 rounded-md bg-zh-stat-bg px-1.5 py-2">

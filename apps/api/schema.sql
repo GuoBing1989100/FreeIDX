@@ -11,9 +11,9 @@
 --   pnpm --filter @freeidx/api db:apply && pnpm --filter @freeidx/api db:schema:dump
 -- 并把 migrations/ 与 schema.sql 一起提交。
 --
--- 对象统计：39 表 / 82 索引
+-- 对象统计：40 表 / 84 索引
 
--- ===== 表（39）=====
+-- ===== 表（40）=====
 CREATE TABLE bbs_ad_slot (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   position TEXT NOT NULL DEFAULT '',
@@ -404,6 +404,16 @@ CREATE TABLE bbs_thread (
   reply_gold INTEGER NOT NULL DEFAULT 0
 );
 
+CREATE TABLE bbs_thread_reward (
+  reward_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  tid INTEGER NOT NULL,
+  uid INTEGER NOT NULL,
+  author_uid INTEGER NOT NULL,
+  gold INTEGER NOT NULL DEFAULT 0,
+  note TEXT NOT NULL DEFAULT '',
+  create_date INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE TABLE bbs_thread_top (
   tid INTEGER PRIMARY KEY,
   fid INTEGER NOT NULL DEFAULT 0,
@@ -507,7 +517,7 @@ CREATE TABLE bbs_vip_plan (
   gid INTEGER NOT NULL DEFAULT 0
 );
 
--- ===== 索引（82）=====
+-- ===== 索引（84）=====
 CREATE INDEX bbs_ad_slot_position ON bbs_ad_slot (position, enabled, sort);
 
 CREATE INDEX bbs_announcement_isshow ON bbs_announcement (isshow, aid);
@@ -671,3 +681,7 @@ CREATE INDEX bbs_v_apply_nonce ON bbs_v_apply (uid, nonce);
 CREATE INDEX bbs_v_apply_status ON bbs_v_apply (status, create_time);
 
 CREATE INDEX idx_card_redeemed_order ON bbs_card(redeemed_order_no);
+
+CREATE INDEX idx_thread_reward_tid ON bbs_thread_reward (tid);
+
+CREATE INDEX idx_thread_reward_uid ON bbs_thread_reward (uid);

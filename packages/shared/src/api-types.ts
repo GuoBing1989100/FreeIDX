@@ -275,6 +275,22 @@ export interface ModForumData {
   perms: { allowmod: boolean; allowdelete: boolean; allowmove: boolean };
 }
 
+/** 帖子金币奖励公开记录（管理员发奖，进帖全员可见） */
+export interface ThreadRewardView {
+  rewardId: number;
+  tid: number;
+  /** 发放管理员 */
+  uid: number;
+  username: string;
+  avatar: number;
+  avatarAuto?: number;
+  /** 奖励金币数 */
+  gold: number;
+  /** 管理员备注（可空） */
+  note: string;
+  createDate: number;
+}
+
 export interface ThreadDetail {
   thread: ThreadListItem;
   /** nameI18n：版块名多语言（0027），前台按当前界面语言取词 */
@@ -303,6 +319,8 @@ export interface ThreadDetail {
   prev?: { tid: number; subject: string } | null;
   /** 同版块下一篇（tid 更大者；无则 null 或不下发） */
   next?: { tid: number; subject: string } | null;
+  /** 管理员金币奖励公开记录（发放人/金额/备注/时间，全员可见；无奖励为空数组） */
+  rewards: ThreadRewardView[];
 }
 
 /** 收藏者：GET /api/threads/:tid/favoriters */

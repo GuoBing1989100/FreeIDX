@@ -22,6 +22,7 @@ import { ThreadSkeleton } from '../../../components/ThreadSkeleton';
 import { ThreadToc } from '../../../components/ThreadToc';
 import { VBadge } from '../../../components/VBadge';
 import { UserBadge } from '../../../components/Badge';
+import { ThreadRewards } from '../../../components/ThreadRewards';
 import { NotFoundPage } from './NotFoundPage';
 import { Turnstile, turnstileDisabled } from '../../../components/Turnstile';
 import { Alert, Breadcrumb, Button, Card, Modal, Pill, TagBadge, TitleBadge, cx, inputCls } from '../../../components/ui';
@@ -1404,6 +1405,7 @@ export function ThreadPage() {
                   </div>
                 ) : (
                   <>
+                    <ThreadRewards rewards={d?.rewards} />
                     <PostBody
                       id="thread-first-post"
                       className="post-body break-words text-sm leading-[1.7]"

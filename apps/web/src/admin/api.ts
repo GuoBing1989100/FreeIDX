@@ -467,6 +467,9 @@ export interface BadgeInput {
 }
 export const getBadges = () => apiGet<{ list: AdminBadgeRow[] }>('/api/admin/badges');
 export const createBadge = (input: BadgeInput) => apiSend<{ badgeId: number }>('POST', '/api/admin/badges', input);
+/** 徽章图标上传（base64 dataURL → R2 site/badge/，返回 /files/ 直链） */
+export const uploadBadgeIcon = (data: string) =>
+  apiSend<{ url: string }>('POST', '/api/admin/badges/upload-icon', { data });
 export const updateBadge = (id: number, input: Partial<BadgeInput>) =>
   apiSend<{ badgeId: number }>('PUT', `/api/admin/badges/${id}`, input);
 export const deleteBadge = (id: number) => apiSend<{ badgeId: number }>('DELETE', `/api/admin/badges/${id}`);

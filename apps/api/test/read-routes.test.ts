@@ -175,7 +175,12 @@ describe('只读接口集成（T1-4 DoD）', () => {
   });
 
   it('GET /api/threads/2：作者映射 + 引用块 + 游客权限位 + userip 不外泄', async () => {
-    const { env, calls } = envFor(baseRules());
+    const rules = baseRules();
+    rules.push({
+      test: /FROM bbs_thread_reward/,
+      rows: [{ reward_id: 1, tid: 2, uid: 1, gold: 50, note: '优质资源', create_date: 1700000000, username: 'admin', avatar: 1, avatar_auto: 0 }],
+    });
+    const { env, calls } = envFor(rules);
     const waited: Promise<unknown>[] = [];
     const res = await app.request('/api/threads/2', {}, env as never, {
       waitUntil: (p: Promise<unknown>) => waited.push(p),
@@ -186,6 +191,7 @@ describe('只读接口集成（T1-4 DoD）', () => {
       thread: { tid: number };
       posts: { list: Record<string, unknown>[]; totalPage: number };
       perms: Record<string, boolean>;
+      rewards: Array<{ gold: number; username: string; note: string }>;
     };
     expect(d.thread.tid).toBe(2);
     const [first, reply] = d.posts.list as [{ username: string; avatar: number; userip?: number; quoted?: { pid: number; username: string } }, ...unknown[]];
@@ -196,15 +202,19 @@ describe('只读接口集成（T1-4 DoD）', () => {
     expect(r.avatar).toBe(9);
     expect(r.quoted).toEqual({ pid: 1, username: 'admin', messageSnippet: '首贴内容' });
     expect(d.perms).toEqual({ allowpost: true, allowupdate: false, allowdelete: false, allowmod: false, seeCheck: false });
+    /* 0043 管理员金币奖励公开记录：发放人/金额/备注随详情下发，全员可见 */
+    expect(d.rewards).toHaveLength(1);
+    expect(d.rewards[0]).toMatchObject({ gold: 50, username: 'admin', note: '优质资源' });
     // 原文 message 仅下发给可编辑者（对读者剥离 message）：游客 allowupdate=false → 帖子不带 message
     expect(first).not.toHaveProperty('message');
     expect(r).not.toHaveProperty('message');
     // 详情页 SELECT 仍投影 message（供编辑初值），只是按权限门控输出
     expect(calls.some((c) => /SELECT[\s\S]*\bmessage,\s*message_fmt\b[\s\S]*FROM/.test(c.sql))).toBe(true);
-    // 19 = 原 15 + 上一篇/下一篇（UNION ALL 单语句）+ 楼层点赞计数
+    // 21 = 原 15 + 上一篇/下一篇（UNION ALL 单语句）+ 楼层点赞计数
     //      + 2（forumlist 从 L1 KV 移到 L2：冷读 1 次 SELECT bbs_cache + 回填 1 次 REPLACE）
+    //      + 1（0043 金币奖励公开记录 SELECT bbs_thread_reward）
     // 换来的收益：forumlist 失效不再消耗 KV 写额度（免费层 1,000/天 → 每次发帖 1 次即打满）
-    expect(calls.length).toBeLessThanOrEqual(20);
+    expect(calls.length).toBeLessThanOrEqual(21);
     await Promise.all(waited); // waitUntil 旁路落库
     expect(calls.some((c) => /UPDATE bbs_thread SET views/.test(c.sql))).toBe(true);
   });

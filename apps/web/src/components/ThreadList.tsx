@@ -85,11 +85,41 @@ function TestBadge({ status }: { status?: number }) {
   );
 }
 
+/** 圆形印章水印：测试状态（已测可用/测试不可用）或回复奖励，盖在列表标题行右侧，醒目且全员可见 */
+function SealStamp({ th }: { th: ThreadListItem }) {
+  const t = useT();
+  const test = Number(th.testStatus);
+  const gold = Number(th.replyGold);
+  if (test === 1) {
+    return (
+      <span className="seal-stamp seal-ok" title={t('seal_test_ok')}>
+        <span className="seal-stamp-line">{t('seal_test_ok')}</span>
+      </span>
+    );
+  }
+  if (test === 2) {
+    return (
+      <span className="seal-stamp seal-bad" title={t('seal_test_bad')}>
+        <span className="seal-stamp-line">{t('seal_test_bad')}</span>
+      </span>
+    );
+  }
+  if (gold > 0) {
+    return (
+      <span className="seal-stamp seal-gold" title={t('reply_gold_badge', { n: gold })}>
+        <span className="seal-stamp-line">{t('seal_reply_gold', { n: gold })}</span>
+      </span>
+    );
+  }
+  return null;
+}
+
 /** 回复奖励金币标记（奖励帖 replyGold>0）：金币图标 + 数字，悬停说明「回复即得 N 金币」 */
 function ReplyGoldMark({ gold }: { gold?: number }) {
   const t = useT();
   const n = Number(gold);
-  if (n <= 0) return null;
+  // Number(undefined)=NaN，而 NaN<=0 为 false，会让未开奖励的帖子误渲染「💰NaN」；必须用 >0 同时挡住 NaN/0/负数
+  if (!(n > 0)) return null;
   return (
     <span className="inline-flex shrink-0 items-center gap-0.5 text-xs" style={{ color: '#e8a317' }} title={t('reply_gold_badge', { n })}>
       <Icon name="coins" className="size-3.5" /> {n}
@@ -280,7 +310,7 @@ function Row({
   const prefetch = () => threadPage?.preload?.();
   return (
     <li
-      className={cx('cursor-pointer border-b border-zh-line px-5 py-[0.7rem] last:border-b-0 hover:bg-zh-row-hover', className)}
+      className={cx('thread-row cursor-pointer border-b border-zh-line px-5 py-[0.7rem] last:border-b-0 hover:bg-zh-row-hover', className)}
       onMouseEnter={prefetch}
       onFocus={prefetch}
       onClick={(e) => {
@@ -389,6 +419,9 @@ export function ThreadList(props: {
                     <Highlight text={plainTitle(th.subject)} kw={props.highlightKw} />
                   </Link>
                   <SubjectIcons th={th} seeCheck={seeCheck} unread={unread} />
+                  <span className="ml-auto flex shrink-0 items-center">
+                    <SealStamp th={th} />
+                  </span>
                 </div>
                 {brief && (
                   <p className="mt-1 break-all text-xs text-lt-grey">
@@ -423,8 +456,9 @@ export function ThreadList(props: {
                     <Highlight text={plainTitle(th.subject)} kw={props.highlightKw} />
                   </Link>
                   <SubjectIcons th={th} seeCheck={seeCheck} unread={unread} />
-                  <span className="ml-auto shrink-0">
+                  <span className="ml-auto flex shrink-0 items-center gap-1.5">
                     <TopBadge top={th.top} />
+                    <SealStamp th={th} />
                   </span>
                 </div>
                 <TagRow th={th} />
@@ -472,8 +506,9 @@ export function ThreadList(props: {
                 </Link>
                 <SubjectIcons th={th} seeCheck={seeCheck} unread={unread} />
                 <TagItems th={th} />
-                <span className="ml-auto shrink-0">
+                <span className="ml-auto flex shrink-0 items-center gap-1.5">
                   <TopBadge top={th.top} />
+                  <SealStamp th={th} />
                 </span>
               </div>
               {/* 次行：版块 · 发布人 · 发布时间 · 最后回复 | 阅读/回复 */}

@@ -167,6 +167,10 @@ export function HomePage() {
                   golds: me.golds ?? 0,
                   following: me.following ?? 0,
                   followers: me.followers ?? 0,
+                  /* 徽章系统：bootstrap me 已下发，此前重建对象时漏传导致侧栏回退显示 v{gid} */
+                  badges: me.badges,
+                  topBadge: me.topBadge,
+                  badgeProgress: me.badgeProgress,
                 }}
                 groupName={group ? gn(group.gid, group.name) : ''}
                 progress={progress}
