@@ -9,7 +9,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { app } from '../src/index';
 import { Code } from '@freeidx/shared';
-import { associateAttachments, normalizeAttachCredits } from '../src/modules/attach/routes';
+import { associateAttachments, normalizeAttachCredits, normalizeAttachPrices } from '../src/modules/attach/routes';
 import { fakeD1Sql, fakeKv, fakeR2, type SqlRule } from './helpers/fake-d1';
 import { l0Clear } from '../src/core/cache';
 
@@ -50,6 +50,31 @@ describe('normalizeAttachCredits 归一化', () => {
   });
 });
 
+describe('normalizeAttachPrices 多币种归一化', () => {
+  it('合法 type 保留、非法 type 回落 1、负值/非数字清零、重复 aid 以最后一次为准', () => {
+    const out = normalizeAttachPrices([
+      { aid: 7, type: 2, price: 50 },
+      { aid: 7, type: 3, price: 30 },
+      { aid: 8, type: 9, price: 10 },
+      { aid: 9, type: 1, price: -5 },
+      { aid: -1, type: 1, price: 1 },
+      { aid: 10, type: 'x', price: 'abc' },
+      null,
+    ]);
+    expect(out).toEqual([
+      { aid: 7, type: 3, price: 30 },
+      { aid: 8, type: 1, price: 10 },
+      { aid: 9, type: 1, price: 0 },
+      { aid: 10, type: 1, price: 0 },
+    ]);
+  });
+
+  it('非数组输入返回空数组', () => {
+    expect(normalizeAttachPrices(undefined)).toEqual([]);
+    expect(normalizeAttachPrices(null)).toEqual([]);
+  });
+});
+
 describe('associateAttachments 写附件售价', () => {
   function assocEnv() {
     const rules: SqlRule[] = [
@@ -65,7 +90,7 @@ describe('associateAttachments 写附件售价', () => {
     return { db, calls, env };
   }
 
-  it('显式上送 attachCredits → UPDATE 含 credits 列，params[4]=价格、params[5]=aid', async () => {
+  it('显式上送 attachCredits → UPDATE 含三币种列，params[4]=credits、params[7]=aid', async () => {
     const { db, calls, env } = assocEnv();
     await associateAttachments({
       db: db as never, env: env as never, uid: 1, tid: 500, pid: 100, isfirst: true, aids: [7],
@@ -74,11 +99,15 @@ describe('associateAttachments 写附件售价', () => {
     const upd = calls.find((c) => /UPDATE bbs_attach SET/.test(c.sql));
     expect(upd).toBeTruthy();
     expect(upd!.sql).toContain('credits = ?');
-    expect(Number(upd!.params[4])).toBe(88);
-    expect(Number(upd!.params[5])).toBe(7);
+    expect(upd!.sql).toContain('golds = ?');
+    expect(upd!.sql).toContain('rmbs = ?');
+    expect(Number(upd!.params[4])).toBe(88); // credits
+    expect(Number(upd!.params[5])).toBe(0);  // golds
+    expect(Number(upd!.params[6])).toBe(0);  // rmbs
+    expect(Number(upd!.params[7])).toBe(7);   // aid
   });
 
-  it('不传 attachCredits → UPDATE 不含 credits 列（保留上传时价格）', async () => {
+  it('不传 attachCredits/attachPrices → UPDATE 不含售价列（保留上传时价格）', async () => {
     const { db, calls, env } = assocEnv();
     await associateAttachments({
       db: db as never, env: env as never, uid: 1, tid: 500, pid: 100, isfirst: true, aids: [7],
@@ -86,6 +115,36 @@ describe('associateAttachments 写附件售价', () => {
     const upd = calls.find((c) => /UPDATE bbs_attach SET/.test(c.sql));
     expect(upd).toBeTruthy();
     expect(upd!.sql).not.toContain('credits');
+    expect(upd!.sql).not.toContain('golds');
+    expect(upd!.sql).not.toContain('rmbs');
+  });
+
+  it('attachPrices type=2 金币 → 写 golds 列、credits/rmbs 为 0', async () => {
+    const { db, calls, env } = assocEnv();
+    await associateAttachments({
+      db: db as never, env: env as never, uid: 1, tid: 500, pid: 100, isfirst: true, aids: [7],
+      attachPrices: [{ aid: 7, type: 2, price: 66 }],
+    });
+    const upd = calls.find((c) => /UPDATE bbs_attach SET/.test(c.sql));
+    expect(upd).toBeTruthy();
+    expect(Number(upd!.params[4])).toBe(0);   // credits
+    expect(Number(upd!.params[5])).toBe(66);  // golds
+    expect(Number(upd!.params[6])).toBe(0);   // rmbs
+    expect(Number(upd!.params[7])).toBe(7);
+  });
+
+  it('attachPrices type=3 人民币 → 写 rmbs 列', async () => {
+    const { db, calls, env } = assocEnv();
+    await associateAttachments({
+      db: db as never, env: env as never, uid: 1, tid: 500, pid: 100, isfirst: true, aids: [7],
+      attachPrices: [{ aid: 7, type: 3, price: 12 }],
+    });
+    const upd = calls.find((c) => /UPDATE bbs_attach SET/.test(c.sql));
+    expect(upd).toBeTruthy();
+    expect(Number(upd!.params[4])).toBe(0);
+    expect(Number(upd!.params[5])).toBe(0);
+    expect(Number(upd!.params[6])).toBe(12); // rmbs
+    expect(Number(upd!.params[7])).toBe(7);
   });
 });
 
@@ -136,10 +195,10 @@ describe('发帖全链路 attachCredits（write 路由 → core → associate）
     );
     expect(((await res.json()) as { code: number }).code).toBe(Code.OK);
 
-    const upds = calls.filter((c) => /UPDATE bbs_attach SET tid = \?, pid = \?, filename = \?, status = 1, reply_hide = \?, credits = \? WHERE aid = \?/.test(c.sql));
+    const upds = calls.filter((c) => /UPDATE bbs_attach SET tid = \?, pid = \?, filename = \?, status = 1, reply_hide = \?, credits = \?, golds = \?, rmbs = \? WHERE aid = \?/.test(c.sql));
     expect(upds.length).toBe(2);
     const byAid = new Map<number, number>();
-    for (const c of upds) byAid.set(Number(c.params[5]), Number(c.params[4]));
+    for (const c of upds) byAid.set(Number(c.params[7]), Number(c.params[4]));
     expect(byAid.get(7)).toBe(50);
     expect(byAid.get(8)).toBe(0);
   });

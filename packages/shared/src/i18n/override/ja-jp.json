@@ -22,7 +22,7 @@
     "attach_credits": "· {credits}ポイント",
     "attach_price_label": "価格",
     "attach_price_unit": "ポイント",
-    "attach_price_hint": "0より大きいポイント価格を設定します。ダウンロード時にポイントが差し引かれ、アップローダーに入ります。0は無料です。",
+    "attach_price_hint": "0より大きい価格を設定（ポイント/ゴールド/人民元）。ダウンロード時に選択通貨で課金され、収入はアップロード者へ。0=無料。",
     "attach_reply_hide": "返信で表示",
     "attach_reply_hide_hint": "チェックすると、この添付ファイルはこのスレッドに返信した後でないとプレビュー・ダウンロードできません。",
     "attach_locked_by_reply": "返信後に表示される添付ファイルがあと {count} 件あります",
@@ -636,7 +636,12 @@
     "thread_reward_hint": "管理者が配布",
     "thread_reward_note": "備考",
     "golds_label": "Gold",
-    "admin_menu_badge": "Badges"
+    "admin_menu_badge": "Badges",
+    "attach_price_single_hint": "添付ファイルの価格は1件あたりのダウンロード価格です。下の「購入」は投稿全体の有料コンテンツ（非表示本文と全添付）を解除します。",
+    "attach_price_type_label": "通貨",
+    "buy_content_hint": "「購入」はこの投稿の有料本文と全添付を解除します。添付を個別に販売する場合は、上の添付で1件あたりの価格を設定してください。",
+    "download_attach_price_confirm": "この添付のダウンロードには {price} {currency} が必要です。続けますか？",
+    "attach_price_tag": "· {price} {currency}"
   },
   "admin": {
     "site_text_i18n_title": "{field}の多言語設定",

@@ -33,6 +33,11 @@ interface Opts {
   creditsRules?: Record<string, number>;
   /** 下载者三币余额（down_* 规则读取） */
   balance?: { credits: number; golds: number; rmbs: number };
+  /** 附件金币/人民币售价（v6 三币种；缺省 0=积分价由 credits 决定） */
+  golds?: number;
+  rmbs?: number;
+  /** bbs_attach_purchase 已购凭证命中（v6 金币/人民币幂等） */
+  purchasedAttach?: boolean;
 }
 
 function rules(o: Opts): SqlRule[] {
@@ -59,11 +64,16 @@ function rules(o: Opts): SqlRule[] {
     { test: /FROM bbs_group/, rows: [GROUP_ADMIN, GROUP_LEVEL1] },
     {
       test: /SELECT aid,uid,tid,pid,filename,orgfilename,filesize,isimage,status,credits.*FROM bbs_attach WHERE aid/,
-      first: () => ({ aid: 42, uid: o.uploaderUid ?? 1, tid: 9, filename: 'attach/202410/p.bin', orgfilename: 'p.bin', filesize: 5, isimage: 0, status: 1, credits: o.credits ?? 0 }),
+      first: () => ({ aid: 42, uid: o.uploaderUid ?? 1, tid: 9, filename: 'attach/202410/p.bin', orgfilename: 'p.bin', filesize: 5, isimage: 0, status: 1, credits: o.credits ?? 0, golds: o.golds ?? 0, rmbs: o.rmbs ?? 0 }),
     },
     { test: /SELECT fid,content_buy,uid,ok FROM bbs_thread WHERE tid/, first: { fid: 1, ok: 1, ...th } },
     { test: /SELECT plid FROM bbs_paylist WHERE tid = \? AND uid = \? AND type = 1/, first: o.purchased ? { plid: 1 } : null },
     { test: /SELECT vip_expire_at FROM bbs_user WHERE uid = \?/, first: { vip_expire_at: 0 } },
+    // v6 购买凭证表：hasPaidAttach 的 UNION 第一分支（命中即已购）；未命中返回 null，由 point_log 分支兜底
+    { test: /SELECT 1 AS x FROM bbs_attach_purchase WHERE aid = \? AND uid = \?/, first: o.purchasedAttach ? { x: 1 } : null },
+    // 金币/人民币占坑与回滚（run 语句；占坑成功 changes=1）
+    { test: /INSERT OR IGNORE INTO bbs_attach_purchase/, changes: 1, rows: [] },
+    { test: /DELETE FROM bbs_attach_purchase/, rows: [] },
     // 预览侧的「已付费下载过」判定（与扣费幂等键同源）
     { test: /SELECT 1 AS x FROM bbs_point_log/, first: null },
     // 下载扣分（down_*）：三币余额读取 + 扣减 + 扣后组重算读取
@@ -72,6 +82,8 @@ function rules(o: Opts): SqlRule[] {
     { test: /UPDATE bbs_user SET gid = \?/, rows: [] },
     { test: /INSERT INTO bbs_point_log/, rows: [], throws: o.chargeThrows },
     { test: /UPDATE bbs_user SET credits = credits - \?/, changes: o.chargeChanges ?? 1, rows: [] },
+    { test: /UPDATE bbs_user SET golds = golds - \?/, changes: o.chargeChanges ?? 1, rows: [] },
+    { test: /UPDATE bbs_user SET rmbs = rmbs - \?/, changes: o.chargeChanges ?? 1, rows: [] },
     { test: /UPDATE bbs_user SET credits = credits \+ \?/, rows: [] },
     { test: /UPDATE bbs_user SET golds = golds \+ \?/, rows: [] },
     { test: /UPDATE bbs_user SET rmbs = rmbs \+ \?/, rows: [] },
@@ -146,6 +158,14 @@ describe('GET /api/attachments/:aid/download（付费墙）', () => {
     expect(r.calls.some((c) => /bbs_point_log/.test(c.sql))).toBe(false);
     expect(r.calls.some((c) => /vip_expire_at/.test(c.sql))).toBe(false);
   });
+
+  it('超级版主（gid=2）→ 硬豁免免扣放行，无流水/购买凭证', async () => {
+    const r = envOf({ credits: 10, buyerUid: 2, buyerGid: 2, uploaderUid: 9 });
+    const res = await app.request('/api/attachments/42/download', { headers: buyerHeaders() }, r.env as never);
+    expect(res.status).toBe(200);
+    expect(r.calls.some((c) => /bbs_point_log/.test(c.sql))).toBe(false);
+    expect(r.calls.some((c) => /bbs_attach_purchase/.test(c.sql))).toBe(false);
+  });
 });
 
 describe('GET /api/attachments/:aid/preview（付费墙同样生效）', () => {
@@ -211,5 +231,47 @@ describe('GET /api/attachments/:aid/download（tt_credits 联动）', () => {
     const del = r.calls.find((c) => /UPDATE bbs_user SET golds = golds \+ \?/.test(c.sql));
     expect(del?.params).toEqual([2, 2]);
     expect(r.calls.some((c) => /INSERT INTO bbs_point_log/.test(c.sql))).toBe(false);
+  });
+});
+
+describe('GET /api/attachments/:aid/download（v6 多币种购买凭证与幂等）', () => {
+  it('金币附件充足：golds 守卫扣减 + 作者入账 + purchase 凭证 + downloads，无 point_log', async () => {
+    const r = envOf({ golds: 10, buyerUid: 2, uploaderUid: 1, chargeChanges: 1, balance: { credits: 0, golds: 100, rmbs: 0 } });
+    const res = await app.request('/api/attachments/42/download', { headers: buyerHeaders() }, r.env as never);
+    expect(res.status).toBe(200);
+    const sqls = r.calls.map((c) => c.sql).join('\n');
+    expect(sqls).toMatch(/golds = golds - \?/);
+    expect(sqls).toMatch(/golds = golds \+ \?/);
+    expect(sqls).toMatch(/INSERT OR IGNORE INTO bbs_attach_purchase/);
+    expect(sqls).toMatch(/UPDATE bbs_attach SET downloads/);
+    expect(r.calls.some((c) => /INSERT INTO bbs_point_log/.test(c.sql))).toBe(false);
+  });
+
+  it('金币不足：占坑后扣费 0 行 → 回滚 purchase 占坑、拒绝且不计数', async () => {
+    const r = envOf({ golds: 10, buyerUid: 2, uploaderUid: 1, chargeChanges: 0, balance: { credits: 0, golds: 3, rmbs: 0 } });
+    const res = await app.request('/api/attachments/42/download', { headers: buyerHeaders() }, r.env as never);
+    const body = (await res.json()) as { code: number };
+    expect(body.code).toBe(Code.FORM_INSUFFICIENT_CREDITS);
+    expect(r.calls.some((c) => /DELETE FROM bbs_attach_purchase/.test(c.sql))).toBe(true);
+    expect(r.calls.some((c) => /UPDATE bbs_attach SET downloads/.test(c.sql))).toBe(false);
+  });
+
+  it('已购（purchase 凭证命中）→ 放行，不再扣款/写凭证，downloads 计数', async () => {
+    const r = envOf({ golds: 10, buyerUid: 2, uploaderUid: 1, purchasedAttach: true, balance: { credits: 0, golds: 100, rmbs: 0 } });
+    const res = await app.request('/api/attachments/42/download', { headers: buyerHeaders() }, r.env as never);
+    expect(res.status).toBe(200);
+    expect(r.calls.some((c) => /golds = golds - \?/.test(c.sql))).toBe(false);
+    expect(r.calls.some((c) => /INSERT OR IGNORE INTO bbs_attach_purchase/.test(c.sql))).toBe(false);
+    expect(r.calls.some((c) => /UPDATE bbs_attach SET downloads/.test(c.sql))).toBe(true);
+  });
+
+  it('人民币附件：rmbs 守卫扣减 + 作者入账 + purchase 凭证', async () => {
+    const r = envOf({ rmbs: 5, buyerUid: 2, uploaderUid: 1, chargeChanges: 1, balance: { credits: 0, golds: 0, rmbs: 50 } });
+    const res = await app.request('/api/attachments/42/download', { headers: buyerHeaders() }, r.env as never);
+    expect(res.status).toBe(200);
+    const sqls = r.calls.map((c) => c.sql).join('\n');
+    expect(sqls).toMatch(/rmbs = rmbs - \?/);
+    expect(sqls).toMatch(/rmbs = rmbs \+ \?/);
+    expect(sqls).toMatch(/INSERT OR IGNORE INTO bbs_attach_purchase/);
   });
 });

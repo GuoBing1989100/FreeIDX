@@ -233,8 +233,20 @@ export interface AttachItem {
   height: number;
   downloads: number;
   createDate: number;
-  /** 付费附件价格（积分，0=免费，§15.1）：前端据此渲染付费墙与下载放行 */
+  /** 付费附件价格（积分，0=免费，§15.1）：前端据此渲染付费墙与下载放行（历史字段，等价 priceType=1 的 price） */
   credits?: number;
+  /** 金币售价（priceType=2 时使用） */
+  golds?: number;
+  /** 人民币售价（priceType=3 时使用，站内余额单位与整帖购买一致） */
+  rmbs?: number;
+  /** 售价币种：1=经验积分（默认），2=金币，3=人民币 */
+  priceType?: 1 | 2 | 3;
+  /** 有效售价（按 priceType 取 credits/golds/rmbs；0=免费） */
+  price?: number;
+  /** 当前访问者是否免扣（作者/管理员/超版/版主/VIP）：true 时前端不弹扣费确认直接下载 */
+  exempt?: boolean;
+  /** 当前访问者是否已购买该附件（v6 购买表或历史积分流水）：true 时直接下载 */
+  paid?: boolean;
   /** 附件级回复可见：true=需回复本帖后才可预览/下载（仅在当前用户已解锁时随详情下发） */
   replyHide?: boolean;
 }
@@ -530,8 +542,10 @@ export interface CreateThreadReq {
   attachAids?: number[];
   /** 附件级回复可见：勾选的附件 aid（须为 attachAids 子集），关联时写 bbs_attach.reply_hide */
   replyHideAids?: number[];
-  /** 附件级积分售价（aid→credits，0=免费）；关联时写 bbs_attach.credits，下载扣费由服务端执行 */
+  /** 附件级积分售价（aid→credits，0=免费）；关联时写 bbs_attach.credits，下载扣费由服务端执行（旧字段，等价 attachPrices type=1） */
   attachCredits?: { aid: number; credits: number }[];
+  /** 附件级多币种售价（aid→{type,price}，type 1=积分 2=金币 3=人民币）；显式上送时优先于 attachCredits */
+  attachPrices?: { aid: number; type: 1 | 2 | 3; price: number }[];
   /** 收费帖设置：仅 allowsell 组生效；>0 即收费，type 1=经验 2=金币 3=人民币（单位分） */
   contentBuy?: number;
   contentBuyType?: number;
@@ -552,8 +566,10 @@ export interface CreatePostReq {
   attachAids?: number[];
   /** 附件级回复可见：勾选的附件 aid（须为 attachAids 子集），关联时写 bbs_attach.reply_hide */
   replyHideAids?: number[];
-  /** 附件级积分售价（aid→credits，0=免费） */
+  /** 附件级积分售价（aid→credits，0=免费；旧字段，等价 attachPrices type=1） */
   attachCredits?: { aid: number; credits: number }[];
+  /** 附件级多币种售价（aid→{type,price}）；显式上送时优先于 attachCredits */
+  attachPrices?: { aid: number; type: 1 | 2 | 3; price: number }[];
   turnstileToken?: string;
 }
 

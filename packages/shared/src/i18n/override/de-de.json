@@ -22,7 +22,7 @@
     "attach_credits": "· {credits} Punkte",
     "attach_price_label": "Preis",
     "attach_price_unit": "Credits",
-    "attach_price_hint": "Legen Sie einen Credit-Preis größer als 0 fest. Beim Download werden Credits abgezogen und an den Uploader gezahlt. 0 = kostenlos.",
+    "attach_price_hint": "Preis über 0 in Credits/Gold/RMB festlegen; beim Download wird in der gewählten Währung abgebucht, die Einnahmen gehen an den Uploader. 0 = kostenlos.",
     "attach_reply_hide": "Antwort nötig",
     "attach_reply_hide_hint": "Wenn aktiviert, kann dieser Anhang erst nach einer Antwort in diesem Thema angesehen oder heruntergeladen werden.",
     "attach_locked_by_reply": "{count} weitere Anhänge erfordern eine Antwort in diesem Thema",
@@ -635,7 +635,12 @@
     "thread_reward_hint": "Von Admins vergeben",
     "thread_reward_note": "Hinweis",
     "golds_label": "Gold",
-    "admin_menu_badge": "Badges"
+    "admin_menu_badge": "Badges",
+    "attach_price_single_hint": "Der Anhangspreis gilt pro Datei; „Kaufen“ unten schaltet den gesamten kostenpflichtigen Beitrag frei (versteckter Text und alle Anhänge).",
+    "attach_price_type_label": "Währung",
+    "buy_content_hint": "„Kaufen“ schaltet den kostenpflichtigen Text und alle Anhänge dieses Beitrags frei; um einen Anhang einzeln zu verkaufen, lege oben einen Dateipreis fest.",
+    "download_attach_price_confirm": "Der Download dieses Anhangs kostet {price} {currency}. Fortfahren?",
+    "attach_price_tag": "· {price} {currency}"
   },
   "admin": {
     "site_text_i18n_title": "{field} in mehreren Sprachen",

@@ -178,6 +178,7 @@ export function ComposePage() {
         attachAids: change.attachAids,
         replyHideAids: change.replyHideAids,
         attachCredits: change.attachCredits ?? [],
+        attachPrices: change.attachPrices ?? [],
         // 收费设置（未开启组服务端静默忽略）
         contentBuy: sellOn ? Number(sellNum || 0) : 0,
         contentBuyType: sellType,
@@ -482,6 +483,7 @@ export function ComposePage() {
 
           {/* 收费设置（仅 allowsell 组渲染；「购买 :」+ 是/否 radio，选「是」时现数字与币种） */}
           {canSell && (
+            <>
             <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-zh-line pt-3 text-sm">
               <span className="text-ink-soft">{t('buy_label')}</span>
               <label className="flex cursor-pointer items-center gap-1">
@@ -519,6 +521,8 @@ export function ComposePage() {
                 </>
               )}
             </div>
+            <p className="mt-1.5 text-[11px] leading-relaxed text-ink-soft/70">{t('buy_content_hint')}</p>
+            </>
           )}
 
           {/* 回复奖励帖设置（仅管理组 isStaff 渲染）：开启后设金币数，每用户首次回复可得，服务端账本防重 */}

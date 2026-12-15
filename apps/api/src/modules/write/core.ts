@@ -92,6 +92,8 @@ export interface ThreadDraft {
   replyHideAids: number[];
   /** 本次随帖提交的附件级积分售价（aid→credits，0=免费；associate 关联时写入 bbs_attach.credits） */
   attachCredits?: { aid: number; credits: number }[];
+  /** 附件级多币种售价（aid→{type,price}）；显式上送时优先于 attachCredits */
+  attachPrices?: { aid: number; type: 1 | 2 | 3; price: number }[];
 }
 
 export interface ReplyDraft {
@@ -103,6 +105,8 @@ export interface ReplyDraft {
   replyHideAids: number[];
   /** 本次回帖提交的附件级积分售价（aid→credits，0=免费） */
   attachCredits?: { aid: number; credits: number }[];
+  /** 附件级多币种售价（aid→{type,price}）；显式上送时优先于 attachCredits */
+  attachPrices?: { aid: number; type: 1 | 2 | 3; price: number }[];
 }
 
 const now = (): number => Math.floor(Date.now() / 1000);
@@ -439,7 +443,7 @@ export async function createThreadCore(
   /* 列表代际：游客首页/版块列表立刻换键（否则要等 60s+120s 的边缘缓存窗口） */
   await bumpListEpoch(deps.cache);
   await deps.cache.del('forumlist');
-  await associateAttachments({ db: deps.db, env: deps.env, uid: viewer.uid, tid, pid, isfirst: true, aids: attachAids, replyHideAids: draft.replyHideAids, attachCredits: draft.attachCredits });
+  await associateAttachments({ db: deps.db, env: deps.env, uid: viewer.uid, tid, pid, isfirst: true, aids: attachAids, replyHideAids: draft.replyHideAids, attachCredits: draft.attachCredits, attachPrices: draft.attachPrices });
   await emit(core, 'thread:created', { tid, fid, uid: viewer.uid });
   await emit(core, 'post:created', { pid, tid, uid: viewer.uid, isfirst: 1 });
   const gain = await grantForPost(core, { uid: viewer.uid, isfirst: 1, pid, ts });
@@ -581,7 +585,7 @@ export async function createReplyCore(
   await bumpListEpoch(deps.cache);
   await deps.cache.del('forumlist');
   await deps.cache.del(`user:${viewer.uid}`);
-  await associateAttachments({ db: deps.db, env: deps.env, uid: viewer.uid, tid, pid, isfirst: false, aids: attachAids, replyHideAids: draft.replyHideAids, attachCredits: draft.attachCredits });
+  await associateAttachments({ db: deps.db, env: deps.env, uid: viewer.uid, tid, pid, isfirst: false, aids: attachAids, replyHideAids: draft.replyHideAids, attachCredits: draft.attachCredits, attachPrices: draft.attachPrices });
   await emit(core, 'post:created', { pid, tid, uid: viewer.uid, isfirst: 0 });
   let gain = await grantForPost(core, { uid: viewer.uid, isfirst: 0, pid, ts });
   /* 回复奖励帖：本帖首次回复（bbs_reply_gold_log 无记录）才发金币，PK(tid,uid) 兜底防重复 */

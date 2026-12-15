@@ -16,7 +16,7 @@ import type { D1b, Stmt } from '../../core/db';
 import type { Cache } from '../../core/cache';
 import { loadForumlist, loadGrouplist, loadViewer, makeAccessCtx, loadSetting } from '../../core/loaders';
 import { forumAccessMod, forumAccessUser } from '../../core/access';
-import { chargePoints, creditDeltaStmts, loadCreditsRules, upgradeGroupByCredits } from '../../core/points';
+import { chargePoints, creditDeltaStmts, creditTypeLabel, loadCreditsRules, upgradeGroupByCredits } from '../../core/points';
 import { getExtensions } from '../../core/extensions';
 import { decodeBase64, intParam, type ReadEnv } from '../shared';
 import { needsPurchase } from '../thread/paid';
@@ -69,6 +69,10 @@ interface ReadAttach {
   isimage: number;
   status: number;
   credits: number;
+  /** 金币售价（credit_type=2 时使用；与 credits/rmbs 互斥，仅一列 >0） */
+  golds: number;
+  /** 人民币售价（credit_type=3 时使用，站内余额单位与整帖购买一致） */
+  rmbs: number;
   /** 附件级回复可见：1=需回复本帖后才可预览/下载 */
   reply_hide: number;
 }
@@ -76,7 +80,7 @@ interface ReadAttach {
 async function readAttach(db: D1b, aid: number, t: ApiT): Promise<ReadAttach> {
   const a = await db
     .prepare<ReadAttach>(
-      'SELECT aid,uid,tid,pid,filename,orgfilename,filesize,isimage,status,credits,reply_hide FROM bbs_attach WHERE aid = ?',
+      'SELECT aid,uid,tid,pid,filename,orgfilename,filesize,isimage,status,credits,golds,rmbs,reply_hide FROM bbs_attach WHERE aid = ?',
     )
     .bind(aid)
     .first<ReadAttach>();
@@ -97,7 +101,8 @@ async function createAttachment(c: Ctx): Promise<Response> {
   let isimage = 0;
   let width = 0;
   let height = 0;
-  let creditsPrice = 0;
+  let priceType: 1 | 2 | 3 = 1;
+  let priceValue = 0;
 
   const ct = c.req.header('content-type') ?? '';
   if (ct.includes('multipart/form-data')) {
@@ -114,7 +119,8 @@ async function createAttachment(c: Ctx): Promise<Response> {
     isimage = Number(fd.get('is_image') ?? 0);
     width = Number(fd.get('width') ?? 0);
     height = Number(fd.get('height') ?? 0);
-    creditsPrice = Math.max(0, Math.floor(Number(fd.get('credits') ?? 0)) || 0);
+    priceType = normalizeAttachPriceType(fd.get('price_type') ?? fd.get('priceType') ?? 1);
+    priceValue = Math.max(0, Math.floor(Number(fd.get('price') ?? fd.get('credits') ?? 0)) || 0);
   } else {
     let b: Record<string, unknown>;
     try {
@@ -128,7 +134,12 @@ async function createAttachment(c: Ctx): Promise<Response> {
     isimage = Number(b.is_image ?? 0);
     width = Number(b.width ?? 0);
     height = Number(b.height ?? 0);
-    creditsPrice = Math.max(0, Math.floor(Number(b.credits ?? 0)) || 0);
+    priceType = normalizeAttachPriceType(
+      (b as { priceType?: unknown; price_type?: unknown }).priceType ??
+        (b as { price_type?: unknown }).price_type ??
+        1,
+    );
+    priceValue = Math.max(0, Math.floor(Number((b as { price?: unknown }).price ?? b.credits ?? 0)) || 0);
   }
 
   if (!name) throw new AppError(Code.VALIDATION_ERROR, t('attach.nameRequired'));
@@ -145,13 +156,16 @@ async function createAttachment(c: Ctx): Promise<Response> {
   await filesBucket(c.env).put(key, bytes, { httpMetadata: { contentType: 'application/octet-stream' } });
 
   const created = now();
-  // 付费附件价格（T5-2，§15.1）：credits 已在上方归一为非负整数（0=免费）
+  // 付费附件价格（T5-2，§15.1；v6 扩展三币种）：仅选中币种列写价，其余两列恒 0（0=免费）
+  const priceCredits = priceType === 1 ? priceValue : 0;
+  const priceGolds = priceType === 2 ? priceValue : 0;
+  const priceRmbs = priceType === 3 ? priceValue : 0;
   const row = await core.db
     .prepare<{ aid: number }>(
-      `INSERT INTO bbs_attach (tid,pid,uid,filesize,width,height,filename,orgfilename,filetype,create_date,downloads,isimage,status,credits)
-       VALUES (0,0,?,?,?,?,?,?,?,?,0,?,0,?) RETURNING aid`,
+      `INSERT INTO bbs_attach (tid,pid,uid,filesize,width,height,filename,orgfilename,filetype,create_date,downloads,isimage,status,credits,golds,rmbs)
+       VALUES (0,0,?,?,?,?,?,?,?,?,0,?,0,?,?,?) RETURNING aid`,
     )
-    .bind(v.uid, bytes.length, width, height, key, name, filetype, created, isimage, creditsPrice)
+    .bind(v.uid, bytes.length, width, height, key, name, filetype, created, isimage, priceCredits, priceGolds, priceRmbs)
     .first<{ aid: number }>();
   const aid = Number(row?.aid ?? 0);
   if (!aid) throw new AppError(Code.SYSTEM_ERROR, t('attach.writeFailed'));
@@ -178,7 +192,11 @@ async function createAttachment(c: Ctx): Promise<Response> {
       isimage,
       downloads: 0,
       status: 0,
-      credits: creditsPrice,
+      priceType,
+      price: priceValue,
+      credits: priceCredits,
+      golds: priceGolds,
+      rmbs: priceRmbs,
     },
   });
 }
@@ -272,6 +290,9 @@ async function attachVisibilityGate(
   ctx: ReturnType<typeof makeAccessCtx>;
   grouplist: Awaited<ReturnType<typeof loadGrouplist>>;
   exempt: boolean;
+  /** 附件有效售价与币种（三列互斥；price=0 表示免费） */
+  priceType: 1 | 2 | 3;
+  price: number;
   /** 游客视角是否同样可见：false 时响应必须 private，否则登录用户先访问的副本会外溢给游客 */
   guestReadable: boolean;
 }> {
@@ -299,7 +320,8 @@ async function attachVisibilityGate(
     Number(a.reply_hide) === 1 &&
     v.uid !== Number(th.uid) &&
     v.uid !== Number(a.uid) &&
-    v.gid !== 1
+    v.gid !== 1 &&
+    v.gid !== 2
   ) {
     const replied =
       v.uid > 0
@@ -318,7 +340,8 @@ async function attachVisibilityGate(
   if (
     needsPurchase({ contentBuy: th.content_buy, hasPayBlock: false, attachCount: 1 }) &&
     v.uid !== Number(th.uid) &&
-    v.gid !== 1
+    v.gid !== 1 &&
+    v.gid !== 2
   ) {
     const paid =
       v.uid > 0
@@ -330,11 +353,15 @@ async function attachVisibilityGate(
     if (!paid) throw new AppError(Code.NO_PERMISSION, t('attach.buyRequired'));
   }
 
-  // 付费附件（T5-2，§15.1）：上传者/管理员/（可配）版主/VIP 免扣；其余需付积分（下载侧负责扣费，预览侧拒绝）。
-  const price = Number(a.credits ?? 0);
-  if (price <= 0) return { v, ctx, grouplist, exempt: true, guestReadable };
+  // 付费附件（T5-2，§15.1；v6 扩展三币种）：上传者/管理员/超级版主/（可配）版主/VIP 免扣；
+  // 其余按附件币种付费（下载侧负责扣费，预览侧拒绝）。gid=2 超级版主与 gid=1 同口径硬豁免，
+  // 不受 attachFreeForMod 开关影响（forumAccessMod 虽已对 gid=2 直通，这里显式兜底）。
+  const { type: priceType, price } = attachPriceOf(a);
+  if (price <= 0) return { v, ctx, grouplist, exempt: true, priceType, price, guestReadable };
   const isUploader = v.uid > 0 && v.uid === Number(a.uid);
-  if (isUploader || v.gid === 1) return { v, ctx, grouplist, exempt: true, guestReadable };
+  if (isUploader || v.gid === 1 || v.gid === 2) {
+    return { v, ctx, grouplist, exempt: true, priceType, price, guestReadable };
+  }
   if (v.uid <= 0) throw new AppError(Code.NOT_LOGIN, t('attach.loginForDownload'));
   const setting = await loadSetting(core.cache, core.db);
   const freeForMod = Number(setting.attachFreeForMod ?? 1) > 0 && forumAccessMod(ctx, Number(th.fid), 'allowdelete');
@@ -346,15 +373,23 @@ async function attachVisibilityGate(
       .first<{ vip_expire_at: number }>();
     freeForVip = Number(vip?.vip_expire_at ?? 0) > now();
   }
-  return { v, ctx, grouplist, exempt: freeForMod || freeForVip, guestReadable };
+  return { v, ctx, grouplist, exempt: freeForMod || freeForVip, priceType, price, guestReadable };
 }
 
-/** 付费附件「已付费下载过」判定：与扣费幂等键同源（bbs_point_log.biz_key = `attach:{aid}:{uid}`） */
+/**
+ * 付费附件「已付费下载过」判定：
+ *  - v6 起三币种统一写 bbs_attach_purchase(aid,uid)（主键幂等）；
+ *  - 历史 credits 购买只在 bbs_point_log 留 biz_key=`attach:{aid}:{uid}`，UNION 兼容存量已购。
+ */
 async function hasPaidAttach(core: { db: D1b }, uid: number, aid: number): Promise<boolean> {
   if (uid <= 0) return false;
   const row = await core.db
-    .prepare<{ x: number }>('SELECT 1 AS x FROM bbs_point_log WHERE uid = ? AND biz_key = ?')
-    .bind(uid, `attach:${aid}:${uid}`)
+    .prepare<{ x: number }>(
+      `SELECT 1 AS x FROM bbs_attach_purchase WHERE aid = ? AND uid = ?
+       UNION ALL
+       SELECT 1 AS x FROM bbs_point_log WHERE uid = ? AND biz_key = ? LIMIT 1`,
+    )
+    .bind(aid, uid, uid, `attach:${aid}:${uid}`)
     .first<{ x: number }>();
   return Boolean(row);
 }
@@ -378,8 +413,7 @@ async function previewAttachment(c: Ctx): Promise<Response> {
       .bind(Number(a.tid))
       .first<AttachThread>();
     if (!th) throw new AppError(Code.NO_PERMISSION, t('attach.downloadDenied'));
-    const price = Number(a.credits ?? 0);
-    const { v, exempt, guestReadable } = await attachVisibilityGate(core, c, a, th, t);
+    const { v, exempt, price, guestReadable } = await attachVisibilityGate(core, c, a, th, t);
     if (price > 0 && !exempt && !(await hasPaidAttach(core, v.uid, aid))) {
       throw new AppError(Code.NO_PERMISSION, t('attach.downloadDenied'));
     }
@@ -421,15 +455,14 @@ async function downloadAttachment(c: Ctx): Promise<Response> {
     .first<AttachThread>();
   if (!th) throw new AppError(Code.NOT_FOUND, t('common.threadNotFound'));
   // 可见性闸门（allowdown + 付费主题未购 + 付费附件免扣豁免）与预览共用，保证两端口径一致。
-  const { v, grouplist, exempt } = await attachVisibilityGate(core, c, a, th, t);
+  const { v, grouplist, exempt, priceType, price } = await attachVisibilityGate(core, c, a, th, t);
 
-  // 先取 R2 对象再扣费：对象缺失/读取失败时不得已经扣了积分（否则重试还会再扣一次）。
+  // 先取 R2 对象再扣费：对象缺失/读取失败时不得已经扣了费（否则重试还会再扣一次）。
   const data = await bucketBytes(c, a.filename);
   if (!data) throw new AppError(Code.NOT_FOUND, t('attach.fileNotFound'));
 
-  // 付费墙（T5-2，§15.1）：attach.credits>0 需先扣积分入账；上传者/管理员/（可配）版主/VIP 免扣，已购用户放行。
-  // downloads 计数与放行严格一致：扣减失败（积分不足）→ 拒服、计数不增。
-  const price = Number(a.credits ?? 0);
+  // 付费墙（T5-2，§15.1；v6 三币种）：附件售价>0 需按币种扣费；上传者/管理员/超版/（可配）版主/VIP 免扣，已购放行。
+  // downloads 计数与放行严格一致：扣减失败（余额不足）→ 拒服、计数不增。
   if (price > 0) {
     // 下载是 GET（CSRF 不覆盖）：拒绝跨站顶层导航，防止外站链接诱导受害者付费下载扣分。
     const site = c.req.header('sec-fetch-site');
@@ -437,17 +470,54 @@ async function downloadAttachment(c: Ctx): Promise<Response> {
       throw new AppError(Code.NO_PERMISSION, t('attach.downloadDenied'));
     }
   }
-  if (price > 0 && !exempt) {
-    const res = await chargePoints(core, {
-      uid: v.uid,
-      price,
-      reason: 'attach_purchase',
-      bizKey: `attach:${aid}:${v.uid}`,
-      ts: now(),
-      incomeTo: Number(a.uid),
-    });
-    if (res === 'insufficient') {
-      throw new AppError(Code.FORM_INSUFFICIENT_CREDITS, t('attach.insufficientForAttach', { price }), { price });
+  if (price > 0 && !exempt && !(await hasPaidAttach(core, v.uid, aid))) {
+    const bizKey = `attach:${aid}:${v.uid}`;
+    const currency = creditTypeLabel(t, priceType);
+    if (priceType === 1) {
+      // 积分：chargePoints 内部以 bbs_point_log biz_key 唯一键幂等 + 作者入账；成功后补购买凭证表。
+      const res = await chargePoints(core, {
+        uid: v.uid,
+        price,
+        reason: 'attach_purchase',
+        bizKey,
+        ts: now(),
+        incomeTo: Number(a.uid),
+      });
+      if (res === 'insufficient') {
+        throw new AppError(Code.FORM_INSUFFICIENT_CREDITS, t('attach.insufficientForAttach', { price, currency }), { price, creditType: priceType });
+      }
+      if (res === 'charged') {
+        await core.db
+          .prepare('INSERT OR IGNORE INTO bbs_attach_purchase (aid,uid,credit_type,price,create_date) VALUES (?,?,?,?,?)')
+          .bind(aid, v.uid, priceType, price, now())
+          .run();
+      }
+    } else {
+      // 金币/人民币：无 point_log 账本，用 bbs_attach_purchase 主键 (aid,uid) 占坑保证幂等。
+      // 先占坑（并发重复下载仅一个 changes=1），再走 chargePoints 余额守卫扣费 + 作者入账；
+      // 余额不足则回滚占坑，避免用户充值后被误判「已购」。
+      const ts = now();
+      const ins = await core.db
+        .prepare('INSERT OR IGNORE INTO bbs_attach_purchase (aid,uid,credit_type,price,create_date) VALUES (?,?,?,?,?)')
+        .bind(aid, v.uid, priceType, price, ts)
+        .run();
+      if (Number((ins as { meta?: { changes?: number } }).meta?.changes ?? 0) > 0) {
+        const res = await chargePoints(core, {
+          uid: v.uid,
+          price,
+          creditType: priceType,
+          reason: 'attach_purchase',
+          bizKey,
+          ts,
+          incomeTo: Number(a.uid),
+        });
+        if (res === 'insufficient') {
+          await core.db.prepare('DELETE FROM bbs_attach_purchase WHERE aid = ? AND uid = ?').bind(aid, v.uid).run();
+          throw new AppError(Code.FORM_INSUFFICIENT_CREDITS, t('attach.insufficientForAttach', { price, currency }), { price, creditType: priceType });
+        }
+        // charged / already 均视为购买成功（golds/rmbs 无唯一键，already 理论上不出现）
+      }
+      // changes=0：并发请求已占坑/已购，直接放行下载
     }
   }
 
@@ -550,8 +620,10 @@ interface AssocArgs {
   aids: number[];
   /** 需标记为回复可见的附件 aid（须为本批 status=0 且命中 aids 的行；其余忽略） */
   replyHideAids?: number[];
-  /** 本次随帖提交的附件级积分售价（aid→credits，0=免费）；不传则保留上传时写入的 credits */
+  /** 本次随帖提交的附件级积分售价（aid→credits，0=免费）；不传则保留上传时写入的 credits（旧调用方兼容） */
   attachCredits?: { aid: number; credits: number }[];
+  /** 本次随帖提交的附件级多币种售价（aid→{type,price}）；显式上送时优先于 attachCredits */
+  attachPrices?: { aid: number; type: 1 | 2 | 3; price: number }[];
 }
 
 /**
@@ -571,6 +643,40 @@ export function normalizeAttachCredits(raw: unknown): { aid: number; credits: nu
   return [...map.entries()].map(([aid, credits]) => ({ aid, credits }));
 }
 
+/** 附件售价币种（tt_credits：1=经验积分，2=金币，3=人民币），非法值回落 1 */
+export function normalizeAttachPriceType(raw: unknown): 1 | 2 | 3 {
+  const n = Number(raw);
+  return n === 2 || n === 3 ? (n as 2 | 3) : 1;
+}
+
+/**
+ * 归一化「附件级多币种售价」提交：仅保留正整数 aid、合法币种 type 与非负整数 price（0=免费），
+ * 同一 aid 重复时以最后一次为准。写路由与 associate 共用，纵深防御非法值。
+ */
+export function normalizeAttachPrices(raw: unknown): { aid: number; type: 1 | 2 | 3; price: number }[] {
+  if (!Array.isArray(raw)) return [];
+  const map = new Map<number, { type: 1 | 2 | 3; price: number }>();
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const aid = Number((item as { aid?: unknown }).aid);
+    if (!Number.isFinite(aid) || aid <= 0) continue;
+    const type = normalizeAttachPriceType((item as { type?: unknown }).type);
+    const price = Math.max(0, Math.floor(Number((item as { price?: unknown }).price) || 0));
+    map.set(aid, { type, price });
+  }
+  return [...map.entries()].map(([aid, v]) => ({ aid, type: v.type, price: v.price }));
+}
+
+/** 取附件行的有效售价与币种（三列互斥；历史 credits 件默认 type=1） */
+export function attachPriceOf(a: { credits?: number; golds?: number; rmbs?: number }): { type: 1 | 2 | 3; price: number } {
+  const credits = Math.max(0, Math.floor(Number(a.credits) || 0));
+  const golds = Math.max(0, Math.floor(Number(a.golds) || 0));
+  const rmbs = Math.max(0, Math.floor(Number(a.rmbs) || 0));
+  if (golds > 0) return { type: 2, price: golds };
+  if (rmbs > 0) return { type: 3, price: rmbs };
+  return { type: 1, price: credits };
+}
+
 /**
  * 关联待上传附件到帖子（§9.3 无 message 串替换）：
  * 仅处理【本 uid + status=0 + 命中 aid】的行；tmp→attach/YYYYmm 移动、status=1、images/files 计数回写（首帖并回写 thread）。
@@ -579,10 +685,16 @@ export function normalizeAttachCredits(raw: unknown): { aid: number; credits: nu
 export async function associateAttachments(a: AssocArgs): Promise<void> {
   const aids = a.aids.filter((x) => Number.isFinite(x) && x > 0);
   if (!aids.length) return;
-  // 售价映射仅在调用方显式上送 attachCredits 时启用（旧调用方/MCP 不传 ⇒ 保留上传时 credits）
-  const creditMap = new Map<number, number>();
-  if (a.attachCredits !== undefined) {
-    for (const c of normalizeAttachCredits(a.attachCredits)) creditMap.set(c.aid, c.credits);
+  // 售价映射：显式 attachPrices（三币种）优先；否则兼容旧 attachCredits（视为 type=1 积分）。
+  // 两者都不传（旧调用方/MCP）⇒ 保留上传时写入的价格，不走售价 UPDATE。
+  const priceMap = new Map<number, { type: 1 | 2 | 3; price: number }>();
+  let hasPriceSubmit = false;
+  if (a.attachPrices !== undefined) {
+    hasPriceSubmit = true;
+    for (const p of normalizeAttachPrices(a.attachPrices)) priceMap.set(p.aid, { type: p.type, price: p.price });
+  } else if (a.attachCredits !== undefined) {
+    hasPriceSubmit = true;
+    for (const c of normalizeAttachCredits(a.attachCredits)) priceMap.set(c.aid, { type: 1, price: c.credits });
   }
   const placeholders = aids.map(() => '?').join(',');
   const rows = await a.db
@@ -613,12 +725,15 @@ export async function associateAttachments(a: AssocArgs): Promise<void> {
     if (Number(r.isimage) > 0) images++;
     else files++;
     const replyHide = (a.replyHideAids ?? []).includes(Number(r.aid)) ? 1 : 0;
-    if (a.attachCredits !== undefined) {
-      const credits = creditMap.get(Number(r.aid)) ?? 0;
+    if (hasPriceSubmit) {
+      const pv = priceMap.get(Number(r.aid)) ?? { type: 1 as const, price: 0 };
+      const credits = pv.type === 1 ? pv.price : 0;
+      const golds = pv.type === 2 ? pv.price : 0;
+      const rmbs = pv.type === 3 ? pv.price : 0;
       stmts.push(
         a.db
-          .prepare('UPDATE bbs_attach SET tid = ?, pid = ?, filename = ?, status = 1, reply_hide = ?, credits = ? WHERE aid = ?')
-          .bind(a.tid, a.pid, newKey, replyHide, credits, Number(r.aid)) as unknown as Stmt,
+          .prepare('UPDATE bbs_attach SET tid = ?, pid = ?, filename = ?, status = 1, reply_hide = ?, credits = ?, golds = ?, rmbs = ? WHERE aid = ?')
+          .bind(a.tid, a.pid, newKey, replyHide, credits, golds, rmbs, Number(r.aid)) as unknown as Stmt,
       );
     } else {
       stmts.push(

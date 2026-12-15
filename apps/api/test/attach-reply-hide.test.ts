@@ -50,7 +50,7 @@ function gateRules(o: GateOpts): SqlRule[] {
     { test: /bbs_forum_access/, rows: [] },
     { test: /FROM bbs_group/, rows: [GROUP_ADMIN, GROUP_LEVEL1, GROUP_GUEST_OPEN] },
     {
-      test: /SELECT aid,uid,tid,pid,filename,orgfilename,filesize,isimage,status,credits,reply_hide FROM bbs_attach WHERE aid/,
+      test: /SELECT aid,uid,tid,pid,filename,orgfilename,filesize,isimage,status,credits.*FROM bbs_attach WHERE aid/,
       first: () => ({ aid: 42, uid: attachUid, tid: 9, pid: 7, filename: 'attach/202410/p.bin', orgfilename: 'p.bin', filesize: 5, isimage: 0, status: 1, credits: 0, reply_hide: 1 }),
     },
     { test: /SELECT fid,content_buy,uid,ok FROM bbs_thread WHERE tid/, first: { fid: 1, content_buy: 0, uid: threadUid, ok: 1 } },

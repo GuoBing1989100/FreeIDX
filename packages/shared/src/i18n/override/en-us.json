@@ -22,7 +22,7 @@
     "attach_credits": "· {credits} credits",
     "attach_price_label": "Price",
     "attach_price_unit": "credits",
-    "attach_price_hint": "Set a positive credit price. Buyers are charged when downloading; the uploader receives the credits. 0 means free.",
+    "attach_price_hint": "Set a price above 0 in credits/gold/RMB; buyers are charged in the selected currency and the income goes to the uploader. 0 = free.",
     "attach_reply_hide": "Reply to view",
     "attach_reply_hide_hint": "When enabled, this attachment can only be previewed or downloaded after replying to this thread.",
     "attach_locked_by_reply": "{count} more attachment(s) require a reply to this thread to view",
@@ -635,7 +635,12 @@
     "thread_reward_hint": "Awarded by admins",
     "thread_reward_note": "Note",
     "golds_label": "Gold",
-    "admin_menu_badge": "Badges"
+    "admin_menu_badge": "Badges",
+    "attach_price_single_hint": "The attachment price is per-file download; the \"Purchase\" below unlocks the whole paid post (hidden content and all attachments).",
+    "attach_price_type_label": "Currency",
+    "buy_content_hint": "\"Purchase\" unlocks the paid body and all attachments of this post; to sell a single attachment separately, set its per-file price above.",
+    "download_attach_price_confirm": "Downloading this attachment costs {price} {currency}. Continue?",
+    "attach_price_tag": "· {price} {currency}"
   },
   "admin": {
     "site_text_i18n_title": "{field} translations",

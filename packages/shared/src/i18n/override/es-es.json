@@ -22,7 +22,7 @@
     "attach_credits": "· {credits} créditos",
     "attach_price_label": "Precio",
     "attach_price_unit": "créditos",
-    "attach_price_hint": "Establece un precio en créditos mayor que 0. Al descargar se descuentan los créditos y el autor los recibe. 0 = gratis.",
+    "attach_price_hint": "Define un precio mayor que 0 en créditos/oro/yuanes; la descarga se cobra en la moneda elegida y los ingresos son para el autor. 0 = gratis.",
     "attach_reply_hide": "Respuesta requerida",
     "attach_reply_hide_hint": "Al activarlo, este adjunto solo se podrá previsualizar o descargar tras responder en este tema.",
     "attach_locked_by_reply": "{count} adjunto(s) más requieren una respuesta en este tema",
@@ -635,7 +635,12 @@
     "thread_reward_hint": "Otorgado por administradores",
     "thread_reward_note": "Nota",
     "golds_label": "Gold",
-    "admin_menu_badge": "Badges"
+    "admin_menu_badge": "Badges",
+    "attach_price_single_hint": "El precio del adjunto es por descarga individual; «Comprar» abajo desbloquea todo el post de pago (contenido oculto y todos los adjuntos).",
+    "attach_price_type_label": "Moneda",
+    "buy_content_hint": "«Comprar» desbloquea el cuerpo de pago y todos los adjuntos de este post; para vender un adjunto por separado, define su precio individual arriba.",
+    "download_attach_price_confirm": "Descargar este adjunto cuesta {price} {currency}. ¿Continuar?",
+    "attach_price_tag": "· {price} {currency}"
   },
   "admin": {
     "site_text_i18n_title": "{field} en varios idiomas",

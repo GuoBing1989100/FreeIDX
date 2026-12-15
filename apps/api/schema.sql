@@ -11,9 +11,9 @@
 --   pnpm --filter @freeidx/api db:apply && pnpm --filter @freeidx/api db:schema:dump
 -- 并把 migrations/ 与 schema.sql 一起提交。
 --
--- 对象统计：40 表 / 84 索引
+-- 对象统计：41 表 / 85 索引
 
--- ===== 表（40）=====
+-- ===== 表（41）=====
 CREATE TABLE bbs_ad_slot (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   position TEXT NOT NULL DEFAULT '',
@@ -55,6 +55,16 @@ CREATE TABLE bbs_attach (
   status INTEGER NOT NULL DEFAULT 0,
   reply_hide INTEGER NOT NULL DEFAULT 0
 );
+
+CREATE TABLE bbs_attach_purchase (
+  aid INTEGER NOT NULL,
+  uid INTEGER NOT NULL,
+  credit_type INTEGER NOT NULL DEFAULT 1,
+  price INTEGER NOT NULL DEFAULT 0,
+  create_date INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (aid, uid)
+);
+DELETE FROM sqlite_sequence;
 
 CREATE TABLE bbs_badge (
   badge_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -468,7 +478,6 @@ CREATE TABLE bbs_user_badge (
   obtain_date INTEGER NOT NULL,
   PRIMARY KEY (uid, badge_id)
 );
-DELETE FROM sqlite_sequence;
 
 CREATE TABLE bbs_user_ban (
   bid INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -518,12 +527,14 @@ CREATE TABLE bbs_vip_plan (
   gid INTEGER NOT NULL DEFAULT 0
 );
 
--- ===== 索引（84）=====
+-- ===== 索引（85）=====
 CREATE INDEX bbs_ad_slot_position ON bbs_ad_slot (position, enabled, sort);
 
 CREATE INDEX bbs_announcement_isshow ON bbs_announcement (isshow, aid);
 
 CREATE INDEX bbs_attach_pid ON bbs_attach (pid);
+
+CREATE INDEX bbs_attach_purchase_uid ON bbs_attach_purchase (uid);
 
 CREATE INDEX bbs_attach_status_date ON bbs_attach (status, create_date);
 

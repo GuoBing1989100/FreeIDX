@@ -22,7 +22,7 @@
     "attach_credits": "· {credits} 積分",
     "attach_price_label": "售價",
     "attach_price_unit": "積分",
-    "attach_price_hint": "設為大於 0 的積分價；他人下載此附件時扣除對應積分，收入歸上傳者，0 為免費",
+    "attach_price_hint": "設為大於 0 的售價，支援積分/金幣/人民幣；他人下載此附件時按所選幣別扣費，收入歸上傳者，0 為免費",
     "attach_reply_hide": "回覆可見",
     "attach_reply_hide_hint": "勾選後，該附件需回覆本帖後才能預覽或下載",
     "attach_locked_by_reply": "另有 {count} 個附件需回覆本帖後可見",
@@ -635,7 +635,12 @@
     "thread_reward_hint": "管理員發放",
     "thread_reward_note": "備註",
     "golds_label": "金幣",
-    "admin_menu_badge": "徽章管理"
+    "admin_menu_badge": "徽章管理",
+    "attach_price_single_hint": "附件售價為單件下載價；下方「購買」是整帖付費內容（解鎖隱藏正文與全部附件）。",
+    "attach_price_type_label": "幣別",
+    "buy_content_hint": "「購買」用於解鎖本帖付費正文與全部附件；若只想單獨售賣某個附件，可在上方附件處設定單件售價。",
+    "download_attach_price_confirm": "下載此附件需扣除 {price} {currency}，是否繼續？",
+    "attach_price_tag": "· {price} {currency}"
   },
   "admin": {
     "site_text_i18n_title": "{field}多語言",
