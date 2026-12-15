@@ -965,5 +965,51 @@ li[id^='pid-']:target {
   .theme-zh aside .zh-card .grid-cols-4 {
     gap: 0.35rem;
   }
+  /* ===== 列表标题行：标题独占一行（最多 2 行），徽章/图标换行，杜绝挤压截断与横向溢出 ===== */
+  html,
+  body {
+    overflow-x: clip;
+  }
+  .theme-zh .thread-title-row {
+    flex-wrap: wrap;
+    row-gap: 6px;
+    column-gap: 6px;
+  }
+  .theme-zh .thread-title-row > a[href^='/thread/'] {
+    flex: 1 1 100%;
+    min-width: 0;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    line-height: 1.38;
+  }
+  /* 标题行内的图标/徽章/印章容器允许换行，避免不收缩元素撑破屏幕 */
+  .theme-zh .thread-title-row > span {
+    flex-wrap: wrap;
+    row-gap: 4px;
+    column-gap: 4px;
+  }
+  .theme-zh .thread-title-row .seal-stamp {
+    width: 38px;
+    height: 38px;
+  }
+  .theme-zh .thread-title-row .seal-stamp-line {
+    font-size: 8px;
+  }
+  /* 列表行主体允许收缩，长链接/图片不撑破容器 */
+  .theme-zh .thread-row,
+  .theme-zh .thread-row .min-w-0 {
+    min-width: 0;
+  }
+  /* 元信息行（版块/作者/时间/回复）窄屏更紧凑 */
+  .theme-zh .thread-row .text-xs {
+    font-size: 11px;
+  }
+  /* 侧栏用户卡（登录态）金币/积分两格在手机堆叠时更舒展 */
+  .theme-zh aside .zh-card .grid-cols-2 {
+    gap: 0.4rem;
+  }
 }
 

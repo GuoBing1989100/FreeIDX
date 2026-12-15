@@ -410,7 +410,7 @@ export function ThreadList(props: {
                     <TopBadge top={th.top} />
                   </span>
                 </div>
-                <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
+                <div className="thread-title-row mt-0.5 flex min-w-0 items-center gap-1.5">
                   <Link
                     className={cx('min-w-0 truncate text-sm font-bold transition-colors', th.digest > 0 ? 'text-[#d92b2b] hover:text-[#b01f1f] dark:text-[#ff6b6b] dark:hover:text-[#ff8f8f]' : 'text-foreground hover:text-brand')}
                     style={{ fontSize: `${light.threadSubjectSize}px` }}
@@ -447,7 +447,7 @@ export function ThreadList(props: {
                 </span>
               </Link>
               <div className="min-w-0 flex-1">
-                <div className="flex min-w-0 items-center gap-1.5">
+                <div className="thread-title-row flex min-w-0 items-center gap-1.5">
                   <Link
                     className={cx('min-w-0 truncate text-sm font-bold transition-colors', th.digest > 0 ? 'text-[#d92b2b] hover:text-[#b01f1f] dark:text-[#ff6b6b] dark:hover:text-[#ff8f8f]' : 'text-foreground hover:text-brand')}
                     style={{ fontSize: `${light.threadSubjectSize}px` }}
@@ -496,7 +496,7 @@ export function ThreadList(props: {
             </Link>
             <div className="min-w-0 flex-1">
               {/* 首行：标题 + 状态图标 + 标签 + 新帖标记 + 置顶 */}
-              <div className="flex min-w-0 items-center gap-1.5">
+              <div className="thread-title-row flex min-w-0 items-center gap-1.5">
                 <Link
                   className={cx('min-w-0 truncate text-sm font-bold transition-colors', th.digest > 0 ? 'text-[#d92b2b] hover:text-[#b01f1f] dark:text-[#ff6b6b] dark:hover:text-[#ff8f8f]' : 'text-foreground hover:text-brand')}
                   style={{ fontSize: `${light.threadSubjectSize}px` }}
