@@ -43,9 +43,15 @@ export function PostCard(props: {
   onQuickAt?: (post: PostItem) => void;
   /** 回复可见：作者/已回复者为 true（true 时渲染隐藏段内容，false 渲染「回复后可见」提示） */
   hiddenVisible?: boolean;
+  /** 整帖收费且当前用户未购：回帖附件区不渲染下载行，改为购买入口（服务端 gate 同样拦截） */
+  attachLocked?: boolean;
+  /** 点击附件锁定条的「购买」按钮（由详情页打开付费弹窗） */
+  onPay?: () => void;
 }) {
   const p = props.post;
   const hiddenVisible = props.hiddenVisible === true;
+  const attachLocked = props.attachLocked === true;
+  const onPay = props.onPay;
   const t = useT();
   const light = useLight();
   const [editing, setEditing] = useState(false);
@@ -247,10 +253,23 @@ export function PostCard(props: {
           />
         )}
 
-        {(p.attaches && p.attaches.length > 0) || (p.lockedAttachCount ?? 0) > 0 ? (
-          <div className="mt-3 rounded-[4px] border border-zh-line p-2 text-xs">
-            <AttachRows attaches={p.attaches ?? []} lockedCount={p.lockedAttachCount ?? 0} />
-          </div>
+        {((p.attaches && p.attaches.length > 0) || (p.lockedAttachCount ?? 0) > 0) ? (
+          attachLocked ? (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-zh-line bg-[rgba(230,162,60,0.14)] px-3 py-2 text-xs text-[#a4681a]">
+              <span>{t('attach_buy_required')}</span>
+              <button
+                type="button"
+                className="rounded-[4px] bg-[#e6a23c] px-3 py-1.5 text-white transition-colors hover:bg-[#d4941f]"
+                onClick={onPay}
+              >
+                {t('pay')}
+              </button>
+            </div>
+          ) : (
+            <div className="mt-3 rounded-[4px] border border-zh-line p-2 text-xs">
+              <AttachRows attaches={p.attaches ?? []} lockedCount={p.lockedAttachCount ?? 0} />
+            </div>
+          )
         ) : null}
         {/* 楼层操作区（post_func_position=1：正文/附件块之后右对齐） */}
         {light.postFuncPosition === 1 && <div className="mt-1.5 flex justify-end">{actions}</div>}

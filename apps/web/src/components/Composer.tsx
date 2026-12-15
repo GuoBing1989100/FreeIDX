@@ -29,6 +29,8 @@ export interface ComposerChange {
   attachAids: number[];
   /** 勾选「回复可见」的附件 aid（attachAids 子集），随发帖/回帖/编辑提交 */
   replyHideAids: number[];
+  /** 附件级积分售价（aid→credits，0=免费），随发帖/回帖/编辑提交；旧调用方可不传 */
+  attachCredits?: { aid: number; credits: number }[];
 }
 /** 提交载荷：发帖/回帖挂了人机验证时带上一次性 token（token 300s 过期且 siteverify 一次即消耗） */
 export interface ComposerSubmit extends ComposerChange {
@@ -45,6 +47,8 @@ interface UploadItem {
   isImage: boolean;
   /** 该附件是否勾选「回复可见」（仅本次新上传/回填的临时件；提交时随 replyHideAids 上送） */
   replyHide?: boolean;
+  /** 附件级积分售价（0=免费；仅本次新上传件可在 chip 上编辑，提交时随 attachCredits 上送） */
+  credits?: number;
   /** 编辑态回填的历史已关联附件（status=1）：服务端不支持改其 reply_hide，故不显示勾选 */
   existing?: boolean;
 }
@@ -205,6 +209,7 @@ export function Composer(props: ComposerProps) {
       doctype: modeRef.current === 'md' ? 2 : 0,
       attachAids: list.map((a) => a.aid),
       replyHideAids: list.filter((a) => a.replyHide).map((a) => a.aid),
+      attachCredits: list.map((a) => ({ aid: a.aid, credits: Math.max(0, Math.floor(Number(a.credits) || 0)) })),
     });
   };
 
@@ -436,6 +441,15 @@ export function Composer(props: ComposerProps) {
     emit(editor, next);
   };
 
+  /** 修改某附件的积分售价（仅影响本次提交的 attachCredits；服务端关联时写 bbs_attach.credits） */
+  const updateAttachCredits = (aid: number, credits: number) => {
+    const safe = Math.max(0, Math.floor(Number.isFinite(credits) ? credits : 0));
+    const next = attachRef.current.map((a) => (a.aid === aid ? { ...a, credits: safe } : a));
+    attachRef.current = next;
+    setAttach(next);
+    emit(editor, next);
+  };
+
   const submit = async () => {
     if (!editor) return;
     const isMd = modeRef.current === 'md';
@@ -465,6 +479,7 @@ export function Composer(props: ComposerProps) {
         doctype: isMd ? 2 : 0,
         attachAids: attach.map((a) => a.aid),
         replyHideAids: attach.filter((a) => a.replyHide).map((a) => a.aid),
+        attachCredits: attach.map((a) => ({ aid: a.aid, credits: Math.max(0, Math.floor(Number(a.credits) || 0)) })),
         turnstileToken: tsToken,
       });
     } catch (e) {
@@ -668,22 +683,51 @@ export function Composer(props: ComposerProps) {
       {attach.length > 0 && (
         <div className="flex flex-wrap gap-2 px-3 pb-2">
           {attach.map((a) => (
-            <span key={a.aid} className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground">
-              {a.isImage ? t('image_short') : t('file_short')} {a.name}
+            <span
+              key={a.aid}
+              className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1 text-xs text-foreground"
+            >
+              <span className="shrink-0 text-muted-foreground">{a.isImage ? t('image_short') : t('file_short')}</span>
+              <span className="min-w-0 max-w-[150px] truncate font-medium" title={a.name}>
+                {a.name}
+              </span>
+              {!a.existing && (
+                <label
+                  className="inline-flex shrink-0 items-center gap-1 rounded border border-border bg-background px-1.5 py-0.5 text-muted-foreground"
+                  title={t('attach_price_hint')}
+                >
+                  <span>{t('attach_price_label')}</span>
+                  <input
+                    type="number"
+                    min={0}
+                    step={1}
+                    inputMode="numeric"
+                    value={a.credits ?? 0}
+                    onChange={(e) => updateAttachCredits(a.aid, Number(e.target.value))}
+                    aria-label={t('attach_price_label')}
+                    className="w-14 bg-transparent text-right text-foreground outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                  />
+                  <span>{t('attach_price_unit')}</span>
+                </label>
+              )}
               {!a.existing && (
                 <button
                   type="button"
                   title={t('attach_reply_hide_hint')}
                   aria-pressed={Boolean(a.replyHide)}
                   onClick={() => toggleAttachHide(a.aid)}
-                  className={`ml-1 rounded px-1.5 py-0.5 transition-colors ${
+                  className={`shrink-0 rounded px-1.5 py-0.5 transition-colors ${
                     a.replyHide ? 'bg-brand/15 font-medium text-brand' : 'text-muted-foreground hover:bg-brand/10 hover:text-brand'
                   }`}
                 >
                   {t('attach_reply_hide')}
                 </button>
               )}
-              <button type="button" className="ml-0.5 text-muted-foreground transition-colors hover:text-destructive" onClick={() => removeAttach(a.aid)}>
+              <button
+                type="button"
+                className="shrink-0 px-0.5 text-muted-foreground transition-colors hover:text-destructive"
+                onClick={() => removeAttach(a.aid)}
+              >
                 ×
               </button>
             </span>

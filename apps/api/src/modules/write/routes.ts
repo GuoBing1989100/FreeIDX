@@ -24,7 +24,7 @@ import { ipToLong } from '../../core/auth/session';
 import { verifyTurnstile } from '../../core/turnstile';
 import { guardFlood } from './flood';
 import { revokeAffectedUids, revokeForPostDelete, threadRevokeEntries, upgradeGroupsByCredits } from '../../core/points';
-import { associateAttachments } from '../attach/routes';
+import { associateAttachments, normalizeAttachCredits } from '../attach/routes';
 import { localizeRemoteImages } from '../attach/remote';
 import { loadExtConfig } from '../../core/ext-store';
 import { LIGHT_EXT_ID, parseLightConfig } from '../../extensions/light';
@@ -85,6 +85,13 @@ async function requireLogin(core: Core, c: Ctx): Promise<WriteActor> {
 
 /* extractImageUrls / extractSummary 由 ./core 提供（编辑路径也会重算这两列）。 */
 
+/**
+ * 解析附件售价提交：字段缺省（undefined，如旧客户端/MCP）时返回 undefined，
+ * 让 associate 保留上传时写入的 credits（走旧 UPDATE）；显式上送（含 []）才归一为数组并在关联时覆盖。
+ */
+const parseAttachCredits = (raw: unknown): { aid: number; credits: number }[] | undefined =>
+  raw === undefined ? undefined : normalizeAttachCredits(raw);
+
 /** 发帖（thread_create）：解析 + 人机验证 → ./core 统一写入（与 MCP 工具同一实现） */
 async function createThread(c: Ctx): Promise<Response> {
   const t = c.get('t');
@@ -110,6 +117,7 @@ async function createThread(c: Ctx): Promise<Response> {
       replyGold: Number((b as { replyGold?: number }).replyGold ?? 0),
       attachAids: b.attachAids ?? [],
       replyHideAids: b.replyHideAids ?? [],
+      attachCredits: parseAttachCredits((b as { attachCredits?: unknown }).attachCredits),
     },
     ipLongOf(c),
     t,
@@ -140,6 +148,7 @@ async function createReply(c: Ctx): Promise<Response> {
       quotepid: Number(b.quotepid ?? 0),
       attachAids: b.attachAids ?? [],
       replyHideAids: b.replyHideAids ?? [],
+      attachCredits: parseAttachCredits((b as { attachCredits?: unknown }).attachCredits),
     },
     ipLongOf(c),
     t,
@@ -165,6 +174,8 @@ async function updatePost(c: Ctx): Promise<Response> {
     attachAids?: number[];
     /** 附件级回复可见（仅本次新关联的临时件生效；历史已关联件不在此列） */
     replyHideAids?: number[];
+    /** 附件级积分售价（aid→credits；仅本次新关联临时件生效，历史件改价走独立接口） */
+    attachCredits?: unknown;
     contentBuy?: number;
     contentBuyType?: number;
     /** 标签：与创建同口径，传递即整体覆盖（空数组 = 清空）；非首帖忽略 */
@@ -204,6 +215,8 @@ async function updatePost(c: Ctx): Promise<Response> {
   const attachAids = [...(b.attachAids ?? []), ...localized.aids];
   // 附件级回复可见：仅本次提交的临时件可标记（associate 只处理 status=0）；与 attachAids 的交集在 associate 内校验
   const replyHideAids = [...(b.replyHideAids ?? [])];
+  // 附件级积分售价：归一为非负整数对，associate 仅对本 uid+status=0 的命中行落库
+  const attachCredits = parseAttachCredits(b.attachCredits);
 
   const doctype = Number(b.doctype ?? 0);
   /* 与创建同口径：doctype>10 是未知编辑器（0 传统 / 1 富文本 / 2 Markdown），落库后渲染层无法降级，
@@ -323,7 +336,7 @@ async function updatePost(c: Ctx): Promise<Response> {
   /* 标题/摘要/价格/审核态都可能变：推进列表代际，游客列表立刻换新副本 */
   await bumpListEpoch(core.cache);
   if (movedForum) await core.cache.del('forumlist');
-  await associateAttachments({ db: core.db, env: c.env, uid: viewer.uid, tid, pid, isfirst, aids: attachAids, replyHideAids });
+  await associateAttachments({ db: core.db, env: c.env, uid: viewer.uid, tid, pid, isfirst, aids: attachAids, replyHideAids, attachCredits });
   await emit(core, 'post:updated', { pid, tid, uid: Number(post.uid) });
   await scheduleSeo(core, c, tid, 'gen');
   return ok(c, t('write.editDone'), { data: { pid, tid } });

@@ -550,6 +550,25 @@ interface AssocArgs {
   aids: number[];
   /** 需标记为回复可见的附件 aid（须为本批 status=0 且命中 aids 的行；其余忽略） */
   replyHideAids?: number[];
+  /** 本次随帖提交的附件级积分售价（aid→credits，0=免费）；不传则保留上传时写入的 credits */
+  attachCredits?: { aid: number; credits: number }[];
+}
+
+/**
+ * 归一化「附件级积分售价」提交：仅保留正整数 aid 与非负整数 credits（0=免费），
+ * 同一 aid 重复时以最后一次为准。写路由（发帖/回帖/编辑）与 associate 共用，纵深防御非法值。
+ */
+export function normalizeAttachCredits(raw: unknown): { aid: number; credits: number }[] {
+  if (!Array.isArray(raw)) return [];
+  const map = new Map<number, number>();
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const aid = Number((item as { aid?: unknown }).aid);
+    if (!Number.isFinite(aid) || aid <= 0) continue;
+    const credits = Math.max(0, Math.floor(Number((item as { credits?: unknown }).credits) || 0));
+    map.set(aid, credits);
+  }
+  return [...map.entries()].map(([aid, credits]) => ({ aid, credits }));
 }
 
 /**
@@ -560,6 +579,11 @@ interface AssocArgs {
 export async function associateAttachments(a: AssocArgs): Promise<void> {
   const aids = a.aids.filter((x) => Number.isFinite(x) && x > 0);
   if (!aids.length) return;
+  // 售价映射仅在调用方显式上送 attachCredits 时启用（旧调用方/MCP 不传 ⇒ 保留上传时 credits）
+  const creditMap = new Map<number, number>();
+  if (a.attachCredits !== undefined) {
+    for (const c of normalizeAttachCredits(a.attachCredits)) creditMap.set(c.aid, c.credits);
+  }
   const placeholders = aids.map(() => '?').join(',');
   const rows = await a.db
     .prepare<{ aid: number; filename: string; isimage: number }>(
@@ -589,11 +613,20 @@ export async function associateAttachments(a: AssocArgs): Promise<void> {
     if (Number(r.isimage) > 0) images++;
     else files++;
     const replyHide = (a.replyHideAids ?? []).includes(Number(r.aid)) ? 1 : 0;
-    stmts.push(
-      a.db
-        .prepare('UPDATE bbs_attach SET tid = ?, pid = ?, filename = ?, status = 1, reply_hide = ? WHERE aid = ?')
-        .bind(a.tid, a.pid, newKey, replyHide, Number(r.aid)) as unknown as Stmt,
-    );
+    if (a.attachCredits !== undefined) {
+      const credits = creditMap.get(Number(r.aid)) ?? 0;
+      stmts.push(
+        a.db
+          .prepare('UPDATE bbs_attach SET tid = ?, pid = ?, filename = ?, status = 1, reply_hide = ?, credits = ? WHERE aid = ?')
+          .bind(a.tid, a.pid, newKey, replyHide, credits, Number(r.aid)) as unknown as Stmt,
+      );
+    } else {
+      stmts.push(
+        a.db
+          .prepare('UPDATE bbs_attach SET tid = ?, pid = ?, filename = ?, status = 1, reply_hide = ? WHERE aid = ?')
+          .bind(a.tid, a.pid, newKey, replyHide, Number(r.aid)) as unknown as Stmt,
+      );
+    }
   }
   // 计数用「累加本批」而非「覆盖」：本批仅取 status=0 待关联件，每个 aid 一生只被计一次，
   // 编辑帖时保留历史已关联件计数（不做按 pid 全量重算）。

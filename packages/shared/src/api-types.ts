@@ -530,6 +530,8 @@ export interface CreateThreadReq {
   attachAids?: number[];
   /** 附件级回复可见：勾选的附件 aid（须为 attachAids 子集），关联时写 bbs_attach.reply_hide */
   replyHideAids?: number[];
+  /** 附件级积分售价（aid→credits，0=免费）；关联时写 bbs_attach.credits，下载扣费由服务端执行 */
+  attachCredits?: { aid: number; credits: number }[];
   /** 收费帖设置：仅 allowsell 组生效；>0 即收费，type 1=经验 2=金币 3=人民币（单位分） */
   contentBuy?: number;
   contentBuyType?: number;
@@ -550,6 +552,8 @@ export interface CreatePostReq {
   attachAids?: number[];
   /** 附件级回复可见：勾选的附件 aid（须为 attachAids 子集），关联时写 bbs_attach.reply_hide */
   replyHideAids?: number[];
+  /** 附件级积分售价（aid→credits，0=免费） */
+  attachCredits?: { aid: number; credits: number }[];
   turnstileToken?: string;
 }
 
