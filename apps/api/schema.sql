@@ -11,9 +11,9 @@
 --   pnpm --filter @freeidx/api db:apply && pnpm --filter @freeidx/api db:schema:dump
 -- 并把 migrations/ 与 schema.sql 一起提交。
 --
--- 对象统计：36 表 / 79 索引
+-- 对象统计：37 表 / 80 索引
 
--- ===== 表（36）=====
+-- ===== 表（37）=====
 CREATE TABLE bbs_ad_slot (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   position TEXT NOT NULL DEFAULT '',
@@ -319,11 +319,20 @@ CREATE TABLE bbs_queue (
   PRIMARY KEY (queueid, v)
 );
 
+CREATE TABLE bbs_reply_gold_log (
+  tid INTEGER NOT NULL,
+  uid INTEGER NOT NULL,
+  pid INTEGER NOT NULL,
+  gold INTEGER NOT NULL DEFAULT 0,
+  create_date INTEGER NOT NULL,
+  PRIMARY KEY (tid, uid)
+);
+DELETE FROM sqlite_sequence;
+
 CREATE TABLE bbs_runtime (
   k TEXT PRIMARY KEY,
   v INTEGER NOT NULL DEFAULT 0
 );
-DELETE FROM sqlite_sequence;
 
 CREATE TABLE bbs_session (
   sid TEXT PRIMARY KEY,
@@ -376,7 +385,9 @@ CREATE TABLE bbs_thread (
   image_urls TEXT NOT NULL DEFAULT '',
   summary TEXT NOT NULL DEFAULT '',
   lang TEXT NOT NULL DEFAULT '',
-  digest_until INTEGER NOT NULL DEFAULT 0
+  digest_until INTEGER NOT NULL DEFAULT 0,
+  test_status INTEGER NOT NULL DEFAULT 0,
+  reply_gold INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE bbs_thread_top (
@@ -472,7 +483,7 @@ CREATE TABLE bbs_vip_plan (
   gid INTEGER NOT NULL DEFAULT 0
 );
 
--- ===== 索引（79）=====
+-- ===== 索引（80）=====
 CREATE INDEX bbs_ad_slot_position ON bbs_ad_slot (position, enabled, sort);
 
 CREATE INDEX bbs_announcement_isshow ON bbs_announcement (isshow, aid);
@@ -568,6 +579,8 @@ CREATE INDEX bbs_post_tid_pid ON bbs_post (tid, pid);
 CREATE INDEX bbs_post_uid ON bbs_post (uid);
 
 CREATE INDEX bbs_queue_expiry ON bbs_queue (expiry);
+
+CREATE INDEX bbs_reply_gold_log_uid ON bbs_reply_gold_log (uid);
 
 CREATE INDEX bbs_session_fid ON bbs_session (fid);
 
