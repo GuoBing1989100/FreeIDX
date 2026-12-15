@@ -83,6 +83,8 @@ async function threadCreate(args: Record<string, unknown>, ctx: McpCallCtx): Pro
       // MCP 无上传通道：显式忽略模型可能臆造的附件 ID
       attachAids: [],
       replyHideAids: [],
+      // MCP 不支持回复奖励帖（仅管理组可发）
+      replyGold: 0,
     },
     ctx.ip,
     ctx.t,

@@ -598,7 +598,22 @@
     "forum_locked_desc": "你還不是 VIP，無法進入該版塊。開通會員後即可存取這裡的全部內容。",
     "forum_locked_back": "返回首頁",
     "forum_locked_vip": "了解會員",
-    "forum_locked_badge": "僅會員"
+    "forum_locked_badge": "僅會員",
+    "test_badge_ok": "已測可用",
+    "test_badge_bad": "測試不可用",
+    "mod_test_title": "測試標籤",
+    "mod_test_ok": "標記「已測可用」",
+    "mod_test_bad": "標記「測試不可用」",
+    "mod_test_clear": "取消測試標籤",
+    "mod_reward": "金幣獎勵",
+    "mod_reward_title": "發放金幣獎勵",
+    "mod_reward_amount": "獎勵金幣數",
+    "mod_reward_note": "獎勵備註（可選）",
+    "mod_reward_confirm": "確認發放",
+    "reply_gold_badge": "回覆即得 {n} 金幣",
+    "reply_gold_gain": "回覆獎勵 金幣+{n}",
+    "mod_reward_amount_hint": "1-10000 的整數",
+    "reply_gold_label": "回覆獎勵"
   },
   "admin": {
     "site_text_i18n_title": "{field}多語言",

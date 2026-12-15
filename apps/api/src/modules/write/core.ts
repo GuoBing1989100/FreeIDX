@@ -15,6 +15,7 @@
  */
 import {
   Code,
+  GroupId,
   detectContentLang,
   effectiveBanScope,
   normalizeContentLang,
@@ -36,7 +37,7 @@ import { isEnabled, loadExtensionsState } from '../../core/extensions/registry';
 import { loadExtConfig } from '../../core/ext-store';
 import { QUICK_REPLY_EXT_ID, QUICK_REPLY_MANIFEST } from '../../extensions/legacy-extensions';
 import { LIGHT_EXT_ID, parseLightConfig } from '../../extensions/light';
-import { grantForPost, postCreditGate, upgradeGroupByCredits } from '../../core/points';
+import { creditDeltaStmts, grantForPost, postCreditGate, upgradeGroupByCredits } from '../../core/points';
 import { NoticeType, noticeQuoteHtml, noticeReplyHtml, noticeSend } from '../../core/notice';
 import { banMessage } from '../../core/ban';
 import { associateAttachments } from '../attach/routes';
@@ -84,6 +85,8 @@ export interface ThreadDraft {
   contentBuyType: number;
   tags: unknown;
   lang: unknown;
+  /** 回复奖励金币数（仅 gid∈{1,2} 可设，0=普通帖；0041） */
+  replyGold: number;
   attachAids: number[];
   /** 本次随帖提交、需标记为「回复可见」的附件 aid（须为 attachAids 子集，associate 时按本 uid+status=0 校验） */
   replyHideAids: number[];
@@ -346,6 +349,10 @@ export async function createThreadCore(
   const rawBuy = Math.trunc(Number(draft.contentBuy ?? 0));
   const contentBuy = allowsell && Number.isFinite(rawBuy) && rawBuy > 0 ? Math.min(rawBuy, 9_999_999) : 0;
   const contentBuyType = contentBuy > 0 && [1, 2, 3].includes(Number(draft.contentBuyType)) ? Number(draft.contentBuyType) : 1;
+  // 回复奖励帖：仅管理员/超级版主可设，普通用户静默忽略（同收费帖口径）
+  const canStaff = viewer.gid === GroupId.ADMIN || viewer.gid === GroupId.SUPER_MOD;
+  const rawReplyGold = Math.trunc(Number(draft.replyGold ?? 0));
+  const replyGold = canStaff && Number.isFinite(rawReplyGold) && rawReplyGold > 0 ? Math.min(rawReplyGold, 10000) : 0;
   const subject = String(draft.subject ?? '');
   if (!subject.trim()) throw new AppError(Code.VALIDATION_ERROR, t('write.subjectRequired'));
   if (codeLen(subject) > 128) throw new AppError(Code.VALIDATION_ERROR, t('write.subjectTooLong'));
@@ -385,9 +392,9 @@ export async function createThreadCore(
   const lang = forumLangOf(ctx.forumlist, fid) || normalizeContentLang(draft.lang) || detectContentLang(`${subject} ${message}`);
   const threadR = await deps.db
     .prepare<{ tid: number }>(
-      'INSERT INTO bbs_thread (fid,uid,username,avatar,userip,subject,create_date,last_date,firstpid,lastpid,lastuid,lastusername,content_buy,content_buy_type,tags,image_urls,summary,lang) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING tid',
+      'INSERT INTO bbs_thread (fid,uid,username,avatar,userip,subject,create_date,last_date,firstpid,lastpid,lastuid,lastusername,content_buy,content_buy_type,tags,image_urls,summary,lang,reply_gold) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING tid',
     )
-    .bind(fid, viewer.uid, viewer.username, viewer.avatar, ip, subject, ts, ts, pid, pid, viewer.uid, viewer.username, contentBuy, contentBuyType, tags, imageUrls, summary, lang)
+    .bind(fid, viewer.uid, viewer.username, viewer.avatar, ip, subject, ts, ts, pid, pid, viewer.uid, viewer.username, contentBuy, contentBuyType, tags, imageUrls, summary, lang, replyGold)
     .first<{ tid: number }>();
   const tid = Number(threadR?.tid ?? 0);
   if (!tid) {
@@ -456,11 +463,11 @@ export async function createReplyCore(
   if (!tid) throw new AppError(Code.NOT_FOUND, t('common.threadNotFound'));
 
   const thread = await deps.db
-    .prepare<{ fid: number; closed: number; top: number; uid: number; posts: number; subject: string; ok: number }>(
-      'SELECT fid,closed,top,uid,posts,subject,ok FROM bbs_thread WHERE tid = ?',
+    .prepare<{ fid: number; closed: number; top: number; uid: number; posts: number; subject: string; ok: number; reply_gold: number }>(
+      'SELECT fid,closed,top,uid,posts,subject,ok,reply_gold FROM bbs_thread WHERE tid = ?',
     )
     .bind(tid)
-    .first<{ fid: number; closed: number; top: number; uid: number; posts: number; subject: string; ok: number }>();
+    .first<{ fid: number; closed: number; top: number; uid: number; posts: number; subject: string; ok: number; reply_gold: number }>();
   if (!thread) throw new AppError(Code.NOT_FOUND, t('common.threadNotFound'));
   const fid = Number(thread.fid);
   if (!ctx.forumlist[fid]) throw new AppError(Code.NOT_FOUND, t('common.forumNotFound'));
@@ -572,7 +579,27 @@ export async function createReplyCore(
   await deps.cache.del(`user:${viewer.uid}`);
   await associateAttachments({ db: deps.db, env: deps.env, uid: viewer.uid, tid, pid, isfirst: false, aids: attachAids, replyHideAids: draft.replyHideAids });
   await emit(core, 'post:created', { pid, tid, uid: viewer.uid, isfirst: 0 });
-  const gain = await grantForPost(core, { uid: viewer.uid, isfirst: 0, pid, ts });
+  let gain = await grantForPost(core, { uid: viewer.uid, isfirst: 0, pid, ts });
+  /* 回复奖励帖：本帖首次回复（bbs_reply_gold_log 无记录）才发金币，PK(tid,uid) 兜底防重复 */
+  const replyGold = Math.trunc(Number(thread.reply_gold ?? 0));
+  if (replyGold > 0) {
+    const owned = await deps.db
+      .prepare<{ uid: number }>('SELECT uid FROM bbs_reply_gold_log WHERE tid = ? AND uid = ?')
+      .bind(tid, viewer.uid)
+      .first();
+    if (!owned) {
+      const rgStmts: Stmt[] = [
+        deps.db.prepare('INSERT INTO bbs_reply_gold_log (tid,uid,pid,gold,create_date) VALUES (?,?,?,?,?)')
+          .bind(tid, viewer.uid, pid, replyGold, ts) as unknown as Stmt,
+        ...creditDeltaStmts(
+          { db: deps.db },
+          { uid: viewer.uid, creditType: 2, change: replyGold, reason: 'reply', bizKey: `replygold:${tid}:${viewer.uid}`, ts },
+        ),
+      ];
+      await deps.db.batch(rgStmts);
+      gain = `${gain}${gain ? ' ' : ''}${t('credit.gold')}+${replyGold}`;
+    }
+  }
   await upgradeAfterGrant(core, viewer.uid, ctx.grouplist, viewer.gid);
   if (!replyPending) {
     await sendReplyNotices(

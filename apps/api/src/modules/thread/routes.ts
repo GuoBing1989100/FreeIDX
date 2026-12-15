@@ -72,6 +72,10 @@ interface ThreadRow {
   summary?: string;
   /** 内容语言（zh/en/ja/ko/ru/th/de/fr/es/other；空串 = 未指定，不参与语言过滤） */
   lang?: string;
+  /** 测试标签：0=无 1=已测可用 2=测试不可用 */
+  test_status?: number;
+  /** 回复奖励金币：0=普通帖 >0=奖励帖 */
+  reply_gold?: number;
 }
 
 interface ThreadDetailRow extends ThreadRow {
@@ -182,6 +186,10 @@ function toThreadItem(r: ThreadRow): ThreadListItem {
     ...(summary ? { summary } : {}),
     /** 内容语言（空串不下发，前端据此零残留） */
     ...(r.lang ? { lang: String(r.lang) } : {}),
+    /** 测试标签（0=无，不下发；1/2 下发前端徽章） */
+    ...(Number(r.test_status) > 0 ? { testStatus: Number(r.test_status) } : {}),
+    /** 回复奖励金币（0=普通帖，不下发；>0 下发奖励帖标识） */
+    ...(Number(r.reply_gold) > 0 ? { replyGold: Number(r.reply_gold) } : {}),
   };
 }
 
@@ -836,7 +844,10 @@ export function threadRoutes(): Hono<ReadEnv> {
     }
 
     let purchased = true;
-    if (needPaid) purchased = Boolean(paidRow) || (viewer.uid > 0 && Number(thread.uid) === viewer.uid);
+    /* 管理员（gid=1）豁免付费墙：与附件下载闸门、回复可见口径一致，
+       否则管理员查看他人付费帖时既非作者也无 paylist，会被误拦。 */
+    if (needPaid)
+      purchased = viewer.gid === 1 || Boolean(paidRow) || (viewer.uid > 0 && Number(thread.uid) === viewer.uid);
     /* 回复可见段的可见性：作者本人或已回复过的登录用户（游客一律不可见） */
     const hiddenVisible = viewer.uid > 0 && (Number(thread.uid) === viewer.uid || Boolean(repliedRow));
 
@@ -1244,7 +1255,8 @@ export function threadRoutes(): Hono<ReadEnv> {
               .bind(tid, viewer.uid)
               .first<{ x: number }>()
           : null;
-      firstVisible = Boolean(paid) || (viewer.uid > 0 && Number(th.uid) === viewer.uid);
+      // 管理员（gid=1）豁免，与详情页 purchased、附件闸门同口径
+      firstVisible = viewer.gid === 1 || Boolean(paid) || (viewer.uid > 0 && Number(th.uid) === viewer.uid);
     }
     const uids = [...new Set(rows.map((x) => Number(x.uid)))];
     // 当前访问者已赞集合（登录态；一次 IN 批量）

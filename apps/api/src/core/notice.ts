@@ -114,6 +114,9 @@ const MOD_TODO_KEY: Record<string, ApiKey> = {
   close0: 'notice.modClose0',
   move: 'notice.modMove',
   delete: 'notice.modDelete',
+  test_ok: 'notice.modTestOk',
+  test_bad: 'notice.modTestBad',
+  test_clear: 'notice.modTestClear',
 };
 
 /** 版务通知：管理员 + 动作 + 你的主题《…》[到【版块】] */

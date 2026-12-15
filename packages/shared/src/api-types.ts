@@ -124,6 +124,10 @@ export interface ThreadListItem {
   snippet?: string;
   /** 内容语言（zh/en/ja/ko/ru/th/de/fr/es/other；空/缺省 = 未指定，不参与语言过滤） */
   lang?: string;
+  /** 测试标签：0=无 1=已测可用 2=测试不可用（仅管理组可设置，列表/详情均下发） */
+  testStatus?: number;
+  /** 回复奖励金币：>0 表示「回复即得金币」奖励帖（仅管理组可发），每用户每帖仅首次回复可得 */
+  replyGold?: number;
   /** 已读标记为纯前端 localStorage，不占 DTO */
 }
 
@@ -460,6 +464,8 @@ export interface CreateThreadReq {
   tags?: string[];
   /** 内容语言（zh/en/ja/ko/ru/th/de/fr/es/other）：显式选择优先，缺省由服务端按标题+正文自动检测 */
   lang?: string;
+  /** 回复奖励金币（奖励帖）：仅管理组 gid∈{1,2} 生效，>0 时回帖用户首次回复可得；上限 10000 */
+  replyGold?: number;
 }
 
 export interface CreatePostReq {
@@ -474,8 +480,8 @@ export interface CreatePostReq {
 
 export interface ModThreadsReq {
   tids: number[];
-  action: 'top' | 'untop' | 'close' | 'delete' | 'move' | 'digest';
-  value?: number; // top/digest 级别或 move 目标 fid
+  action: 'top' | 'untop' | 'close' | 'delete' | 'move' | 'digest' | 'test';
+  value?: number; // top/digest 级别、move 目标 fid 或 test 三态（0/1/2）
 }
 
 export type { UserPerm };

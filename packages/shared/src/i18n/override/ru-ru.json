@@ -599,7 +599,22 @@
     "forum_locked_desc": "Вы ещё не VIP и не можете войти в этот раздел. Оформите членство, чтобы получить доступ.",
     "forum_locked_back": "На главную",
     "forum_locked_vip": "О членстве",
-    "forum_locked_badge": "Участники"
+    "forum_locked_badge": "Участники",
+    "test_badge_ok": "Проверено, работает",
+    "test_badge_bad": "Тест не пройден",
+    "mod_test_title": "Метка теста",
+    "mod_test_ok": "Отметить «проверено, работает»",
+    "mod_test_bad": "Отметить «тест не пройден»",
+    "mod_test_clear": "Снять метку теста",
+    "mod_reward": "Награда золотом",
+    "mod_reward_title": "Выдать награду золотом",
+    "mod_reward_amount": "Сумма награды",
+    "mod_reward_note": "Примечание (необязательно)",
+    "mod_reward_confirm": "Подтвердить выдачу",
+    "reply_gold_badge": "Ответьте, чтобы получить {n} золота",
+    "reply_gold_gain": "Награда за ответ: +{n} золота",
+    "mod_reward_amount_hint": "Целое от 1 до 10000",
+    "reply_gold_label": "Награда за ответ"
   },
   "admin": {
     "site_text_i18n_title": "«{field}» на других языках",

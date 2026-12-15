@@ -107,6 +107,7 @@ async function createThread(c: Ctx): Promise<Response> {
       contentBuyType: Number(b.contentBuyType ?? 0),
       tags: (b as { tags?: unknown }).tags,
       lang: (b as { lang?: unknown }).lang,
+      replyGold: Number((b as { replyGold?: number }).replyGold ?? 0),
       attachAids: b.attachAids ?? [],
       replyHideAids: b.replyHideAids ?? [],
     },
@@ -144,7 +145,8 @@ async function createReply(c: Ctx): Promise<Response> {
     t,
   );
 
-  return ok(c, r.gain || t('write.replyDone'), { data: { pid: r.pid, tid } });
+  // gain 同时下发 data：前端据此弹出实际到账的金币提示（空串=本次无奖励，不提示）
+  return ok(c, r.gain || t('write.replyDone'), { data: { pid: r.pid, tid, gain: r.gain } });
 }
 
 /* 回帖通知与升组同属写路径语义，统一由 ./core 提供。 */

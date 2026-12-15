@@ -599,7 +599,22 @@
     "forum_locked_desc": "あなたはまだ VIP ではないため、この版塊に入れません。会員になるとすべての内容にアクセスできます。",
     "forum_locked_back": "ホームへ戻る",
     "forum_locked_vip": "会員について",
-    "forum_locked_badge": "会員"
+    "forum_locked_badge": "会員",
+    "test_badge_ok": "検証済み・動作OK",
+    "test_badge_bad": "テスト失敗",
+    "mod_test_title": "テストラベル",
+    "mod_test_ok": "「検証済み・動作OK」に設定",
+    "mod_test_bad": "「テスト失敗」に設定",
+    "mod_test_clear": "テストラベルを解除",
+    "mod_reward": "ゴールド報酬",
+    "mod_reward_title": "ゴールド報酬を付与",
+    "mod_reward_amount": "報酬ゴールド数",
+    "mod_reward_note": "報酬メモ（任意）",
+    "mod_reward_confirm": "付与を確認",
+    "reply_gold_badge": "返信で {n} ゴールド獲得",
+    "reply_gold_gain": "返信報酬: +{n} ゴールド",
+    "mod_reward_amount_hint": "1〜10000の整数",
+    "reply_gold_label": "返信報酬"
   },
   "admin": {
     "site_text_i18n_title": "{field}の多言語設定",

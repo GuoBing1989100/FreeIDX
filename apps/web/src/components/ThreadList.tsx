@@ -71,6 +71,31 @@ function DigestBadge({ level }: { level: number }) {
   );
 }
 
+/** 测试标签徽章（testStatus=1 已测可用 jb-green / =2 测试不可用 jb-red）；仅管理组可设置，全员可见 */
+function TestBadge({ status }: { status?: number }) {
+  const t = useT();
+  const s = Number(status);
+  if (s !== 1 && s !== 2) return null;
+  const ok = s === 1;
+  return (
+    <Pill jb={ok ? 'jb-green' : 'jb-red'} title={ok ? t('test_badge_ok') : t('test_badge_bad')}>
+      {ok ? t('test_badge_ok') : t('test_badge_bad')}
+    </Pill>
+  );
+}
+
+/** 回复奖励金币标记（奖励帖 replyGold>0）：金币图标 + 数字，悬停说明「回复即得 N 金币」 */
+function ReplyGoldMark({ gold }: { gold?: number }) {
+  const t = useT();
+  const n = Number(gold);
+  if (n <= 0) return null;
+  return (
+    <span className="inline-flex shrink-0 items-center gap-0.5 text-xs" style={{ color: '#e8a317' }} title={t('reply_gold_badge', { n })}>
+      <Icon name="coins" className="size-3.5" /> {n}
+    </span>
+  );
+}
+
 /** 判断秒级时间戳是否为今天（本地日历日；用于 newThread 新帖徽章） */
 function isToday(sec: number): boolean {
   const d = new Date(sec * 1000);
@@ -85,6 +110,7 @@ function SubjectIcons({ th, seeCheck, unread }: { th: ThreadListItem; seeCheck: 
   return (
     <>
       <DigestBadge level={th.digest} />
+      <TestBadge status={th.testStatus} />
       {th.contentBuy > 0 && <Icon name="cart" className="size-3.5 shrink-0" style={{ color: 'gold' }} title={t('paid_thread')} />}
       {th.images > 0 && (
         <span className="inline-flex shrink-0 items-center gap-0.5 text-xs text-zh-grey" title={t('contains_images')}>
@@ -99,6 +125,7 @@ function SubjectIcons({ th, seeCheck, unread }: { th: ThreadListItem; seeCheck: 
       {seeCheck && th.ok === -2 && (
         <Icon name="recycle" className="size-3.5 shrink-0" style={{ color: 'lawngreen' }} title={t('recycled_thread')} />
       )}
+      <ReplyGoldMark gold={th.replyGold} />
       {unread && <Pill className="bg-destructive">{t('new_badge')}</Pill>}
       {light.newThread && isToday(th.createDate) && <Pill jb="jb-pink">{t('new_thread_badge')}</Pill>}
     </>

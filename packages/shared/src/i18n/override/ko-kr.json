@@ -598,7 +598,22 @@
     "forum_locked_desc": "아직 VIP가 아니어서 이 게시판에 들어갈 수 없습니다. 멤버십을 시작하면 모든 내용을 볼 수 있습니다.",
     "forum_locked_back": "홈으로",
     "forum_locked_vip": "멤버십 보기",
-    "forum_locked_badge": "회원"
+    "forum_locked_badge": "회원",
+    "test_badge_ok": "테스트 완료·정상",
+    "test_badge_bad": "테스트 실패",
+    "mod_test_title": "테스트 라벨",
+    "mod_test_ok": "「테스트 완료·정상」 표시",
+    "mod_test_bad": "「테스트 실패」 표시",
+    "mod_test_clear": "테스트 라벨 해제",
+    "mod_reward": "골드 보상",
+    "mod_reward_title": "골드 보상 지급",
+    "mod_reward_amount": "보상 골드 수",
+    "mod_reward_note": "보상 메모(선택)",
+    "mod_reward_confirm": "지급 확인",
+    "reply_gold_badge": "답글로 골드 {n}개 획득",
+    "reply_gold_gain": "답글 보상: +{n} 골드",
+    "mod_reward_amount_hint": "1~10000 정수",
+    "reply_gold_label": "답글 보상"
   },
   "admin": {
     "site_text_i18n_title": "{field} 다국어",

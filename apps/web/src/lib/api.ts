@@ -191,6 +191,8 @@ interface ThreadCreated {
 interface PostMutationResult {
   pid: number;
   tid: number;
+  /** 本次回帖实际到账的收益后缀（如「金币+5」，后端按是否首次回复/实际发放生成）；空串=无奖励 */
+  gain?: string;
 }
 interface AvatarResult {
   url: string;
@@ -260,6 +262,11 @@ export function deletePost(pid: number): Promise<unknown> {
  * 权限服务端逐条判定（forumAccessMod），返回实际执行条数。 */
 export function modThreads(req: ModThreadsReq): Promise<{ count: number; results: { tid: number; action: string }[] }> {
   return apiSend('POST', '/api/mod/threads', req);
+}
+
+/** 管理员金币奖励：按帖子质量给主题作者发金币（gid∈{1,2}），amount 1..10000，服务端写 modlog 并通知作者 */
+export function rewardThread(req: { tid: number; amount: number; note?: string }): Promise<{ tid: number; uid: number; amount: number }> {
+  return apiSend('POST', '/api/mod/threads/reward', req);
 }
 
 /** 附件上传走 multipart：File → FormData，返回 aid + 预览 URL（图片插入正文用 /api/attachments/:aid/preview） */

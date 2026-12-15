@@ -300,6 +300,70 @@ describe('只读接口集成（T1-4 DoD）', () => {
     expect(calls.some((c) => /FROM bbs_paylist WHERE tid = \? AND uid = \? AND type = 1/.test(c.sql))).toBe(false);
   });
 
+  it('GET /api/threads/2 付费帖：管理员(gid=1)非作者且未购买，仍豁免付费墙 purchased=true', async () => {
+    /* 回归：purchased 曾只看 paylist 或作者，管理员查看他人付费帖被误拦。
+       管理员 uid=3（主题作者 uid=1）、paylist 查空，修复后凭 gid=1 直接放行。 */
+    const nowSec = Math.floor(Date.now() / 1000);
+    const rules: SqlRule[] = [
+      { test: /FROM bbs_session WHERE sid/, first: { uid: 3, last_date: nowSec } },
+      {
+        test: /token_version FROM bbs_user WHERE uid = \?/,
+        first: { uid: 3, gid: 1, password: '', salt: '', token_version: 0, avatar: 0, username: 'root', email: '', ok: 1, ban_scope: 0, ban_until: 0, ban_reason: '' },
+      },
+      { test: /SELECT 1 AS x FROM bbs_post WHERE tid = \? AND uid = \? AND ok = 1 LIMIT 1/, first: null },
+      { test: /FROM bbs_paylist WHERE tid = \? AND uid = \? AND type = 1/, first: null },
+      /* 登录态额外的访问者位：收藏态 / 已赞集合（游客不查，baseRules 未覆盖）→ 模拟未收藏、未赞 */
+      { test: /FROM bbs_favorite WHERE uid = \? AND tid = \?/, first: null },
+      { test: /SELECT pid FROM bbs_post_like WHERE uid = \?/, rows: [] },
+      { test: /FROM bbs_thread WHERE tid = \?/, first: { ...DETAIL, content_buy: 100, content_buy_type: 1 } },
+      {
+        test: /FROM bbs_post WHERE tid = \? AND \(ok = 1 OR/,
+        rows: [
+          { pid: 1, tid: 2, uid: 1, isfirst: 1, ok: 1, create_date: 1700000001, userip: 16 << 24, images: 0, files: 0, doctype: 0, quotepid: 0, message: '原始首贴', message_fmt: '<p>[ttPay]付费内容[/ttPay]</p>' },
+          { pid: 2, tid: 2, uid: 2, isfirst: 0, ok: 1, create_date: 1700000002, userip: 16 << 24, images: 0, files: 0, doctype: 0, quotepid: 1, message: '原始回复', message_fmt: '<p>回复内容</p>' },
+        ],
+      },
+      ...baseRules(),
+    ];
+    const { env } = envFor(rules);
+    const res = await app.request('/api/threads/2', { headers: { cookie: 'sid=sessA' } }, env as never, { waitUntil: () => {} } as never);
+    const body = await json(res);
+    expect(body.code).toBe(Code.OK);
+    expect((body.data as { purchased: boolean }).purchased).toBe(true);
+  });
+
+  it('GET /api/threads/2/hot-posts：管理员 includeFirst=1 可读到完整付费段（gid=1 豁免）', async () => {
+    const nowSec = Math.floor(Date.now() / 1000);
+    const rules: SqlRule[] = [
+      { test: /FROM bbs_session WHERE sid/, first: { uid: 3, last_date: nowSec } },
+      {
+        test: /token_version FROM bbs_user WHERE uid = \?/,
+        first: { uid: 3, gid: 1, password: '', salt: '', token_version: 0, avatar: 0, username: 'root', email: '', ok: 1, ban_scope: 0, ban_until: 0, ban_reason: '' },
+      },
+      { test: /SELECT fid,ok,uid,content_buy FROM bbs_thread WHERE tid = \?/, first: { fid: 1, ok: 1, uid: 1, content_buy: 10 } },
+      {
+        test: /FROM bbs_post p JOIN bbs_post_like/,
+        rows: [{ pid: 1, uid: 1, isfirst: 1, doctype: 0, quotepid: 0, images: 0, files: 0, message_fmt: '<p>[ttPay]SECRET-PAID-BODY[/ttPay]</p>', create_date: 1, ok: 1, likes: 1 }],
+      },
+      { test: /SELECT 1 AS x FROM bbs_paylist/, first: null },
+      /* 登录态访问者位：已赞 / 收藏（baseRules 仅覆盖游客）→ 模拟未赞、未收藏 */
+      { test: /SELECT pid FROM bbs_post_like WHERE uid = \?/, rows: [] },
+      { test: /FROM bbs_favorite WHERE uid = \? AND tid = \?/, first: null },
+      ...baseRules(),
+    ];
+    const { env } = envFor(rules);
+    const res = await app.request(
+      '/api/threads/2/hot-posts?includeFirst=1&threshold=1',
+      { headers: { cookie: 'sid=sessA' } },
+      env as never,
+    );
+    const body = await json(res);
+    expect(body.code).toBe(Code.OK);
+    const list = (body.data as { list: { messageFmt: string }[] }).list;
+    expect(list).toHaveLength(1);
+    expect(list[0]!.messageFmt).toContain('SECRET-PAID-BODY');
+  });
+
   it('GET /api/threads/2/hot-posts：未购游客 includeFirst=1 也不得读到付费段正文', async () => {
     const rules: SqlRule[] = [
       { test: /SELECT fid,ok,uid,content_buy FROM bbs_thread WHERE tid = \?/, first: { fid: 1, ok: 1, uid: 1, content_buy: 10 } },

@@ -93,7 +93,7 @@ export function HomePage() {
   ];
 
   return (
-    <div className="flex items-start gap-4">
+    <div className="flex flex-col items-stretch gap-4 lg:flex-row lg:items-start">
       {/* 左侧版块导航列（2/12 栅格，190px，可折叠） */}
       <HomeSideNav />
       <div className="min-w-0 flex-1">
@@ -149,7 +149,7 @@ export function HomePage() {
         </Card>
       </div>
       {/* 右栏（3/12 栅格：用户卡/签到/热门收藏/排行/站点数据/用户榜） */}
-      <aside className="hidden w-[285px] shrink-0 self-start lg:sticky lg:top-[83px] lg:z-10 lg:block">
+      <aside className="w-full shrink-0 self-start lg:sticky lg:top-[83px] lg:z-10 lg:block lg:w-[285px]">
         {light.indexUserinfo &&
           (me ? (
             <>
@@ -164,6 +164,7 @@ export function HomePage() {
                   threads: me.threads ?? 0,
                   posts: me.posts ?? 0,
                   credits,
+                  golds: me.golds ?? 0,
                   following: me.following ?? 0,
                   followers: me.followers ?? 0,
                 }}

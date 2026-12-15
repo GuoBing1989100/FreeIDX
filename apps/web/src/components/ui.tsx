@@ -643,7 +643,7 @@ export function TitleBadge({ text, className = '' }: { text?: string; className?
 }
 
 export function UserSideCard(props: {
-  me: { uid: number; username: string; avatar: number; gid: number; threads: number; posts: number; credits: number; following: number; followers: number; title?: string };
+  me: { uid: number; username: string; avatar: number; gid: number; threads: number; posts: number; credits: number; golds: number; following: number; followers: number; title?: string };
   groupName: string;
   progress: number;
 }) {
@@ -675,6 +675,19 @@ export function UserSideCard(props: {
             <span className="rounded bg-[rgba(41,151,247,0.1)] px-1.5 py-0.5 text-[11px] font-medium leading-none text-brand">
               v{me.gid}
             </span>
+          </div>
+          {/* 金币 / 积分两格：手机端首页此前看不到金币数值，桌面端一并补齐，两端一致 */}
+          <div className="mt-2 grid w-full grid-cols-2 gap-1.5">
+            <div className="flex items-center justify-center gap-1 rounded-md bg-zh-stat-bg px-1.5 py-2">
+              <Icon name="gem" className="size-3.5 shrink-0 text-brand" />
+              <span className="text-[11px] text-muted-foreground">{t('credits_gold')}</span>
+              <b className="text-[13px] font-semibold tabular-nums text-foreground">{me.golds ?? 0}</b>
+            </div>
+            <div className="flex items-center justify-center gap-1 rounded-md bg-zh-stat-bg px-1.5 py-2">
+              <Icon name="flask" className="size-3.5 shrink-0 text-brand" />
+              <span className="text-[11px] text-muted-foreground">{t('credits_label')}</span>
+              <b className="text-[13px] font-semibold tabular-nums text-foreground">{me.credits ?? 0}</b>
+            </div>
           </div>
           <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-[#e9ecef]">
             <div className="zh-progress-bar h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />

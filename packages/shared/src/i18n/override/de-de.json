@@ -598,7 +598,22 @@
     "forum_locked_desc": "Du bist noch kein VIP und kannst dieses Board nicht betreten. Mit einer Mitgliedschaft erhältst du Zugang.",
     "forum_locked_back": "Zur Startseite",
     "forum_locked_vip": "Mitgliedschaft ansehen",
-    "forum_locked_badge": "Mitglieder"
+    "forum_locked_badge": "Mitglieder",
+    "test_badge_ok": "Getestet & funktionsfähig",
+    "test_badge_bad": "Test fehlgeschlagen",
+    "mod_test_title": "Testkennzeichnung",
+    "mod_test_ok": "Als „getestet & funktionsfähig“ markieren",
+    "mod_test_bad": "Als „Test fehlgeschlagen“ markieren",
+    "mod_test_clear": "Testkennzeichnung entfernen",
+    "mod_reward": "Goldbelohnung",
+    "mod_reward_title": "Goldbelohnung gewähren",
+    "mod_reward_amount": "Belohnungsbetrag",
+    "mod_reward_note": "Belohnungsvermerk (optional)",
+    "mod_reward_confirm": "Gewährung bestätigen",
+    "reply_gold_badge": "Antworte und erhalte {n} Gold",
+    "reply_gold_gain": "Antwort-Belohnung: +{n} Gold",
+    "mod_reward_amount_hint": "Ganze Zahl von 1 bis 10000",
+    "reply_gold_label": "Antwort-Belohnung"
   },
   "admin": {
     "site_text_i18n_title": "{field} in mehreren Sprachen",

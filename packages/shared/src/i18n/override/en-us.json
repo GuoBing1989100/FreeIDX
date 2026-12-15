@@ -598,7 +598,22 @@
     "forum_locked_desc": "You are not a VIP yet, so you cannot enter this board. Get a membership to access everything here.",
     "forum_locked_back": "Back to home",
     "forum_locked_vip": "See membership",
-    "forum_locked_badge": "Members"
+    "forum_locked_badge": "Members",
+    "test_badge_ok": "Tested & Working",
+    "test_badge_bad": "Test Failed",
+    "mod_test_title": "Test Label",
+    "mod_test_ok": "Mark “Tested & Working”",
+    "mod_test_bad": "Mark “Test Failed”",
+    "mod_test_clear": "Clear Test Label",
+    "mod_reward": "Gold Reward",
+    "mod_reward_title": "Grant Gold Reward",
+    "mod_reward_amount": "Reward amount",
+    "mod_reward_note": "Reward note (optional)",
+    "mod_reward_confirm": "Confirm Grant",
+    "reply_gold_badge": "Reply to earn {n} gold",
+    "reply_gold_gain": "Reply reward: +{n} gold",
+    "mod_reward_amount_hint": "Integer from 1 to 10000",
+    "reply_gold_label": "Reply reward"
   },
   "admin": {
     "site_text_i18n_title": "{field} translations",

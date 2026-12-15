@@ -598,7 +598,22 @@
     "forum_locked_desc": "คุณยังไม่ใช่ VIP จึงเข้าบอร์ดนี้ไม่ได้ สมัครสมาชิกเพื่อเข้าถึงเนื้อหาทั้งหมด",
     "forum_locked_back": "กลับหน้าแรก",
     "forum_locked_vip": "ดูสมาชิก",
-    "forum_locked_badge": "สมาชิก"
+    "forum_locked_badge": "สมาชิก",
+    "test_badge_ok": "ทดสอบแล้วใช้งานได้",
+    "test_badge_bad": "ทดสอบแล้วใช้ไม่ได้",
+    "mod_test_title": "ป้ายทดสอบ",
+    "mod_test_ok": "ทำเครื่องหมาย «ทดสอบแล้วใช้งานได้»",
+    "mod_test_bad": "ทำเครื่องหมาย «ทดสอบแล้วใช้ไม่ได้»",
+    "mod_test_clear": "ลบป้ายทดสอบ",
+    "mod_reward": "รางวัลเหรียญทอง",
+    "mod_reward_title": "มอบรางวัลเหรียญทอง",
+    "mod_reward_amount": "จำนวนเหรียญรางวัล",
+    "mod_reward_note": "หมายเหตุ (ไม่บังคับ)",
+    "mod_reward_confirm": "ยืนยันการมอบ",
+    "reply_gold_badge": "ตอบกลับเพื่อรับ {n} เหรียญ",
+    "reply_gold_gain": "รางวัลตอบกลับ: +{n} เหรียญ",
+    "mod_reward_amount_hint": "จำนวนเต็ม 1 ถึง 10000",
+    "reply_gold_label": "รางวัลตอบกลับ"
   },
   "admin": {
     "site_text_i18n_title": "{field} หลายภาษา",

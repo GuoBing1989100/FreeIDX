@@ -598,7 +598,22 @@
     "forum_locked_desc": "你还不是 VIP，无法进入该版块。开通会员后即可访问这里的全部内容。",
     "forum_locked_back": "返回首页",
     "forum_locked_vip": "了解会员",
-    "forum_locked_badge": "仅会员"
+    "forum_locked_badge": "仅会员",
+    "test_badge_ok": "已测可用",
+    "test_badge_bad": "测试不可用",
+    "mod_test_title": "测试标签",
+    "mod_test_ok": "标记「已测可用」",
+    "mod_test_bad": "标记「测试不可用」",
+    "mod_test_clear": "取消测试标签",
+    "mod_reward": "金币奖励",
+    "mod_reward_title": "发放金币奖励",
+    "mod_reward_amount": "奖励金币数",
+    "mod_reward_note": "奖励备注（可选）",
+    "mod_reward_confirm": "确认发放",
+    "reply_gold_badge": "回复即得 {n} 金币",
+    "reply_gold_gain": "回复奖励 金币+{n}",
+    "mod_reward_amount_hint": "1-10000 的整数",
+    "reply_gold_label": "回复奖励"
   },
   "admin": {
     "site_text_i18n_title": "{field}多语言",

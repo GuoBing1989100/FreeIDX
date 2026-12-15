@@ -112,6 +112,10 @@ export function ComposePage() {
   const [sellOn, setSellOn] = useState(false);
   const [sellNum, setSellNum] = useState('');
   const [sellType, setSellType] = useState(1);
+  /* 回复奖励帖（仅管理组 gid∈{1,2} 可发）：开启后每个用户首次回复可得金币，服务端按账本防重 */
+  const isStaff = Boolean(me && (me.gid === 1 || me.gid === 2));
+  const [replyGoldOn, setReplyGoldOn] = useState(false);
+  const [replyGoldNum, setReplyGoldNum] = useState('');
   /* 标签（idx_tag）：多选 ≤4，随 createThread 提交 */
   const [selTags, setSelTags] = useState<string[]>([]);
   /* 内容语言：'' = 自动识别（按标题+正文），用户可手动覆盖；正文由 Composer onChange 回传 */
@@ -176,6 +180,8 @@ export function ComposePage() {
         // 收费设置（未开启组服务端静默忽略）
         contentBuy: sellOn ? Number(sellNum || 0) : 0,
         contentBuyType: sellType,
+        // 回复奖励金币（仅管理组生效，普通用户服务端静默忽略）
+        replyGold: replyGoldOn ? Number(replyGoldNum || 0) : 0,
         turnstileToken: change.turnstileToken,
         tags: selTags,
         // 内容语言：版块绑定优先（服务端强制），否则手动选择，最后用前端预判结果（与服务端检测同源同实现）
@@ -509,6 +515,38 @@ export function ComposePage() {
                     <option value={2}>{t('credits_gold')}</option>
                     <option value={3}>{t('credits_rmb')}</option>
                   </select>
+                </>
+              )}
+            </div>
+          )}
+
+          {/* 回复奖励帖设置（仅管理组 isStaff 渲染）：开启后设金币数，每用户首次回复可得，服务端账本防重 */}
+          {isStaff && (
+            <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-zh-line pt-3 text-sm">
+              <span className="text-ink-soft">{t('reply_gold_label')}</span>
+              <label className="flex cursor-pointer items-center gap-1">
+                <input type="radio" name="replygold" checked={!replyGoldOn} onChange={() => setReplyGoldOn(false)} />
+                {t('no')}
+              </label>
+              <label className="flex cursor-pointer items-center gap-1">
+                <input type="radio" name="replygold" checked={replyGoldOn} onChange={() => setReplyGoldOn(true)} />
+                {t('yes_label')}
+              </label>
+              {replyGoldOn && (
+                <>
+                  <input
+                    className={cx(selectCls, 'h-[33px] w-[5.5rem] px-2')}
+                    placeholder="0"
+                    inputMode="numeric"
+                    value={replyGoldNum}
+                    onChange={(e) => {
+                      // 输入约束：剔非数字，封顶 10000（与后端 replyGold 上限一致）
+                      let v = e.target.value.replace(/\D/g, '').slice(0, 5);
+                      if (Number(v) > 10000) v = '10000';
+                      setReplyGoldNum(v);
+                    }}
+                  />
+                  <span className="text-ink-soft">{t('credits_gold')}</span>
                 </>
               )}
             </div>

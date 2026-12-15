@@ -598,7 +598,22 @@
     "forum_locked_desc": "Aún no eres VIP, por lo que no puedes entrar en este foro. Hazte miembro para acceder a todo el contenido.",
     "forum_locked_back": "Volver al inicio",
     "forum_locked_vip": "Ver membresía",
-    "forum_locked_badge": "Miembros"
+    "forum_locked_badge": "Miembros",
+    "test_badge_ok": "Probado y funciona",
+    "test_badge_bad": "Prueba fallida",
+    "mod_test_title": "Etiqueta de prueba",
+    "mod_test_ok": "Marcar «probado y funciona»",
+    "mod_test_bad": "Marcar «prueba fallida»",
+    "mod_test_clear": "Quitar etiqueta de prueba",
+    "mod_reward": "Recompensa de oro",
+    "mod_reward_title": "Conceder recompensa de oro",
+    "mod_reward_amount": "Cantidad de recompensa",
+    "mod_reward_note": "Nota (opcional)",
+    "mod_reward_confirm": "Confirmar concesión",
+    "reply_gold_badge": "Responde para ganar {n} oro",
+    "reply_gold_gain": "Recompensa por respuesta: +{n} oro",
+    "mod_reward_amount_hint": "Entero de 1 a 10000",
+    "reply_gold_label": "Recompensa por respuesta"
   },
   "admin": {
     "site_text_i18n_title": "{field} en varios idiomas",

@@ -2,7 +2,7 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClie
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { Code, PageSize, type FavoriterItem, type FrontKey, type HotPostsData, type PostItem, type ThreadDetail } from '@freeidx/shared';
-import { ApiError, apiGet, checkAudit, createReply, deletePost, fetchPostReplies, fetchQuickReplyMessage, fmtDate, getThreadPaylist, modThreads, payThread, recycleThread, toggleFavorite, toggleLike, togglePostLike, updatePost } from '../../../lib/api';
+import { ApiError, apiGet, checkAudit, createReply, deletePost, fetchPostReplies, fetchQuickReplyMessage, fmtDate, getThreadPaylist, modThreads, payThread, recycleThread, rewardThread, toggleFavorite, toggleLike, togglePostLike, updatePost } from '../../../lib/api';
 import { apiErrorMessage } from '../../../lib/errors';
 import { clearComposeDraft, editScope, readComposeDraft, writeComposeDraft, type ComposeDraft } from '../../../lib/compose-draft';
 import { idParam, posInt } from '../../../lib/params';
@@ -23,7 +23,7 @@ import { ThreadToc } from '../../../components/ThreadToc';
 import { VBadge } from '../../../components/VBadge';
 import { NotFoundPage } from './NotFoundPage';
 import { Turnstile, turnstileDisabled } from '../../../components/Turnstile';
-import { Alert, Breadcrumb, Button, Card, Modal, TagBadge, TitleBadge, cx, inputCls } from '../../../components/ui';
+import { Alert, Breadcrumb, Button, Card, Modal, Pill, TagBadge, TitleBadge, cx, inputCls } from '../../../components/ui';
 import { useReadUnread } from '../../../hooks/useReadUnread';
 import { LG_UP, useMediaQuery } from '../../../hooks/useMediaQuery';
 import { useAuth } from '../../../store/auth';
@@ -229,6 +229,9 @@ export function ThreadPage() {
   const [quickErr, setQuickErr] = useState('');
   const { markRead } = useReadUnread();
   const me = useAuth((s) => s.me);
+  const refreshMe = useAuth((s) => s.refresh);
+  /* 测试标签 / 金币奖励为硬身份（管理员 gid=1、超级版主 gid=2），独立于版块 allowmod 权限 */
+  const isStaff = Boolean(me && (me.gid === 1 || me.gid === 2));
   /* 快速回复下拉（[默认语, ...# 分隔备选语]，首项 value=0 选中不动作）。
    * 仅在登录态拉取（性能项）：回复框本身只对登录用户渲染，游客下载这份配置纯属浪费一个请求。 */
   const quickReplyMsg = useQuery({
@@ -264,6 +267,16 @@ export function ThreadPage() {
   const [modVal, setModVal] = useState(0);
   const [modBusy, setModBusy] = useState(false);
   const [modErr, setModErr] = useState('');
+  /* 测试标签三态弹窗（0 无 / 1 已测可用 / 2 测试不可用）：仅 isStaff 可操作 */
+  const [testDlg, setTestDlg] = useState(false);
+  const [testBusy, setTestBusy] = useState(false);
+  const [testErr, setTestErr] = useState('');
+  /* 金币奖励弹窗：给主题作者发金币（金额 + 备注） */
+  const [rewardDlg, setRewardDlg] = useState(false);
+  const [rewardAmount, setRewardAmount] = useState('');
+  const [rewardNote, setRewardNote] = useState('');
+  const [rewardBusy, setRewardBusy] = useState(false);
+  const [rewardErr, setRewardErr] = useState('');
   /* 现场审核：主题提示条与回收站按钮共用 busy/错误位 */
   const [chkBusy, setChkBusy] = useState(false);
   const [chkErr, setChkErr] = useState('');
@@ -338,6 +351,51 @@ export function ThreadPage() {
       setModErr(e instanceof Error ? e.message : t('operation_failed'));
     } finally {
       setModBusy(false);
+    }
+  };
+
+  /** 测试标签三态（action=test，value 0/1/2）：仅 isStaff，服务端硬身份再校验一次 */
+  const doTest = async (value: number) => {
+    setTestErr('');
+    setTestBusy(true);
+    try {
+      await modThreads({ tids: [tid], action: 'test', value });
+      setTestDlg(false);
+      void qc.invalidateQueries({ queryKey: ['thread', tid] });
+      void qc.invalidateQueries({ queryKey: ['threads'] });
+    } catch (e) {
+      setTestErr(e instanceof Error ? e.message : t('operation_failed'));
+    } finally {
+      setTestBusy(false);
+    }
+  };
+
+  /** 金币奖励弹窗打开：重置金额/备注/错误 */
+  const openReward = () => {
+    setRewardErr('');
+    setRewardAmount('');
+    setRewardNote('');
+    setRewardDlg(true);
+  };
+
+  /** 给主题作者发金币：前端先做正整数基础校验，范围上限由服务端强校验兜底 */
+  const doReward = async () => {
+    setRewardErr('');
+    const amount = Number(rewardAmount);
+    if (!Number.isInteger(amount) || amount <= 0) {
+      setRewardErr(t('input_positive'));
+      return;
+    }
+    setRewardBusy(true);
+    try {
+      await rewardThread({ tid, amount, note: rewardNote.trim() || undefined });
+      setRewardDlg(false);
+      await refreshMe();
+      void qc.invalidateQueries({ queryKey: ['thread', tid] });
+    } catch (e) {
+      setRewardErr(e instanceof Error ? e.message : t('operation_failed'));
+    } finally {
+      setRewardBusy(false);
     }
   };
 
@@ -509,6 +567,14 @@ export function ThreadPage() {
 
   const fid = th?.fid ?? 0;
 
+  /* 回帖金币到账轻提示：gain 由后端按实际发放结果生成，3 秒自动消失 */
+  const [replyGain, setReplyGain] = useState('');
+  useEffect(() => {
+    if (!replyGain) return;
+    const timer = setTimeout(() => setReplyGain(''), 3000);
+    return () => clearTimeout(timer);
+  }, [replyGain]);
+
   const reply = useMutation({
     mutationFn: (vars: ComposerSubmit & { quotepid: number }) =>
       createReply(tid, {
@@ -555,8 +621,10 @@ export function ThreadPage() {
     onError: (_e, _v, ctx) => {
       if (ctx?.prev) qc.setQueryData(queryKey, ctx.prev); // 回滚乐观回帖；报错由提交方呈现
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
       setQuoted(null);
+      // 回复奖励实际到账才提示（后端已判首次回复防重）
+      if (data.gain) setReplyGain(data.gain);
       // thread_reply_reload：整页刷新替代增量失效（失败回滚仍走 onError）
       if (light.threadReplyReload) window.location.reload();
     },
@@ -862,6 +930,15 @@ export function ThreadPage() {
 
   return (
     <>
+      {/* 回帖金币到账轻提示（fixed 顶部居中，3 秒消失） */}
+      {replyGain && (
+        <div className="fixed top-4 left-1/2 z-[1080] -translate-x-1/2" role="status" aria-live="polite">
+          <div className="flex items-center gap-2 rounded-[8px] border border-zh-line bg-card px-4 py-2.5 text-sm text-foreground shadow-[0_8px_24px_rgba(0,0,0,0.12)]">
+            <Pill jb="jb-gold">{t('credits_gold')}</Pill>
+            <span className="font-medium">{replyGain}</span>
+          </div>
+        </div>
+      )}
       <div className="flex flex-col gap-5 lg:flex-row">
         {/* ============ 左侧悬浮工具栏（thread_left_switch：仅 lg+）============ */}
         {th && d && light.threadLeftSwitch && (
@@ -912,6 +989,17 @@ export function ThreadPage() {
                   </button>
                   <button type="button" className={barBtnSm} title={t('mod_move_to')} aria-label={t('mod_move_to')} onClick={() => { setModVal(0); setModErr(''); setModDlg('move'); }}>
                     <Icon name="folder" className="size-4" />
+                  </button>
+                </div>
+              )}
+              {/* 测试标签 / 金币奖励：硬身份 isStaff（gid 1/2），独立于版块 allowmod */}
+              {isStaff && (
+                <div className="flex flex-col items-center gap-2">
+                  <button type="button" className={barBtnSm} title={t('mod_test_title')} aria-label={t('mod_test_title')} onClick={() => { setTestErr(''); setTestDlg(true); }}>
+                    <Icon name="shield" className="size-4" />
+                  </button>
+                  <button type="button" className={barBtnSm} title={t('mod_reward')} aria-label={t('mod_reward')} onClick={openReward}>
+                    <Icon name="coins" className="size-4" />
                   </button>
                 </div>
               )}
@@ -1040,6 +1128,22 @@ export function ThreadPage() {
                     )}
                     {th.subject}
                   </h1>
+                  {/* 测试标签（绿/红）与回复奖励金币徽章：仅在存在对应标记时渲染，零残留 */}
+                  {(Number(th.testStatus) > 0 || Number(th.replyGold) > 0) && (
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      {Number(th.testStatus) === 1 && (
+                        <Pill jb="jb-green" title={t('test_badge_ok')}>{t('test_badge_ok')}</Pill>
+                      )}
+                      {Number(th.testStatus) === 2 && (
+                        <Pill jb="jb-red" title={t('test_badge_bad')}>{t('test_badge_bad')}</Pill>
+                      )}
+                      {Number(th.replyGold) > 0 && (
+                        <Pill jb="jb-gold" title={t('reply_gold_badge', { n: Number(th.replyGold) })}>
+                          {t('reply_gold_badge', { n: Number(th.replyGold) })}
+                        </Pill>
+                      )}
+                    </div>
+                  )}
                   <div className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-lt-grey">
                     <Link to={`/user/${th.uid}`} aria-label={th.username} className="shrink-0">
                       {/* 加V认证徽章（主贴作者头像右下角 V 标，title=头衔） */}
@@ -1093,6 +1197,17 @@ export function ThreadPage() {
                           </button>
                           <button className={actCls} onClick={() => { setModVal(0); setModErr(''); setModDlg('move'); }}>
                             {t('mod_move_to')}
+                          </button>
+                        </span>
+                      )}
+                      {/* 测试标签 / 金币奖励移动端兜底（硬身份 isStaff，lg+ 走左侧悬浮栏） */}
+                      {isStaff && (
+                        <span className="flex items-center gap-1 lg:hidden">
+                          <button className={actCls} onClick={() => { setTestErr(''); setTestDlg(true); }}>
+                            {t('mod_test_title')}
+                          </button>
+                          <button className={actCls} onClick={openReward}>
+                            {t('mod_reward')}
                           </button>
                         </span>
                       )}
@@ -1738,6 +1853,87 @@ export function ThreadPage() {
             </div>
           )}
           {modErr && <p className="mt-3 text-xs text-destructive">{modErr}</p>}
+        </Modal>
+      )}
+
+      {/* ============ 测试标签弹窗（三态，仅 isStaff）============ */}
+      {th && testDlg && (
+        <Modal title={t('mod_test_title')} onClose={() => setTestDlg(false)}>
+          <div className="grid gap-2">
+            {([
+              [1, t('mod_test_ok'), 'jb-green'],
+              [2, t('mod_test_bad'), 'jb-red'],
+              [0, t('mod_test_clear'), ''],
+            ] as const).map(([v, label, jb]) => {
+              const on = Number(th.testStatus) === v;
+              return (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={on}
+                  disabled={testBusy}
+                  onClick={() => void doTest(v)}
+                  className={cx(
+                    'flex w-full items-center justify-between gap-2 rounded-[4px] border px-3 py-2 text-left transition-colors',
+                    on ? 'border-brand bg-[rgba(41,151,247,0.08)]' : 'border-zh-line hover:bg-zh-row-hover',
+                    testBusy ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
+                  )}
+                >
+                  <span className="flex items-center gap-2 text-sm">
+                    {jb ? <Pill jb={jb}>{label}</Pill> : <span className="text-foreground">{label}</span>}
+                  </span>
+                  {on && <Icon name="check" className="size-4 shrink-0 text-brand" />}
+                </button>
+              );
+            })}
+          </div>
+          {testErr && <p className="mt-3 text-xs text-destructive">{testErr}</p>}
+        </Modal>
+      )}
+
+      {/* ============ 金币奖励弹窗（给主题作者发金币，仅 isStaff）============ */}
+      {th && rewardDlg && (
+        <Modal
+          title={t('mod_reward_title')}
+          onClose={() => setRewardDlg(false)}
+          footer={
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" size="sm" onClick={() => setRewardDlg(false)}>
+                {t('cancel_label')}
+              </Button>
+              <Button size="sm" loading={rewardBusy} onClick={() => void doReward()}>
+                {t('mod_reward_confirm')}
+              </Button>
+            </div>
+          }
+        >
+          <div className="grid gap-3">
+            <label className="grid gap-1 text-sm">
+              <span className="text-foreground">{t('mod_reward_amount')}</span>
+              <input
+                type="number"
+                min={1}
+                max={10000}
+                inputMode="numeric"
+                className={inputCls}
+                value={rewardAmount}
+                placeholder="100"
+                onChange={(e) => setRewardAmount(e.target.value)}
+              />
+              <span className="text-xs text-lt-grey">{t('mod_reward_amount_hint')}</span>
+            </label>
+            <label className="grid gap-1 text-sm">
+              <span className="text-foreground">{t('mod_reward_note')}</span>
+              <input
+                type="text"
+                maxLength={100}
+                className={inputCls}
+                value={rewardNote}
+                onChange={(e) => setRewardNote(e.target.value)}
+              />
+            </label>
+          </div>
+          {rewardErr && <p className="mt-3 text-xs text-destructive">{rewardErr}</p>}
         </Modal>
       )}
 

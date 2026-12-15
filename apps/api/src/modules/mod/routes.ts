@@ -19,8 +19,8 @@ import { forumLangOf, loadForumlist, loadGrouplist, loadSetting, loadViewer, mak
 import { CheckStatus, hasSeeCheck } from '../../core/check';
 import { attachKeysByTid, attachKeysForUserPurge, purgeR2Objects, threadPurgeStmts, userPurgeStmts } from '../../core/purge';
 import { getExtensions } from '../../core/extensions';
-import { revokeAffectedUids, revokeForPostDelete, settleDigestChanges, threadRevokeEntries, upgradeGroupsByCredits, type RevokeEntry } from '../../core/points';
-import { NoticeType, noticeModHtml, noticeSendMany } from '../../core/notice';
+import { creditDeltaStmts, revokeAffectedUids, revokeForPostDelete, settleDigestChanges, threadRevokeEntries, upgradeGroupsByCredits, type RevokeEntry } from '../../core/points';
+import { escapeHtml, NoticeType, noticeModHtml, noticeSendMany } from '../../core/notice';
 import { deleteThreadSeoHtml } from '../seo/generate';
 import { core, getExecCtx, intParam, patchRuntime, type ReadEnv } from '../shared';
 
@@ -52,6 +52,8 @@ interface ModThread {
   top: number;
   closed: number;
   digest: number;
+  /** 测试标签三态：0=无 / 1=已测可用 / 2=测试不可用（0041） */
+  test_status: number;
   /** 审核位（tt_check）：回收站软删除判定（ok=-2 且 see_check → 真删） */
   ok: number;
 }
@@ -140,7 +142,7 @@ export function modRoutes(): Hono<ReadEnv> {
     const placeholders = tids.map(() => '?').join(',');
     const threads = await db
       .prepare<ModThread>(
-        `SELECT tid,fid,uid,subject,firstpid,top,closed,digest,ok FROM bbs_thread WHERE tid IN (${placeholders})`,
+        `SELECT tid,fid,uid,subject,firstpid,top,closed,digest,test_status,ok FROM bbs_thread WHERE tid IN (${placeholders})`,
       )
       .bind(...tids)
       .all();
@@ -151,6 +153,10 @@ export function modRoutes(): Hono<ReadEnv> {
     /* 置顶三档：0 取消 / 1 本版置顶 / 2 本版强置（版块内排最前）/ 3 全站置顶（首页 + 所有版块）。
        2 不占首页：服务端首页条件只认 top=3，强置只提升「本版块列表」的排序与视觉权重。 */
     if (action === 'top' && ![0, 1, 2, 3].includes(value)) {
+      throw new AppError(Code.VALIDATION_ERROR, t('common.paramError'));
+    }
+    /* 测试标签三态：0 清除 / 1 已测可用 / 2 测试不可用（互斥，仅 gid∈{1,2}） */
+    if (action === 'test' && ![0, 1, 2].includes(value)) {
       throw new AppError(Code.VALIDATION_ERROR, t('common.paramError'));
     }
     const perm: 'allowtop' | 'allowdelete' | 'allowmove' =
@@ -181,10 +187,14 @@ export function modRoutes(): Hono<ReadEnv> {
       throw new AppError(Code.NOT_FOUND, t('common.forumNotFound'));
     }
 
+    const isStaff = ctx.gid === GroupId.ADMIN || ctx.gid === GroupId.SUPER_MOD;
     for (const thread of threads.results) {
       const tid = Number(thread.tid);
       const fid = Number(thread.fid);
-      if (!forumAccessMod(ctx, fid, perm)) continue;
+      /* 测试标签只认 gid∈{1,2}（硬身份，不看版块 allowtop）；其余动作走版块版务权限 */
+      if (action === 'test') {
+        if (!isStaff) continue;
+      } else if (!forumAccessMod(ctx, fid, perm)) continue;
 
       if (action === 'top') {
         const top = value;
@@ -236,6 +246,19 @@ export function modRoutes(): Hono<ReadEnv> {
 
         modlogs.push(logRow(v.uid, thread, 'digest', ts));
         executed.push({ tid, action: 'digest' });
+      } else if (action === 'test') {
+        const testStatus = [0, 1, 2].includes(value) ? value : 0;
+        if (testStatus === Number(thread.test_status)) continue; // 值未变不动
+        stmts.push(
+          db.prepare('UPDATE bbs_thread SET test_status = ? WHERE tid = ?').bind(testStatus, tid) as unknown as Stmt,
+        );
+        modlogs.push(logRow(v.uid, thread, 'test', ts));
+        executed.push({ tid, action: 'test' });
+        const testAct = testStatus === 1 ? 'test_ok' : testStatus === 2 ? 'test_bad' : 'test_clear';
+        notices.push({
+          recvuid: Number(thread.uid),
+          message: noticeModHtml({ action: testAct, tid, subject: String(thread.subject) }, t),
+        });
       } else if (action === 'delete') {
         modlogs.push(logRow(v.uid, thread, 'delete', ts));
         executed.push({ tid, action: 'delete' });
@@ -336,6 +359,58 @@ export function modRoutes(): Hono<ReadEnv> {
     for (const gc of groupChanges) await rt.bus.emit('user:group-changed', gc);
 
     return ok(c, t('mod.done'), { data: { count: executed.length, results: executed } });
+  });
+
+  /**
+   * POST /api/mod/threads/reward：管理员/超级版主按帖子质量给主题作者发金币。
+   *  body {tid, amount, note?}；amount 为正整数（1..REWARD_MAX），同批写 modlog(action=reward) + 系统通知。
+   *  golds 无账本表，余额变动经 creditDeltaStmts(type=2)，与 modlog 同事务；可多次奖励，每次留痕。
+   */
+  const REWARD_MAX = 10000;
+  app.post('/api/mod/threads/reward', async (c) => {
+    const t = c.get('t');
+    const { db, cache } = core(c);
+    const v = await loadViewer(cache, db, c);
+    if (v.uid <= 0) throw new AppError(Code.NOT_LOGIN, t('common.pleaseLogin'));
+    if (v.gid !== GroupId.ADMIN && v.gid !== GroupId.SUPER_MOD) {
+      throw new AppError(Code.NO_PERMISSION, t('common.groupPermDenied'));
+    }
+    const b = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!b) throw new AppError(Code.VALIDATION_ERROR, t('common.invalidJson'));
+    const tid = Number(b.tid);
+    const amount = Math.trunc(Number(b.amount));
+    const note = String(b.note ?? '').slice(0, 60);
+    if (!Number.isInteger(tid) || tid <= 0) throw new AppError(Code.VALIDATION_ERROR, t('common.paramError'));
+    if (!Number.isInteger(amount) || amount <= 0 || amount > REWARD_MAX) {
+      throw new AppError(Code.VALIDATION_ERROR, t('mod.rewardAmountInvalid'));
+    }
+    const thread = await db
+      .prepare<{ tid: number; uid: number; subject: string; firstpid: number }>(
+        'SELECT tid,uid,subject,firstpid FROM bbs_thread WHERE tid = ?',
+      )
+      .bind(tid)
+      .first();
+    if (!thread) throw new AppError(Code.NOT_FOUND, t('common.threadNotFound'));
+    const authorUid = Number(thread.uid);
+    const ts = now();
+    const stmts: Stmt[] = [
+      ...creditDeltaStmts(
+        { db },
+        { uid: authorUid, creditType: 2, change: amount, reason: 'admin', bizKey: `reward:${tid}:${ts}:${Math.random().toString(36).slice(2, 8)}`, ts },
+      ),
+      db
+        .prepare('INSERT INTO bbs_modlog (uid,tid,pid,subject,comment,create_date,action) VALUES (?,?,?,?,?,?,?)')
+        .bind(v.uid, tid, Number(thread.firstpid), String(thread.subject), note, ts, 'reward') as unknown as Stmt,
+    ];
+    await db.batch(stmts);
+    await cache.del(`user:${authorUid}`);
+    // 系统通知作者（给自己的帖子发奖不发通知）
+    if (authorUid !== v.uid) {
+      const safeSubject = escapeHtml(String(thread.subject).slice(0, 20));
+      const html = t('mod.rewardNotice', { amount, subject: safeSubject });
+      await noticeSendMany(db, [{ fromuid: v.uid, recvuid: authorUid, type: NoticeType.SYSTEM, message: html, ts }]);
+    }
+    return ok(c, t('mod.rewardDone'), { data: { tid, uid: authorUid, amount } });
   });
 
   // 删用户（T3-2）：不走 forumAccessMod，读 group.allowdeleteuser + 硬 gid<6 保护
