@@ -29,10 +29,6 @@ export interface ComposerChange {
   attachAids: number[];
   /** 勾选「回复可见」的附件 aid（attachAids 子集），随发帖/回帖/编辑提交 */
   replyHideAids: number[];
-  /** 附件级积分售价（aid→credits，0=免费，旧字段，等价 attachPrices type=1）；旧调用方可不传 */
-  attachCredits?: { aid: number; credits: number }[];
-  /** 附件级多币种售价（aid→{type,price}，type 1=积分 2=金币 3=人民币），随发帖/回帖/编辑提交 */
-  attachPrices?: { aid: number; type: 1 | 2 | 3; price: number }[];
 }
 /** 提交载荷：发帖/回帖挂了人机验证时带上一次性 token（token 300s 过期且 siteverify 一次即消耗） */
 export interface ComposerSubmit extends ComposerChange {
@@ -49,10 +45,6 @@ interface UploadItem {
   isImage: boolean;
   /** 该附件是否勾选「回复可见」（仅本次新上传/回填的临时件；提交时随 replyHideAids 上送） */
   replyHide?: boolean;
-  /** 附件级售价数值（0=免费；仅本次新上传件可在 chip 上编辑，提交时随 attachPrices 上送） */
-  credits?: number;
-  /** 附件售价币种：1=经验积分 2=金币 3=人民币（默认 1） */
-  priceType?: 1 | 2 | 3;
   /** 编辑态回填的历史已关联附件（status=1）：服务端不支持改其 reply_hide，故不显示勾选 */
   existing?: boolean;
 }
@@ -213,11 +205,6 @@ export function Composer(props: ComposerProps) {
       doctype: modeRef.current === 'md' ? 2 : 0,
       attachAids: list.map((a) => a.aid),
       replyHideAids: list.filter((a) => a.replyHide).map((a) => a.aid),
-      attachPrices: list.map((a) => ({
-        aid: a.aid,
-        type: (a.priceType ?? 1) as 1 | 2 | 3,
-        price: Math.max(0, Math.floor(Number(a.credits) || 0)),
-      })),
     });
   };
 
@@ -449,22 +436,6 @@ export function Composer(props: ComposerProps) {
     emit(editor, next);
   };
 
-  /** 修改某附件的售价数值（仅影响本次提交的 attachPrices；服务端关联时写 bbs_attach 三币种列） */
-  const updateAttachPrice = (aid: number, price: number) => {
-    const safe = Math.max(0, Math.floor(Number.isFinite(price) ? price : 0));
-    const next = attachRef.current.map((a) => (a.aid === aid ? { ...a, credits: safe } : a));
-    attachRef.current = next;
-    setAttach(next);
-    emit(editor, next);
-  };
-  /** 修改某附件售价币种（1=积分 2=金币 3=人民币） */
-  const updateAttachPriceType = (aid: number, type: 1 | 2 | 3) => {
-    const next = attachRef.current.map((a) => (a.aid === aid ? { ...a, priceType: type } : a));
-    attachRef.current = next;
-    setAttach(next);
-    emit(editor, next);
-  };
-
   const submit = async () => {
     if (!editor) return;
     const isMd = modeRef.current === 'md';
@@ -494,11 +465,6 @@ export function Composer(props: ComposerProps) {
         doctype: isMd ? 2 : 0,
         attachAids: attach.map((a) => a.aid),
         replyHideAids: attach.filter((a) => a.replyHide).map((a) => a.aid),
-        attachPrices: attach.map((a) => ({
-          aid: a.aid,
-          type: (a.priceType ?? 1) as 1 | 2 | 3,
-          price: Math.max(0, Math.floor(Number(a.credits) || 0)),
-        })),
         turnstileToken: tsToken,
       });
     } catch (e) {
@@ -700,9 +666,6 @@ export function Composer(props: ComposerProps) {
         />
       )}
       {attach.length > 0 && (
-        <p className="px-3 pt-2 text-[11px] leading-relaxed text-muted-foreground">{t('attach_price_single_hint')}</p>
-      )}
-      {attach.length > 0 && (
         <div className="flex flex-wrap gap-2 px-3 pb-2">
           {attach.map((a) => (
             <span
@@ -713,34 +676,6 @@ export function Composer(props: ComposerProps) {
               <span className="min-w-0 max-w-[150px] truncate font-medium" title={a.name}>
                 {a.name}
               </span>
-              {!a.existing && (
-                <span
-                  className="inline-flex shrink-0 items-center gap-1 rounded border border-border bg-background px-1.5 py-0.5 text-muted-foreground"
-                  title={t('attach_price_hint')}
-                >
-                  <span>{t('attach_price_label')}</span>
-                  <input
-                    type="number"
-                    min={0}
-                    step={1}
-                    inputMode="numeric"
-                    value={a.credits ?? 0}
-                    onChange={(e) => updateAttachPrice(a.aid, Number(e.target.value))}
-                    aria-label={t('attach_price_label')}
-                    className="w-12 bg-transparent text-right text-foreground outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                  />
-                  <select
-                    value={a.priceType ?? 1}
-                    onChange={(e) => updateAttachPriceType(a.aid, Number(e.target.value) as 1 | 2 | 3)}
-                    aria-label={t('attach_price_type_label')}
-                    className="rounded border border-border bg-card px-0.5 py-0 text-xs text-foreground outline-none"
-                  >
-                    <option value={1}>{t('credits_experience')}</option>
-                    <option value={2}>{t('credits_gold')}</option>
-                    <option value={3}>{t('credits_rmb')}</option>
-                  </select>
-                </span>
-              )}
               {!a.existing && (
                 <button
                   type="button"

@@ -638,7 +638,7 @@
     "admin_menu_badge": "Badges",
     "attach_price_single_hint": "Le prix d'une pièce jointe est un téléchargement à l'unité ; « Acheter » ci-dessous débloque tout le post payant (contenu masqué et toutes les pièces jointes).",
     "attach_price_type_label": "Devise",
-    "buy_content_hint": "« Acheter » débloque le corps payant et toutes les pièces jointes de ce post ; pour vendre une pièce jointe séparément, définissez son prix unitaire ci-dessus.",
+    "buy_content_hint": "Une fois l'achat activé, le corps du message et toutes les pièces jointes nécessitent un achat pour être consultés ou téléchargés. Les pièces jointes sont automatiquement débloquées avec l'achat du sujet, sans tarification individuelle. L'auteur, les administrateurs et les super-modérateurs y accèdent directement.",
     "download_attach_price_confirm": "Le téléchargement de cette pièce jointe coûte {price} {currency}. Continuer ?",
     "attach_price_tag": "· {price} {currency}"
   },

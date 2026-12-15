@@ -638,7 +638,7 @@
     "admin_menu_badge": "Badges",
     "attach_price_single_hint": "Der Anhangspreis gilt pro Datei; „Kaufen“ unten schaltet den gesamten kostenpflichtigen Beitrag frei (versteckter Text und alle Anhänge).",
     "attach_price_type_label": "Währung",
-    "buy_content_hint": "„Kaufen“ schaltet den kostenpflichtigen Text und alle Anhänge dieses Beitrags frei; um einen Anhang einzeln zu verkaufen, lege oben einen Dateipreis fest.",
+    "buy_content_hint": "Wenn der Kauf aktiviert ist, sind Beitragstext und alle Anhänge erst nach dem Kauf sichtbar oder herunterladbar. Anhänge werden automatisch mit dem Kauf des Themas freigeschaltet – keine Einzelpreise. Autor, Administratoren und Super-Moderatoren haben direkten Zugriff.",
     "download_attach_price_confirm": "Der Download dieses Anhangs kostet {price} {currency}. Fortfahren?",
     "attach_price_tag": "· {price} {currency}"
   },

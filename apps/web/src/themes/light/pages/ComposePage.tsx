@@ -177,8 +177,6 @@ export function ComposePage() {
         doctype: change.doctype,
         attachAids: change.attachAids,
         replyHideAids: change.replyHideAids,
-        attachCredits: change.attachCredits ?? [],
-        attachPrices: change.attachPrices ?? [],
         // 收费设置（未开启组服务端静默忽略）
         contentBuy: sellOn ? Number(sellNum || 0) : 0,
         contentBuyType: sellType,

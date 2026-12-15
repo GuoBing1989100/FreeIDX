@@ -218,10 +218,6 @@ interface UpdatePostReq {
   attachAids?: number[];
   /** 附件级回复可见（仅本次新关联的临时件生效；历史已关联件不支持编辑标记） */
   replyHideAids?: number[];
-  /** 附件级积分售价（aid→credits，0=免费，旧字段，等价 attachPrices type=1） */
-  attachCredits?: { aid: number; credits: number }[];
-  /** 附件级多币种售价（aid→{type,price}，type 1=积分 2=金币 3=人民币；仅本次新关联临时件生效） */
-  attachPrices?: { aid: number; type: 1 | 2 | 3; price: number }[];
   /** 首帖收费设置（仅 allowsell 组且仅首帖生效；0/空数 = 取消收费） */
   contentBuy?: number;
   contentBuyType?: number;

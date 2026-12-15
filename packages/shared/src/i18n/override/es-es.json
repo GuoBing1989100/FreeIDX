@@ -638,7 +638,7 @@
     "admin_menu_badge": "Badges",
     "attach_price_single_hint": "El precio del adjunto es por descarga individual; «Comprar» abajo desbloquea todo el post de pago (contenido oculto y todos los adjuntos).",
     "attach_price_type_label": "Moneda",
-    "buy_content_hint": "«Comprar» desbloquea el cuerpo de pago y todos los adjuntos de este post; para vender un adjunto por separado, define su precio individual arriba.",
+    "buy_content_hint": "Al activar la compra, el cuerpo del tema y todos los adjuntos requieren compra para verlos o descargarlos. Los adjuntos se desbloquean automáticamente con la compra del tema, sin precios individuales. El autor, los administradores y los supermoderadores pueden acceder directamente.",
     "download_attach_price_confirm": "Descargar este adjunto cuesta {price} {currency}. ¿Continuar?",
     "attach_price_tag": "· {price} {currency}"
   },

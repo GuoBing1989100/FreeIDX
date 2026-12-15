@@ -638,7 +638,7 @@
     "admin_menu_badge": "Badges",
     "attach_price_single_hint": "The attachment price is per-file download; the \"Purchase\" below unlocks the whole paid post (hidden content and all attachments).",
     "attach_price_type_label": "Currency",
-    "buy_content_hint": "\"Purchase\" unlocks the paid body and all attachments of this post; to sell a single attachment separately, set its per-file price above.",
+    "buy_content_hint": "When purchase is enabled, the post body and all attachments require purchase to view or download. Attachments are unlocked automatically with the whole post — no per-file pricing. The author, administrators and super moderators can access them directly.",
     "download_attach_price_confirm": "Downloading this attachment costs {price} {currency}. Continue?",
     "attach_price_tag": "· {price} {currency}"
   },

@@ -584,8 +584,6 @@ export function ThreadPage() {
         quotepid: vars.quotepid > 0 ? vars.quotepid : undefined,
         attachAids: vars.attachAids,
         replyHideAids: vars.replyHideAids,
-        attachCredits: vars.attachCredits ?? [],
-        attachPrices: vars.attachPrices ?? [],
         turnstileToken: vars.turnstileToken,
       }),
     onMutate: async (vars) => {
@@ -645,8 +643,6 @@ export function ThreadPage() {
         doctype: vars.change.doctype,
         attachAids: vars.change.attachAids,
         replyHideAids: vars.change.replyHideAids,
-        attachCredits: vars.change.attachCredits ?? [],
-        attachPrices: vars.change.attachPrices ?? [],
         // 首帖编辑可改标题（服务端仅 isfirst 生效）；楼层编辑不带该字段
         ...(vars.change.subject !== undefined ? { subject: vars.change.subject } : {}),
         // 首帖编辑携带收费设置（否/空数 → content_buy=0）
@@ -1318,7 +1314,7 @@ export function ThreadPage() {
                         return edit
                           .mutateAsync({
                             pid: op.pid,
-                            change: { html: c.html, markdown: c.markdown, doctype: c.doctype, attachAids: c.attachAids, replyHideAids: c.replyHideAids, attachCredits: c.attachCredits, attachPrices: c.attachPrices, subject },
+                            change: { html: c.html, markdown: c.markdown, doctype: c.doctype, attachAids: c.attachAids, replyHideAids: c.replyHideAids, subject },
                             // 收费设置（非 allowsell 组不带此二参，服务端忽略）
                             ...(canSell ? { contentBuy: opSellOn ? Number(opSellNum || 0) : 0, contentBuyType: opSellType } : {}),
                             tags: opTags,

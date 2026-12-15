@@ -638,7 +638,7 @@
     "admin_menu_badge": "Badges",
     "attach_price_single_hint": "첨부파일 가격은 파일당 다운로드 가격이며, 아래 '구매'는 게시글 전체 유료 콘텐츠(숨김 본문과 모든 첨부)를 잠금 해제합니다.",
     "attach_price_type_label": "통화",
-    "buy_content_hint": "'구매'는 이 게시글의 유료 본문과 모든 첨부를 잠금 해제합니다. 특정 첨부만 개별 판매하려면 위 첨부에서 파일당 가격을 설정하세요.",
+    "buy_content_hint": "구매를 켜면 본문과 모든 첨부파일을 구매한 후에 보거나 다운로드할 수 있습니다. 첨부파일은 개별 가격 설정 없이 본 게시글 구매에 자동으로 포함됩니다. 작성자, 관리자, 슈퍼모더레이터는 바로 접근할 수 있습니다.",
     "download_attach_price_confirm": "이 첨부파일을 다운로드하려면 {price} {currency}이(가) 필요합니다. 계속하시겠습니까?",
     "attach_price_tag": "· {price} {currency}"
   },

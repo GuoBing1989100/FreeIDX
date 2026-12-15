@@ -1,10 +1,10 @@
 /**
  * 楼层附件行（主题首帖 Attaches 与 PostCard 共用）：
- *  - 免费图片 → `GET /api/attachments/:aid/preview` 内联预览（新窗口）；
- *  - 文件与付费图片（price>0）→ `GET /api/attachments/:aid/download`，由服务端做
- *    allowdown + 付费主题未购 + 付费附件扣分 + 回复可见四重校验。
+ *  - 图片 → `GET /api/attachments/:aid/preview` 内联预览（新窗口）；
+ *  - 非图片 → `GET /api/attachments/:aid/download`，由服务端做
+ *    allowdown + 整帖购买未购 + 回复可见四重校验（v7 起附件不再单独定价，统一随整帖购买）。
  * 详情接口刻意不下发 R2 对象 key，因此此处不存在 `/files/attach/*` 直链，
- * 付费/权限/回复可见附件无法被匿名直取（付费附件的预览同样需购买）。
+ * 付费/权限/回复可见附件无法被匿名直取（付费整帖的预览同样由服务端闸门拦截）。
  * lockedCount>0（当前用户未解锁回复可见）时，在可见附件上方渲染锁定条 + 「去回复」，
  * 按钮带 data-focus-reply，由详情页的全局点击委托滚动并聚焦回帖框。
  */
@@ -23,19 +23,7 @@ export function AttachRows({ attaches, lockedCount = 0 }: { attaches: AttachItem
   const [busyAid, setBusyAid] = useState(0);
   const [err, setErr] = useState('');
 
-  /** 附件售价（优先详情接口下发的统一 price，回退旧 credits 字段） */
-  const priceOf = (a: AttachItem): number => (typeof a.price === 'number' && a.price > 0 ? a.price : a.credits ?? 0);
-  const currencyOf = (a: AttachItem): string => {
-    const type = a.priceType ?? (a.golds ? 2 : a.rmbs ? 3 : 1);
-    return type === 2 ? t('credits_gold') : type === 3 ? t('credits_rmb') : t('credits_experience');
-  };
-
   const download = async (a: AttachItem) => {
-    const price = priceOf(a);
-    /* 作者本人 / 管理员 / 超版 / 版主 / VIP 免扣（exempt），或已购买（paid）：直接下载，不弹确认 */
-    if (price > 0 && !a.exempt && !a.paid) {
-      if (!window.confirm(t('download_attach_price_confirm', { price, currency: currencyOf(a) }))) return;
-    }
     setBusyAid(a.aid);
     setErr('');
     try {
@@ -65,7 +53,7 @@ export function AttachRows({ attaches, lockedCount = 0 }: { attaches: AttachItem
         </div>
       )}
       {attaches.map((a) =>
-        a.isimage && priceOf(a) <= 0 ? (
+        a.isimage ? (
           <a
             key={a.aid}
             className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] px-3 py-2 transition-colors hover:bg-zh-row-hover"
@@ -93,9 +81,6 @@ export function AttachRows({ attaches, lockedCount = 0 }: { attaches: AttachItem
             </span>
             <span className="flex shrink-0 items-center gap-2 text-xs text-lt-grey">
               {kb(a.filesize)}
-              {priceOf(a) > 0 && !a.exempt && !a.paid ? (
-                <span className="font-medium text-destructive">{t('attach_price_tag', { price: priceOf(a), currency: currencyOf(a) })}</span>
-              ) : null}
               {busyAid === a.aid ? t('downloading_dots') : t('download_dots')}
             </span>
           </button>

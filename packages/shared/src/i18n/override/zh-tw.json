@@ -638,7 +638,7 @@
     "admin_menu_badge": "徽章管理",
     "attach_price_single_hint": "附件售價為單件下載價；下方「購買」是整帖付費內容（解鎖隱藏正文與全部附件）。",
     "attach_price_type_label": "幣別",
-    "buy_content_hint": "「購買」用於解鎖本帖付費正文與全部附件；若只想單獨售賣某個附件，可在上方附件處設定單件售價。",
+    "buy_content_hint": "開啟購買後，本帖正文及全部附件均需購買後檢視/下載；附件無需逐個設定價格，自動隨本帖購買解鎖。作者本人、管理員與超版可直接存取。",
     "download_attach_price_confirm": "下載此附件需扣除 {price} {currency}，是否繼續？",
     "attach_price_tag": "· {price} {currency}"
   },

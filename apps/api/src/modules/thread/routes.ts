@@ -113,9 +113,6 @@ interface AttachRow {
   height: number;
   downloads: number;
   create_date: number;
-  credits: number;
-  golds: number;
-  rmbs: number;
   reply_hide: number;
 }
 
@@ -715,7 +712,7 @@ export function threadRoutes(): Hono<ReadEnv> {
         // 刻意不取 filename（R2 key）：详情不下发对象 key，防 `/files/attach/*` 匿名直取绕过付费/权限校验
         db
           .prepare(
-            `SELECT aid,pid,uid,orgfilename,filesize,isimage,width,height,downloads,create_date,credits,golds,rmbs,reply_hide FROM bbs_attach WHERE pid IN (${inList}) ORDER BY aid ASC`,
+            `SELECT aid,pid,uid,orgfilename,filesize,isimage,width,height,downloads,create_date,reply_hide FROM bbs_attach WHERE pid IN (${inList}) ORDER BY aid ASC`,
           )
           .bind(...pids),
       );
@@ -766,12 +763,7 @@ export function threadRoutes(): Hono<ReadEnv> {
     for (const r of takeC('likeMine')) postLikedSet.add(Number(r.pid));
 
     const attachesByPid = new Map<number, AttachItem[]>();
-    const attachUidMap = new Map<number, number>();
     for (const a of takeC('attach') as unknown as AttachRow[]) {
-      attachUidMap.set(a.aid, Number(a.uid));
-      const priceType: 1 | 2 | 3 = Number(a.golds ?? 0) > 0 ? 2 : Number(a.rmbs ?? 0) > 0 ? 3 : 1;
-      const price =
-        priceType === 2 ? Number(a.golds ?? 0) : priceType === 3 ? Number(a.rmbs ?? 0) : Number(a.credits ?? 0);
       const item: AttachItem = {
         aid: a.aid,
         tid: thread.tid,
@@ -783,60 +775,11 @@ export function threadRoutes(): Hono<ReadEnv> {
         height: a.height,
         downloads: a.downloads,
         createDate: a.create_date,
-        credits: a.credits,
-        golds: Number(a.golds ?? 0),
-        rmbs: Number(a.rmbs ?? 0),
-        priceType,
-        price,
         ...(Number(a.reply_hide) === 1 ? { replyHide: true } : {}),
       };
       const list = attachesByPid.get(a.pid) ?? [];
       list.push(item);
       attachesByPid.set(a.pid, list);
-    }
-
-    /* 附件级当前访问者权限（前端据此免弹扣费确认 / 显示已购）：
-       exempt=附件作者/管理员(gid=1)/超版(gid=2)/版主/VIP；paid=已购（v6 购买表或历史积分流水）。
-       仅登录用户计算；匿名不下发，前端按价格弹确认、由下载端点引导登录。 */
-    const attachExemptMap = new Map<number, boolean>();
-    const attachPaidSet = new Set<number>();
-    if (viewer.uid > 0) {
-      const allAttachItems = [...attachesByPid.values()].flat();
-      if (allAttachItems.length) {
-        const isStaff = viewer.gid === 1 || viewer.gid === 2;
-        const isMod = forumAccessMod(ctx, Number(thread.fid), 'allowdelete');
-        let isVip = false;
-        if (!isStaff && !isMod) {
-          const vipRow = await db
-            .prepare<{ vip_expire_at: number }>('SELECT vip_expire_at FROM bbs_user WHERE uid = ?')
-            .bind(viewer.uid)
-            .first<{ vip_expire_at: number }>();
-          isVip = Number(vipRow?.vip_expire_at ?? 0) > now();
-        }
-        const aids = allAttachItems.map((x) => x.aid);
-        const aidPh = aids.map(() => '?').join(',');
-        const purchaseRows = await db
-          .prepare<{ aid: number }>(`SELECT aid FROM bbs_attach_purchase WHERE uid = ? AND aid IN (${aidPh})`)
-          .bind(viewer.uid, ...aids)
-          .all();
-        for (const r of purchaseRows.results) attachPaidSet.add(Number(r.aid));
-        const logRows = await db
-          .prepare<{ biz_key: string }>(
-            `SELECT DISTINCT biz_key FROM bbs_point_log WHERE uid = ? AND biz_key IN (${aids.map(() => '?').join(',')})`,
-          )
-          .bind(viewer.uid, ...aids.map((a) => `attach:${a}:${viewer.uid}`))
-          .all();
-        for (const r of logRows.results) {
-          const m = /^attach:(\d+):/.exec(String(r.biz_key));
-          if (m) attachPaidSet.add(Number(m[1]));
-        }
-        for (const item of allAttachItems) {
-          attachExemptMap.set(
-            item.aid,
-            isStaff || isMod || isVip || attachUidMap.get(item.aid) === viewer.uid,
-          );
-        }
-      }
     }
 
     const quotedRows = takeC('quoted') as unknown as Array<{ pid: number; uid: number; message_fmt: string }>;
@@ -924,7 +867,7 @@ export function threadRoutes(): Hono<ReadEnv> {
     const allowViewIp = !!grouplist[viewer.gid]?.allowviewip;
     /* 附件级回复可见的详情口径：与下载闸门一致——主题作者 / 已回复 / 管理员可见；
        未解锁时过滤 reply_hide 附件，并按楼层下发 lockedAttachCount（前端渲染锁定条）。 */
-    const canSeeReplyHide = hiddenVisible || viewer.gid === 1;
+    const canSeeReplyHide = hiddenVisible || viewer.gid === 1 || viewer.gid === 2;
     /* 楼层 + 首帖作者最高徽章（一次批量补授/查询，所有人可见） */
     const detailBadgeMap = await ensureUsersTopBadges(
       db,
@@ -967,11 +910,7 @@ export function threadRoutes(): Hono<ReadEnv> {
       const quote = quotedRows.find((q) => q.pid === p.quotepid);
       const canUpd = canUpdatePost(ctx, thread.fid, p.uid);
       const allAttaches = attachesByPid.get(p.pid) ?? [];
-      const visibleAttaches = (canSeeReplyHide ? allAttaches : allAttaches.filter((x) => !x.replyHide)).map((x) => ({
-        ...x,
-        ...(attachExemptMap.get(x.aid) ? { exempt: true } : {}),
-        ...(attachPaidSet.has(x.aid) ? { paid: true } : {}),
-      }));
+      const visibleAttaches = canSeeReplyHide ? allAttaches : allAttaches.filter((x) => !x.replyHide);
       const lockedAttachCount = canSeeReplyHide ? 0 : allAttaches.filter((x) => x.replyHide).length;
       return {
         pid: p.pid,

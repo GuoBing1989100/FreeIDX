@@ -639,7 +639,7 @@
     "admin_menu_badge": "Badges",
     "attach_price_single_hint": "添付ファイルの価格は1件あたりのダウンロード価格です。下の「購入」は投稿全体の有料コンテンツ（非表示本文と全添付）を解除します。",
     "attach_price_type_label": "通貨",
-    "buy_content_hint": "「購入」はこの投稿の有料本文と全添付を解除します。添付を個別に販売する場合は、上の添付で1件あたりの価格を設定してください。",
+    "buy_content_hint": "購入を有効にすると、本文とすべての添付ファイルが購入後に閲覧・ダウンロードできます。添付ファイルは個別に価格を設定する必要がなく、本スレッドの購入に連動して自動で解放されます。投稿者・管理者・スーパーモデレーターは直接アクセスできます。",
     "download_attach_price_confirm": "この添付のダウンロードには {price} {currency} が必要です。続けますか？",
     "attach_price_tag": "· {price} {currency}"
   },
