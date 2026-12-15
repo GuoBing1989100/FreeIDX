@@ -268,7 +268,9 @@ async function loadMe(db: D1b, uid: number, grouplist: Record<number, GroupForAc
   // 徽章：读时幂等补偿（注册默认 + 经验链），并计算下一档进度
   const golds = Number(u.golds ?? 0);
   const badges = await ensureUserBadges(db, uid, Number(u.credits), golds);
-  const badgeProgress = await getBadgeProgress(db, uid, Number(u.credits), badges);
+  // 经验徽章与金币军职勋章分离：经验进度/最高档只取 kind!=='gold'，避免高等级军职抢占经验 topBadge
+  const expBadges = badges.filter((b) => b.kind !== 'gold');
+  const badgeProgress = await getBadgeProgress(db, uid, Number(u.credits), expBadges);
   const medalProgress = await getMedalProgress(db, uid, golds, badges);
   return {
     uid: Number(u.uid),

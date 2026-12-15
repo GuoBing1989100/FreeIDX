@@ -83,7 +83,9 @@ export function userRoutes(): Hono<ReadEnv> {
     // 徽章：读时幂等补偿 + 下一档进度（公开主页所有人可见）
     const golds = Number(u.golds ?? 0);
     const badges = await ensureUserBadges(db, uid, Number(u.credits), golds);
-    const badgeProgress = await getBadgeProgress(db, uid, Number(u.credits), badges);
+    // 经验徽章与金币军职勋章分离：经验进度/最高档只取 kind!=='gold'，避免高等级军职抢占经验 topBadge
+    const expBadges = badges.filter((b) => b.kind !== 'gold');
+    const badgeProgress = await getBadgeProgress(db, uid, Number(u.credits), expBadges);
     const medalProgress = await getMedalProgress(db, uid, golds, badges);
 
     // online + 社交计数并行取（A 组：A6 在线 / A3 关注）

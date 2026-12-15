@@ -235,19 +235,11 @@ export function UserPage() {
                   <NumTile value={p.golds ?? 0} label={t('credits_gold')} />
                   <NumTile value={p.credits ?? 0} label={t('credits_experience')} />
                 </ul>
-                {p.badges && p.badges.length > 0 && (
+                {/* 经验徽章墙：仅 kind!=='gold'；军职勋章由下方独立区块展示，避免重复 */}
+                {(p.badges ?? []).filter((b) => b.kind !== 'gold').length > 0 && (
                   <div className="mt-4">
                     <p className="mb-2 text-xs font-semibold text-lt-grey">{t('badge_wall_title')}</p>
-                    <BadgeWall badges={p.badges} />
-                  </div>
-                )}
-                {p.medals && p.medals.length > 0 && (
-                  <div className="mt-4">
-                    <p className="mb-2 text-xs font-semibold text-lt-grey">{t('medal_wall_title')}</p>
-                    <MedalCard medal={p.topMedal} progress={p.medalProgress} />
-                    <div className="mt-2">
-                      <MedalWall medals={p.medals} />
-                    </div>
+                    <BadgeWall badges={(p.badges ?? []).filter((b) => b.kind !== 'gold')} />
                   </div>
                 )}
                 {bp && (
@@ -271,6 +263,15 @@ export function UserPage() {
                     ) : (
                       <p className="text-xs text-lt-grey">{t('badge_max_level')}</p>
                     )}
+                  </div>
+                )}
+                {p.medals && p.medals.length > 0 && (
+                  <div className="mt-4">
+                    <p className="mb-2 text-xs font-semibold text-lt-grey">{t('medal_wall_title')}</p>
+                    <MedalCard medal={p.topMedal} progress={p.medalProgress} />
+                    <div className="mt-2">
+                      <MedalWall medals={p.medals} />
+                    </div>
                   </div>
                 )}
                 {/* user-info 资料行（#909399 标题 + 值，发丝线分隔） */}

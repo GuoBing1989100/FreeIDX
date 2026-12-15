@@ -708,9 +708,9 @@ export function UserSideCard(props: {
                   </span>
                 </span>
               </div>
-              {me.badges && me.badges.length > 1 && (
+              {me.badges && me.badges.filter((b) => b.kind !== 'gold').length > 1 && (
                 <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1">
-                  {me.badges.slice(0, 6).map((b) => (
+                  {me.badges.filter((b) => b.kind !== 'gold').slice(0, 6).map((b) => (
                     <UserBadge key={b.badgeId} badge={b} size="xs" />
                   ))}
                 </div>
