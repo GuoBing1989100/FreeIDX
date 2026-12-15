@@ -21,13 +21,12 @@ import { RelatedThreads } from '../../../components/RelatedThreads';
 import { ThreadSkeleton } from '../../../components/ThreadSkeleton';
 import { ThreadToc } from '../../../components/ThreadToc';
 import { VBadge } from '../../../components/VBadge';
-import { UserBadge, AuthorBadgePanel } from '../../../components/Badge';
+import { UserBadge, AuthorBadgePanel, MedalPill } from '../../../components/Badge';
 import { ThreadRewards } from '../../../components/ThreadRewards';
 import { NotFoundPage } from './NotFoundPage';
 import { Turnstile, turnstileDisabled } from '../../../components/Turnstile';
 import { Alert, Breadcrumb, Button, Card, Modal, Pill, TagBadge, TitleBadge, cx, inputCls } from '../../../components/ui';
 import { useReadUnread } from '../../../hooks/useReadUnread';
-import { LG_UP, useMediaQuery } from '../../../hooks/useMediaQuery';
 import { useAuth } from '../../../store/auth';
 import { useAuthModal } from '../../../store/authModal';
 import { useT, useGroupName, useForumName, useLocalizedSetting } from '../../../lib/i18n';
@@ -553,11 +552,10 @@ export function ThreadPage() {
    * 含 session/follow 计数 4 个查询）。这里按视口能力关掉，桌面端行为完全不变；
    * 窗口拉宽时 matchMedia 会变更 → 查询自动补发。
    */
-  const isWide = useMediaQuery(LG_UP);
   const author = useQuery({
     queryKey: ['user', opUid],
     queryFn: () => apiGet<UserProfile>(`/api/users/${opUid}`),
-    enabled: Boolean(th) && isWide,
+    enabled: Boolean(th),
   });
   const au = author.data;
 
@@ -1158,6 +1156,7 @@ export function ThreadPage() {
                       {th.username}
                     </Link>
                     <UserBadge badge={th.badge} size="xs" />
+                    {au?.topMedal && <MedalPill medal={au.topMedal} size="xs" />}
                     <span>·</span>
                     <span>
                       <span className="hidden sm:inline">{t('posted_at')}</span>

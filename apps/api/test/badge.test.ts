@@ -50,7 +50,7 @@ function goldDefRows() {
 function coreRules(opts: { owned?: unknown[]; finalViews?: unknown[]; defs?: unknown[] } = {}): SqlRule[] {
   return [
     { test: /FROM bbs_badge WHERE enabled = 1/, rows: () => opts.defs ?? defRows() },
-    { test: /SELECT badge_id FROM bbs_user_badge WHERE uid = \?/, rows: () => opts.owned ?? [] },
+    { test: /FROM bbs_user_badge WHERE uid = \?/, rows: () => opts.owned ?? [] },
     { test: /SELECT uid, badge_id, level, source, obtain_date FROM bbs_user_badge WHERE uid IN/, rows: () => opts.owned ?? [] },
     { test: /JOIN bbs_badge/, rows: () => opts.finalViews ?? [] },
     { test: /INSERT OR IGNORE INTO bbs_user_badge/, rows: [], changes: 1 },
@@ -103,7 +103,7 @@ describe('徽章 core 纯逻辑', () => {
     expect(topMedalOf([bv(1, 1)])).toBeNull();
   });
 
-  it('getMedalProgress：当前最高军职 + 下一枚未拥有勋章差值；全拥有满级 null；消费降级不回选已拥有', async () => {
+  it('getMedalProgress：当前最高军职 + 下一枚阈值差值；满级 null；消费后 next 按余额回退', async () => {
     const { db } = makeCoreEnv(coreRules({ defs: goldDefRows() }));
     const owned67 = [{ ...bv(6, 1), kind: 'gold' }, { ...bv(7, 2), kind: 'gold' }];
     const p = await getMedalProgress(db, 1, 200, owned67);
@@ -112,11 +112,17 @@ describe('徽章 core 纯逻辑', () => {
     expect(p.next?.badgeId).toBe(9);
     expect(p.needGold).toBe(1300);
 
+    // 满级：余额达到最高阈值 1500（goldDefRows 最高为司马 9），next=null
     const all = [...owned67, { ...bv(9, 4), kind: 'gold' }];
-    const max = await getMedalProgress(db, 1, 50, all);
+    const max = await getMedalProgress(db, 1, 1500, all);
     expect(max.top?.badgeId).toBe(9);
     expect(max.next).toBeNull();
     expect(max.needGold).toBe(0);
+
+    // 实时降级：余额跌到 50，next 回退到阈值高于 50 的最低军职屯长(100)，差值 50
+    const down = await getMedalProgress(db, 1, 50, all);
+    expect(down.next?.badgeId).toBe(7);
+    expect(down.needGold).toBe(50);
   });
 });
 
@@ -170,6 +176,42 @@ describe('徽章读时懒补偿（ensureUserBadges）', () => {
     expect(pairs).toEqual(expect.arrayContaining([[6, 'register'], [7, 'gold'], [9, 'gold']]));
     expect(ins).toHaveLength(3);
   });
+
+  it('金币勋章实时降级：余额跌破阈值时回收 source=gold 的高阶军职，达标低阶保留', async () => {
+    const { db, calls } = makeCoreEnv(
+      coreRules({
+        defs: goldDefRows(),
+        owned: [
+          { badge_id: 6, source: 'register' },
+          { badge_id: 7, source: 'gold' },
+          { badge_id: 9, source: 'gold' },
+        ],
+        finalViews: [viewRow(6, 1, 'register'), viewRow(7, 2, 'gold')],
+      }),
+    );
+    await ensureUserBadges(db, 1, 0, 100);
+    const dels = calls.filter((c) => /DELETE FROM bbs_user_badge/.test(c.sql));
+    expect(dels).toHaveLength(1);
+    expect(dels[0]!.params).toEqual([1, 9]);
+    // 屯长阈值 100 仍达标保留；均已拥有，无新增 INSERT
+    expect(calls.some((c) => /INSERT OR IGNORE INTO bbs_user_badge/.test(c.sql))).toBe(false);
+  });
+
+  it('金币勋章降级保护：管理员手动配发(source=admin)的军职在余额不足时不被回收', async () => {
+    const { db, calls } = makeCoreEnv(
+      coreRules({
+        defs: goldDefRows(),
+        owned: [{ badge_id: 9, source: 'admin' }],
+        finalViews: [viewRow(9, 4, 'admin'), viewRow(6, 1, 'register')],
+      }),
+    );
+    await ensureUserBadges(db, 1, 0, 0);
+    const dels = calls.filter((c) => /DELETE FROM bbs_user_badge/.test(c.sql));
+    expect(dels).toHaveLength(0);
+    // 小兵注册默认仍会补授
+    const ins = calls.filter((c) => /INSERT OR IGNORE INTO bbs_user_badge/.test(c.sql));
+    expect(ins.some((c) => c.params[1] === 6 && c.params[3] === 'register')).toBe(true);
+  });
 });
 
 describe('批量作者徽章（ensureUsersTopBadges）', () => {
@@ -188,6 +230,20 @@ describe('批量作者徽章（ensureUsersTopBadges）', () => {
     const { db } = makeCoreEnv(coreRules());
     const map = await ensureUsersTopBadges(db, []);
     expect(map.size).toBe(0);
+  });
+
+  it('批量作者徽章只返回经验 top，不返回金币军职（避免列表/楼层显示过期军职）', async () => {
+    const { db } = makeCoreEnv(
+      coreRules({
+        defs: [...defRows(), ...goldDefRows()],
+        owned: [
+          { uid: 1, badge_id: 3, level: 3, source: 'exp', obtain_date: 1 },
+          { uid: 1, badge_id: 9, level: 4, source: 'gold', obtain_date: 1 },
+        ],
+      }),
+    );
+    const map = await ensureUsersTopBadges(db, [{ uid: 1, credits: 500 }]);
+    expect(map.get(1)?.badgeId).toBe(3);
   });
 });
 

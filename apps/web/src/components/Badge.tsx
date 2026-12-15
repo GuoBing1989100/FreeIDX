@@ -193,6 +193,29 @@ export function MedalWall({ medals }: { medals?: BadgeView[] }) {
   );
 }
 
+/** 帖内作者行军职小章：发光胶囊（图标+名称），桌面/移动作者行共用，点击可进个人页 */
+export function MedalPill({ medal, size = 'xs' }: { medal?: BadgeView | null; size?: 'xs' | 'sm' }) {
+  const t = useT();
+  if (!medal) return null;
+  const color = medal.color || '#f59e0b';
+  return (
+    <span
+      className="inline-flex max-w-full items-center gap-0.5 rounded-full border px-1.5 py-px font-bold leading-tight"
+      style={{
+        color,
+        borderColor: `${color}99`,
+        background: `linear-gradient(135deg, ${color}26, ${color}0a)`,
+        boxShadow: `0 0 8px ${color}33`,
+        fontSize: size === 'xs' ? 10 : 11,
+      }}
+      title={`${medal.name} · ${t('medal_rank_tag', { level: medal.level })}`}
+    >
+      <BadgeIcon icon={medal.icon} size={size === 'xs' ? 12 : 14} />
+      <span className="truncate">{medal.name}</span>
+    </span>
+  );
+}
+
 /** 详情页右侧作者卡：经验徽章 + 军职勋章 + 金币/积分 + 经验进度（紧凑，285px 侧栏） */
 export function AuthorBadgePanel(props: {
   topBadge?: BadgeView | null;

@@ -39,6 +39,7 @@ import { FollowUserList } from '../../../components/FollowUserList';
 import { Pagination } from '../../../components/Pagination';
 import { ThreadList } from '../../../components/ThreadList';
 import { UserReplyList } from '../../../components/UserReplyList';
+import { MedalCard, MedalWall, MedalPill } from '../../../components/Badge';
 import { useCursorThreads } from '../../../hooks/useCursorThreads';
 import { Button, Card, CardTabs, IconInput, TitleBadge, UserCountTile, UserInfoRow, UserSideItem, cx, inputCls } from '../../../components/ui';
 import { useAuth } from '../../../store/auth';
@@ -285,6 +286,7 @@ export function MePage() {
                 <span className="inline-flex rounded-full bg-info px-2 py-0.5 text-[12px] leading-none text-white">{groupName}</span>
               )}
               <TitleBadge text={me.title} />
+              {profile.data?.topMedal && <MedalPill medal={profile.data.topMedal} size="xs" />}
             </div>
           </div>
           {me.avatar_auto ? (
@@ -335,6 +337,16 @@ export function MePage() {
                 <span className="mt-2 inline-flex rounded-full bg-brand px-2 py-0.5 text-[12px] leading-none text-white">{groupName}</span>
               )}
               <TitleBadge text={me.title} className="mt-1.5" />
+              {profile.data?.topMedal && (
+                <div className="mt-2.5 w-full px-1">
+                  <MedalCard medal={profile.data.topMedal} progress={profile.data.medalProgress} />
+                </div>
+              )}
+              {profile.data?.medals && profile.data.medals.length > 0 && (
+                <div className="mt-2 flex w-full flex-wrap justify-center gap-1.5 px-1">
+                  <MedalWall medals={profile.data.medals} />
+                </div>
+              )}
             </div>
             <div className="border-t border-zh-line px-2 py-1.5">
               <UserSideItem to="/me" label={t('personal_profile')} active={section === 'profile'} icon="user" />

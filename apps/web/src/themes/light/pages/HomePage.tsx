@@ -171,6 +171,10 @@ export function HomePage() {
                   badges: me.badges,
                   topBadge: me.topBadge,
                   badgeProgress: me.badgeProgress,
+                  /* 军职勋章（金币链）：UserSideCard 已支持，调用处必须透传，否则首页侧栏/移动首页不渲染 */
+                  medals: me.medals,
+                  topMedal: me.topMedal,
+                  medalProgress: me.medalProgress,
                 }}
                 groupName={group ? gn(group.gid, group.name) : ''}
                 progress={progress}

@@ -33,9 +33,11 @@ export function ThreadRewards({ rewards }: { rewards?: ThreadRewardView[] }) {
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
                 <b className="font-semibold text-foreground">{r.username}</b>
-                <span className="inline-flex items-center gap-0.5 font-bold text-[#e8a317]">
-                  <Icon name="coins" className="size-3.5" />+{r.gold}
-                </span>
+                {Number(r.gold) > 0 && (
+                  <span className="inline-flex items-center gap-0.5 font-bold text-[#e8a317]">
+                    <Icon name="coins" className="size-3.5" />+{r.gold}
+                  </span>
+                )}
                 <span className="text-lt-grey">{fmtDate(r.createDate)}</span>
               </div>
               {r.note && (
