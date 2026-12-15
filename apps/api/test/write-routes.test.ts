@@ -163,7 +163,7 @@ describe('内容写接口集成（T2-6 DoD）', () => {
     expect((await jsonOf(res)).code).toBe(Code.OK);
     const ins = r.calls.find((c) => /INSERT INTO bbs_thread/.test(c.sql));
     // 按列名定位 lang（reply_gold 等新列加在其后，不再依赖末位位置）
-    const cols = /INSERT INTO bbs_thread \(([^)]+)\)/.exec(ins?.sql ?? '')?.[1].split(',').map((s) => s.trim()) ?? [];
+    const cols = (/INSERT INTO bbs_thread \(([^)]+)\)/.exec(ins?.sql ?? '')?.[1] ?? '').split(',').map((s) => s.trim());
     expect(ins?.params[cols.indexOf('lang')]).toBe('ja');
   });
 
@@ -179,7 +179,7 @@ describe('内容写接口集成（T2-6 DoD）', () => {
     );
     expect((await jsonOf(res)).code).toBe(Code.OK);
     const ins = r.calls.find((c) => /INSERT INTO bbs_thread/.test(c.sql));
-    const cols = /INSERT INTO bbs_thread \(([^)]+)\)/.exec(ins?.sql ?? '')?.[1].split(',').map((s) => s.trim()) ?? [];
+    const cols = (/INSERT INTO bbs_thread \(([^)]+)\)/.exec(ins?.sql ?? '')?.[1] ?? '').split(',').map((s) => s.trim());
     expect(ins?.params[cols.indexOf('lang')]).toBe('ja');
   });
 
@@ -195,7 +195,7 @@ describe('内容写接口集成（T2-6 DoD）', () => {
     );
     expect((await jsonOf(res)).code).toBe(Code.OK);
     const ins = r.calls.find((c) => /INSERT INTO bbs_thread/.test(c.sql));
-    const cols = /INSERT INTO bbs_thread \(([^)]+)\)/.exec(ins?.sql ?? '')?.[1].split(',').map((s) => s.trim()) ?? [];
+    const cols = (/INSERT INTO bbs_thread \(([^)]+)\)/.exec(ins?.sql ?? '')?.[1] ?? '').split(',').map((s) => s.trim());
     expect(ins?.params[cols.indexOf('lang')]).toBe('en');
   });
 
