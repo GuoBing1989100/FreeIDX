@@ -44,6 +44,13 @@ const byName = (a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
  */
 const normalize = (sql) =>
   sql
+    // 非结构语句 / 注释不参与终态比对：wrangler export 会把 DELETE FROM sqlite_sequence、
+    // PRAGMA 等附在相邻 CREATE chunk 尾部，IF NOT EXISTS 也可能因「迁移 apply」与「本地 execute」
+    // 两条建表路径不同而有无；这些都不改变表/索引终态，剥离后避免 CI fresh 库与本地重建库假阳性。
+    .replace(/--[^\n]*/g, ' ')
+    .replace(/\bDELETE\s+FROM\s+sqlite_sequence\s*;/gi, ' ')
+    .replace(/\bPRAGMA\b[^;]*;/gi, ' ')
+    .replace(/\bIF\s+NOT\s+EXISTS\b/gi, ' ')
     .replace(/\s+/g, ' ')
     .replace(/\s*,\s*/g, ', ')
     .replace(/\s*\(\s*/g, '(')
