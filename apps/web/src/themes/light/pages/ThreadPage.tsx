@@ -21,6 +21,7 @@ import { RelatedThreads } from '../../../components/RelatedThreads';
 import { ThreadSkeleton } from '../../../components/ThreadSkeleton';
 import { ThreadToc } from '../../../components/ThreadToc';
 import { VBadge } from '../../../components/VBadge';
+import { UserBadge } from '../../../components/Badge';
 import { NotFoundPage } from './NotFoundPage';
 import { Turnstile, turnstileDisabled } from '../../../components/Turnstile';
 import { Alert, Breadcrumb, Button, Card, Modal, Pill, TagBadge, TitleBadge, cx, inputCls } from '../../../components/ui';
@@ -1155,6 +1156,7 @@ export function ThreadPage() {
                     <Link className="text-sm font-medium text-foreground transition-colors hover:text-brand" to={`/user/${th.uid}`}>
                       {th.username}
                     </Link>
+                    <UserBadge badge={th.badge} size="xs" />
                     <span>·</span>
                     <span>
                       <span className="hidden sm:inline">{t('posted_at')}</span>

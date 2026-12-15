@@ -15,6 +15,7 @@ import { unescapeHtmlEntities } from '../../core/fmt';
 import { getEmailProvider } from '../../core/email';
 import { getExtensions } from '../../core/extensions';
 import { loadThemeId } from '../../core/theme';
+import { ensureUserBadges, getBadgeProgress, type BadgeView, type BadgeProgress } from '../../core/badge';
 import { ok } from '../../middleware/envelope';
 import { core, avatarAutoOf, type ReadEnv } from '../shared';
 
@@ -221,6 +222,12 @@ interface BootstrapMe {
   v: string;
   /** 管理员挂的自定义称号（空串 = 不显示） */
   title: string;
+  /** 已获得徽章（按档位降序，徽章墙用） */
+  badges: BadgeView[];
+  /** 当前最高档徽章（侧栏/顶栏展示） */
+  topBadge: BadgeView | null;
+  /** 经验→下一档徽章进度 */
+  badgeProgress: BadgeProgress;
 }
 
 /**
@@ -252,6 +259,9 @@ async function loadMe(db: D1b, uid: number, grouplist: Record<number, GroupForAc
   ]);
   if (!u) return null;
   const avatarAuto = avatarAutoOf(Number(u.avatar), u.avatar_auto);
+  // 徽章：读时幂等补偿（注册默认 + 经验链），并计算下一档进度
+  const badges = await ensureUserBadges(db, uid, Number(u.credits));
+  const badgeProgress = await getBadgeProgress(db, uid, Number(u.credits), badges);
   return {
     uid: Number(u.uid),
     gid: Number(u.gid),
@@ -288,5 +298,8 @@ async function loadMe(db: D1b, uid: number, grouplist: Record<number, GroupForAc
     v: String(u.v ?? '0'),
     /** 管理员挂的自定义称号（空串 = 不显示） */
     title: String(u.title ?? ''),
+    badges,
+    topBadge: badgeProgress.top,
+    badgeProgress,
   };
 }

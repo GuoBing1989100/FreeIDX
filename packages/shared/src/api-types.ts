@@ -31,6 +31,39 @@ export interface UserBrief {
   avatar: number;
 }
 
+/** 徽章视图（0042）：定义字段 + 用户获得来源/时间 */
+export interface BadgeView {
+  badgeId: number;
+  name: string;
+  /** emoji 文本或图片 URL（/files/...、http(s)://） */
+  icon: string;
+  /** 主题色 #rrggbb */
+  color: string;
+  /** 档位（越大越高，侧栏/帖子旁只展示最高一枚） */
+  level: number;
+  description: string;
+  /** register=注册默认 / exp=经验自动 / admin=管理员派发 */
+  source: string;
+  obtainDate: number;
+}
+
+/** 经验→下一档徽章进度（个人主页/侧栏） */
+export interface BadgeProgress {
+  currentExp: number;
+  currentLevel: number;
+  top: BadgeView | null;
+  next: {
+    badgeId: number;
+    name: string;
+    icon: string;
+    color: string;
+    level: number;
+    needExp: number;
+    description: string;
+  } | null;
+  needExp: number;
+}
+
 export interface ForumNode {
   fid: number;
   name: string;
@@ -128,6 +161,8 @@ export interface ThreadListItem {
   testStatus?: number;
   /** 回复奖励金币：>0 表示「回复即得金币」奖励帖（仅管理组可发），每用户每帖仅首次回复可得 */
   replyGold?: number;
+  /** 作者最高徽章（所有人可见；无徽章不下发） */
+  badge?: BadgeView | null;
   /** 已读标记为纯前端 localStorage，不占 DTO */
 }
 
@@ -148,6 +183,8 @@ export interface PostReplyItem {
   avatar: number;
   /** 预设头像路径（avatar=0 且 avatar_auto 非 '0' 时下发） */
   avatar_auto?: string;
+  /** 作者最高徽章（热门回复楼层） */
+  badge?: BadgeView | null;
   createDate: number;
   messageFmt: string;
 }
@@ -194,6 +231,8 @@ export interface PostItem {
   v?: string;
   /** 作者预设头像路径（avatar=0 且 avatar_auto 非 '0' 时下发） */
   avatar_auto?: string;
+  /** 作者最高徽章（所有人可见；无徽章不下发） */
+  badge?: BadgeView | null;
   isfirst: number;
   doctype: number & (typeof DocType)[keyof typeof DocType];
   quotepid: number;

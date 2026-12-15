@@ -15,6 +15,7 @@ import { useNavigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { GroupId, effectiveBanScope, md5Hex } from '@freeidx/shared';
 import { banUser, createUser, getUsers, getUserBans, unbanUser, updateUser } from '../api';
+import { UserBadgeManager } from './BadgeAdminPage';
 import type { AdminUserRow } from '../types';
 import { useAdminT } from '../t';
 import { useGroupName } from '../../lib/i18n';
@@ -248,6 +249,8 @@ export function UserEditPage() {
           </SubmitRow>
         </Card>
       )}
+
+      {!isNew && routeUid > 0 && <UserBadgeManager uid={routeUid} />}
 
       {!isNew && bans.data && bans.data.list.length > 0 && (
         <Card title={t('ban_history', '封禁历史')}>

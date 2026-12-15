@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { ApiError, apiGet, fmtDate, toggleFollow } from '../../../lib/api';
-import { Code } from '@freeidx/shared';
+import { Code, type BadgeProgress, type BadgeView } from '@freeidx/shared';
 import { NotFoundPage } from './NotFoundPage';
 import { apiErrorMessage } from '../../../lib/errors';
 import { idParam } from '../../../lib/params';
@@ -13,6 +13,7 @@ import { PmButton } from '../../../components/PmButton';
 import { ThreadList } from '../../../components/ThreadList';
 import { UserReplyList } from '../../../components/UserReplyList';
 import { VBadge } from '../../../components/VBadge';
+import { BadgeWall, UserBadge } from '../../../components/Badge';
 import { useCursorThreads } from '../../../hooks/useCursorThreads';
 import { useAuth } from '../../../store/auth';
 import { useAuthModal } from '../../../store/authModal';
@@ -41,6 +42,14 @@ export interface UserProfile {
   bgimg?: string;
   /** 管理员挂的自定义称号（空串/缺省 = 不显示） */
   title?: string;
+  /** 金币（站长要求个人主页公开） */
+  golds?: number;
+  /** 徽章墙 */
+  badges?: BadgeView[];
+  /** 当前最高徽章 */
+  topBadge?: BadgeView | null;
+  /** 经验→下一档进度 */
+  badgeProgress?: BadgeProgress;
 }
 
 /** NumberBoard 磁贴（#f8f9fa 浅底 5px 圆角 + 加粗数字 + #909399 描述） */
@@ -69,6 +78,8 @@ export function UserPage() {
   const threads = useCursorThreads(`/api/users/${uid}/threads`, section === 'threads');
 
   const p = profile.data;
+  const bp = p?.badgeProgress;
+  const bpPct = bp?.next ? Math.max(2, Math.min(100, Math.round((bp.currentExp / bp.next.needExp) * 100))) : 100;
   const isSelf = me?.uid === uid;
   /* 主页背景：user_bg_switch 开启且该用户选了非默认背景时生效 */
   const light = useLight();
@@ -209,14 +220,46 @@ export function UserPage() {
                     <span className="inline-flex rounded-full bg-info px-2 py-0.5 text-[12px] leading-none text-white">{gn(p.gid, p.groupName)}</span>
                   )}
                   <TitleBadge text={p.title} />
+                  {p.topBadge && <UserBadge badge={p.topBadge} size="md" showName />}
                 </div>
                 {followErr && <p className="mt-2 text-xs text-destructive">{followErr}</p>}
-                <ul className="m-0 mt-4 grid list-none grid-cols-2 gap-2 p-0 sm:grid-cols-4">
+                <ul className="m-0 mt-4 grid list-none grid-cols-2 gap-2 p-0 sm:grid-cols-3 lg:grid-cols-6">
                   <NumTile value={p.threads} label={t('posted_threads')} />
                   <NumTile value={p.posts} label={t('submitted_comments')} />
                   <NumTile value={p.following} label={t('following_count')} />
                   <NumTile value={p.followers} label={t('followers_count')} />
+                  <NumTile value={p.golds ?? 0} label={t('credits_gold')} />
+                  <NumTile value={p.credits ?? 0} label={t('credits_experience')} />
                 </ul>
+                {p.badges && p.badges.length > 0 && (
+                  <div className="mt-4">
+                    <p className="mb-2 text-xs font-semibold text-lt-grey">{t('badge_wall_title')}</p>
+                    <BadgeWall badges={p.badges} />
+                  </div>
+                )}
+                {bp && (
+                  <div className="mt-4 rounded-lg border border-zh-line bg-lt-soft px-4 py-3">
+                    {bp.next ? (
+                      <>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                          <span className="flex items-center gap-2">
+                            <UserBadge badge={{ ...bp.next, source: 'exp', obtainDate: 0 }} size="md" showName />
+                            <span className="text-xs text-lt-grey">{t('badge_next_title')}</span>
+                          </span>
+                          <span className="text-xs tabular-nums text-lt-grey">
+                            {t('badge_next_hint', { n: bp.needExp, name: bp.next.name })}
+                          </span>
+                        </div>
+                        <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#e9ecef]">
+                          <div className="h-full rounded-full" style={{ width: `${bpPct}%`, backgroundColor: bp.next.color }} />
+                        </div>
+                        {bp.next.description && <p className="mt-1.5 text-xs text-lt-grey">{bp.next.description}</p>}
+                      </>
+                    ) : (
+                      <p className="text-xs text-lt-grey">{t('badge_max_level')}</p>
+                    )}
+                  </div>
+                )}
                 {/* user-info 资料行（#909399 标题 + 值，发丝线分隔） */}
                 <div className="mt-4 divide-y divide-zh-line border-t border-zh-line">
                   <UserInfoRow title={t('user_group_colon')}>{gn(p.gid, p.groupName)}</UserInfoRow>

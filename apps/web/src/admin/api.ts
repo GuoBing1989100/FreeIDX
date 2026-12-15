@@ -423,3 +423,60 @@ export const setVUser = (input: { username: string; v: string }) =>
 export const getVSetting = () => apiGet<VFeeSetting>('/api/admin/v/setting');
 /** 保存收费参数（op=2）：count 为非负整数，0 = 申请免费 */
 export const putVSetting = (input: VFeeSetting) => apiSend<VFeeSetting>('PUT', '/api/admin/v/setting', input);
+
+/* ------------------------------------------------------------------
+ * 徽章系统（0042）：定义 CRUD + 用户派发/收回
+ * ------------------------------------------------------------------ */
+export interface AdminBadgeRow {
+  badgeId: number;
+  name: string;
+  icon: string;
+  color: string;
+  level: number;
+  needExp: number;
+  description: string;
+  kind: 'exp' | 'manual';
+  isDefault: number;
+  sort: number;
+  enabled: number;
+  userCount: number;
+  createDate: number;
+}
+export interface AdminUserBadgeRow {
+  badgeId: number;
+  name: string;
+  icon: string;
+  color: string;
+  level: number;
+  description: string;
+  enabled: number;
+  source: string;
+  obtainDate: number;
+}
+export interface BadgeInput {
+  name: string;
+  icon?: string;
+  color?: string;
+  level?: number;
+  needExp?: number;
+  description?: string;
+  kind?: 'exp' | 'manual';
+  isDefault?: number;
+  sort?: number;
+  enabled?: number;
+}
+export const getBadges = () => apiGet<{ list: AdminBadgeRow[] }>('/api/admin/badges');
+export const createBadge = (input: BadgeInput) => apiSend<{ badgeId: number }>('POST', '/api/admin/badges', input);
+export const updateBadge = (id: number, input: Partial<BadgeInput>) =>
+  apiSend<{ badgeId: number }>('PUT', `/api/admin/badges/${id}`, input);
+export const deleteBadge = (id: number) => apiSend<{ badgeId: number }>('DELETE', `/api/admin/badges/${id}`);
+export const getUserBadges = (uid: number) =>
+  apiGet<{
+    user: { uid: number; username: string; gid: number; credits: number; golds: number };
+    defs: AdminBadgeRow[];
+    owned: AdminUserBadgeRow[];
+  }>(`/api/admin/users/${uid}/badges`);
+export const grantUserBadge = (uid: number, badgeId: number) =>
+  apiSend<{ granted: boolean }>('POST', `/api/admin/users/${uid}/badges`, { badgeId, action: 'grant' });
+export const revokeUserBadge = (uid: number, badgeId: number) =>
+  apiSend<{ granted: boolean }>('POST', `/api/admin/users/${uid}/badges`, { badgeId, action: 'revoke' });

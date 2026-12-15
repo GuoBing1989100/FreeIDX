@@ -59,6 +59,7 @@ import { adminPointRoutes } from './modules/admin/points';
 import { adminNoticeRoutes } from './modules/admin/notices';
 import { adminVRoutes } from './modules/admin/v';
 import { adminMcpRoutes } from './modules/admin/mcp';
+import { adminBadgeRoutes } from './modules/admin/badges';
 import { registerCard } from './extensions/card';
 import { registerStripe } from './extensions/stripe';
 import { registerPaypal } from './extensions/paypal';
@@ -312,6 +313,8 @@ app.route('/', adminCheckRoutes());
 app.route('/', adminVRoutes());
 // MCP 服务（插件 id=mcp）后台：个人访问令牌 CRUD（明文只在创建响应出现一次）
 app.route('/', adminMcpRoutes());
+// 徽章系统（0042）：徽章定义 CRUD + 用户派发/收回（adminGuard 全局覆盖 /api/admin/*）
+app.route('/', adminBadgeRoutes());
 // SEO 核心保底（robots.txt 装配引擎，§16.4 不可停用）
 app.route('/', seoCoreRoutes());
 // 后续模块逐个挂载（forum/post/my/mod/attach/admin/kv）

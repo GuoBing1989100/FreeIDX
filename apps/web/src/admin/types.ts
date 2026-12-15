@@ -166,6 +166,8 @@ export interface AdminUserRow {
   threads: number;
   posts: number;
   credits: number;
+  /** 金币（0042 积分查询页补展示） */
+  golds?: number;
   create_date: number;
   login_date: number;
   email: string;

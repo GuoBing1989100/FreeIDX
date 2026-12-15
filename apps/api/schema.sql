@@ -11,9 +11,9 @@
 --   pnpm --filter @freeidx/api db:apply && pnpm --filter @freeidx/api db:schema:dump
 -- 并把 migrations/ 与 schema.sql 一起提交。
 --
--- 对象统计：37 表 / 80 索引
+-- 对象统计：39 表 / 82 索引
 
--- ===== 表（37）=====
+-- ===== 表（39）=====
 CREATE TABLE bbs_ad_slot (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   position TEXT NOT NULL DEFAULT '',
@@ -54,6 +54,21 @@ CREATE TABLE bbs_attach (
   isimage INTEGER NOT NULL DEFAULT 0,
   status INTEGER NOT NULL DEFAULT 0,
   reply_hide INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE bbs_badge (
+  badge_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL DEFAULT '',
+  icon TEXT NOT NULL DEFAULT '',
+  color TEXT NOT NULL DEFAULT '#f59e0b',
+  level INTEGER NOT NULL DEFAULT 1,
+  need_exp INTEGER NOT NULL DEFAULT 0,
+  description TEXT NOT NULL DEFAULT '',
+  kind TEXT NOT NULL DEFAULT 'manual',
+  is_default INTEGER NOT NULL DEFAULT 0,
+  sort INTEGER NOT NULL DEFAULT 0,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  create_date INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE bbs_cache (
@@ -327,7 +342,6 @@ CREATE TABLE bbs_reply_gold_log (
   create_date INTEGER NOT NULL,
   PRIMARY KEY (tid, uid)
 );
-DELETE FROM sqlite_sequence;
 
 CREATE TABLE bbs_runtime (
   k TEXT PRIMARY KEY,
@@ -435,6 +449,16 @@ CREATE TABLE bbs_user (
   title TEXT NOT NULL DEFAULT ''
 );
 
+CREATE TABLE bbs_user_badge (
+  uid INTEGER NOT NULL,
+  badge_id INTEGER NOT NULL,
+  level INTEGER NOT NULL DEFAULT 0,
+  source TEXT NOT NULL DEFAULT 'admin',
+  obtain_date INTEGER NOT NULL,
+  PRIMARY KEY (uid, badge_id)
+);
+DELETE FROM sqlite_sequence;
+
 CREATE TABLE bbs_user_ban (
   bid INTEGER PRIMARY KEY AUTOINCREMENT,
   uid INTEGER NOT NULL DEFAULT 0,
@@ -483,7 +507,7 @@ CREATE TABLE bbs_vip_plan (
   gid INTEGER NOT NULL DEFAULT 0
 );
 
--- ===== 索引（80）=====
+-- ===== 索引（82）=====
 CREATE INDEX bbs_ad_slot_position ON bbs_ad_slot (position, enabled, sort);
 
 CREATE INDEX bbs_announcement_isshow ON bbs_announcement (isshow, aid);
@@ -609,6 +633,10 @@ CREATE INDEX bbs_thread_top_fid_top ON bbs_thread_top (fid, top);
 CREATE INDEX bbs_thread_top_top_tid ON bbs_thread_top (top, tid);
 
 CREATE INDEX bbs_thread_uid ON bbs_thread (uid);
+
+CREATE INDEX bbs_user_badge_badge ON bbs_user_badge (badge_id);
+
+CREATE INDEX bbs_user_badge_uid ON bbs_user_badge (uid);
 
 CREATE INDEX bbs_user_ban_uid ON bbs_user_ban (uid, create_date DESC);
 

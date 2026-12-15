@@ -51,6 +51,7 @@ const VipPlanPage = lazyPage(() => import('./admin/pages/VipPlanPage'), 'VipPlan
 const OrderAdminPage = lazyPage(() => import('./admin/pages/OrderAdminPage'), 'OrderAdminPage');
 const CardAdminPage = lazyPage(() => import('./admin/pages/CardAdminPage'), 'CardAdminPage');
 const PointsPage = lazyPage(() => import('./admin/pages/PointsPage'), 'PointsPage');
+const BadgeAdminPage = lazyPage(() => import('./admin/pages/BadgeAdminPage'), 'BadgeAdminPage');
 const PayIncomePage = lazyPage(() => import('./admin/pages/PayIncomePage'), 'PayIncomePage');
 const NoticeAdminPage = lazyPage(() => import('./admin/pages/NoticeAdminPage'), 'NoticeAdminPage');
 const CheckPage = lazyPage(() => import('./admin/pages/CheckPage'), 'CheckPage');
@@ -108,6 +109,8 @@ function AdminRoutes() {
           <Route path="cards" element={<CardAdminPage />} />
           {/* 积分管理三档（本项目新增）：设置 / 用户积分 / 流水，同页按子路径切换 */}
           <Route path="points/*" element={<PointsPage />} />
+          {/* 徽章管理（0042）：定义 CRUD；用户派发在用户编辑页 */}
+          <Route path="badges" element={<BadgeAdminPage />} />
           {/* 付费收入：独立入口（同一份 IncomeCard，站长不必先点进「积分设置」再找标签） */}
           <Route path="income" element={<PayIncomePage />} />
           <Route path="notices/*" element={<NoticeAdminPage />} />

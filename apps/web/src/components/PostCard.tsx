@@ -9,6 +9,7 @@ import { AttachRows } from './AttachRows';
 import { Avatar } from './Avatar';
 import { Icon } from './icons';
 import { VBadge } from './VBadge';
+import { UserBadge } from './Badge';
 import type { ComposerChange } from './Composer';
 import { LazyComposer } from './ComposerAsync';
 import { PostBody } from './PostBody';
@@ -159,6 +160,7 @@ export function PostCard(props: {
             <Link className="text-sm font-bold text-lt-grey transition-colors hover:text-brand" to={`/user/${p.uid}`}>
               {p.username}
             </Link>
+            <UserBadge badge={p.badge} size="xs" />
             {!light.postShowTime && <span className="text-lt-grey">{fmtDate(p.createDate)}</span>}
             {p.userip !== undefined && <span title={t('ip_visible_tip')}>IP {fmtIp(p.userip)}</span>}
             {/* 楼层号（.floor-parent.badge.badge-secondary：#909399 底白字胶囊；热门回复卡 floor=0 不显示） */}

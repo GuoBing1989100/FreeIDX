@@ -3,6 +3,8 @@ import { create } from 'zustand';
 import {
   md5Hex,
   type AnnouncementItem,
+  type BadgeProgress,
+  type BadgeView,
   type ForumNode,
   type GroupRow,
   type NavItem,
@@ -169,6 +171,12 @@ interface AuthState {
     bgimg?: string;
     /** 管理员挂的自定义称号（空串/缺省 = 不显示） */
     title?: string;
+    /** 已获得徽章（徽章墙） */
+    badges?: BadgeView[];
+    /** 当前最高档徽章（侧栏/顶栏） */
+    topBadge?: BadgeView | null;
+    /** 经验→下一档徽章进度 */
+    badgeProgress?: BadgeProgress;
   }) | null;
   /** 站点运行数据（posts/users 计数，bootstrap 随下发） */
   runtime?: { posts: number; users: number };

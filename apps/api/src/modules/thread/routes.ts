@@ -13,6 +13,7 @@ import { Code, PageSize, normalizeContentLang, normForumNameI18n, normNameI18n, 
 import { AppError, ok } from '../../middleware/envelope';
 import type { D1b, Stmt } from '../../core/db';
 import type { Cache } from '../../core/cache';
+import { ensureUsersTopBadges, type BadgeView } from '../../core/badge';
 import { lightPlugin } from '../../extensions/light';
 import {
   THREAD_LIST_COLS,
@@ -122,32 +123,44 @@ const now = () => Math.floor(Date.now() / 1000);
 interface AuthorExtras {
   uv: string;
   avatarAuto: string;
+  badge: BadgeView | null;
 }
 
 async function fetchUserExtrasMap(db: D1b, uids: number[]): Promise<Map<number, AuthorExtras>> {
   const uniq = [...new Set(uids.map(Number).filter((u) => u > 0))];
   if (!uniq.length) return new Map();
+  // 作者 V 头衔/预设头像/经验一次 IN 查出；徽章批量复用 credits，避免再发一次 bbs_user 补查
   const r = await db
-    .prepare<{ uid: number; v: string; avatar: number; avatar_auto: string }>(
-      `SELECT uid,v,avatar,avatar_auto FROM bbs_user WHERE uid IN (${uniq.map(() => '?').join(',')})`,
+    .prepare<{ uid: number; v: string; avatar: number; avatar_auto: string; credits: number }>(
+      `SELECT uid,v,avatar,avatar_auto,credits FROM bbs_user WHERE uid IN (${uniq.map(() => '?').join(',')})`,
     )
     .bind(...uniq)
     .all();
+  const creditMap = new Map(r.results.map((u) => [Number(u.uid), Number(u.credits) || 0]));
+  const badgeMap = await ensureUsersTopBadges(
+    db,
+    uniq.map((uid) => ({ uid, credits: creditMap.get(uid) ?? 0 })),
+  );
   return new Map(
     r.results.map((u) => [
       Number(u.uid),
-      { uv: String(u.v ?? '0'), avatarAuto: avatarAutoOf(Number(u.avatar), u.avatar_auto) },
+      {
+        uv: String(u.v ?? '0'),
+        avatarAuto: avatarAutoOf(Number(u.avatar), u.avatar_auto),
+        badge: badgeMap.get(Number(u.uid)) ?? null,
+      },
     ]),
   );
 }
 
-/** 仅激活者随行下发字段（uv 认证头衔 / avatar_auto 预设头像），未激活不占带宽 */
-function attachAuthorExtras<T extends ThreadListItem>(item: T, extra?: AuthorExtras): T {
+/** 仅激活者随行下发字段（uv 认证头衔 / avatar_auto 预设头像 / badge 最高徽章），未激活不占带宽 */
+function attachAuthorExtras<T extends ThreadListItem>(item: T, extra?: Partial<AuthorExtras>): T {
   if (!extra) return item;
   return {
     ...item,
     ...(extra.uv !== '0' ? { uv: extra.uv } : {}),
     ...(extra.avatarAuto ? { avatar_auto: extra.avatarAuto } : {}),
+    ...(extra.badge ? { badge: extra.badge } : {}),
   };
 }
 
@@ -710,7 +723,7 @@ export function threadRoutes(): Hono<ReadEnv> {
         // 主题作者（th 头部头像用）+ 本页回帖作者一次 IN，同查询带出 V 头衔与预设头像（§7 禁 N+1）
         db
           .prepare(
-            `SELECT uid,username,avatar,v,avatar_auto FROM bbs_user WHERE uid IN (${pageUids.map(() => '?').join(',')})`,
+            `SELECT uid,username,avatar,v,avatar_auto,credits FROM bbs_user WHERE uid IN (${pageUids.map(() => '?').join(',')})`,
           )
           .bind(...pageUids),
       );
@@ -779,7 +792,7 @@ export function threadRoutes(): Hono<ReadEnv> {
     const hasPayBlocks = hasPayBlock(firstFmtText);
 
     /* 批 ④：付费帖购买记录 + 引用作者补齐（只在这两种情况下才发；常见情况这一批完全不存在） */
-    const usersMap = new Map<number, { username: string; avatar: number; uv: string; avatarAuto: string }>();
+    const usersMap = new Map<number, { username: string; avatar: number; uv: string; avatarAuto: string; credits: number }>();
     const addUsers = (rows: Array<Record<string, unknown>>): void => {
       for (const u of rows) {
         usersMap.set(Number(u.uid), {
@@ -787,6 +800,7 @@ export function threadRoutes(): Hono<ReadEnv> {
           avatar: Number(u.avatar ?? 0),
           uv: String(u.v ?? '0'),
           avatarAuto: avatarAutoOf(Number(u.avatar), u.avatar_auto as string | null | undefined),
+          credits: Number(u.credits ?? 0),
         });
       }
     };
@@ -855,6 +869,11 @@ export function threadRoutes(): Hono<ReadEnv> {
     /* 附件级回复可见的详情口径：与下载闸门一致——主题作者 / 已回复 / 管理员可见；
        未解锁时过滤 reply_hide 附件，并按楼层下发 lockedAttachCount（前端渲染锁定条）。 */
     const canSeeReplyHide = hiddenVisible || viewer.gid === 1;
+    /* 楼层 + 首帖作者最高徽章（一次批量补授/查询，所有人可见） */
+    const detailBadgeMap = await ensureUsersTopBadges(
+      db,
+      pageUids.map((uid) => ({ uid, credits: usersMap.get(uid)?.credits ?? 0 })),
+    );
     const postsOut = posts.map((p) => {
       const author = usersMap.get(p.uid);
       const quote = quotedRows.find((q) => q.pid === p.quotepid);
@@ -872,6 +891,8 @@ export function threadRoutes(): Hono<ReadEnv> {
         ...((author?.uv ?? '0') !== '0' ? { v: author!.uv } : {}),
         /** 作者预设头像路径（仅生效者下发） */
         ...(author?.avatarAuto ? { avatar_auto: author.avatarAuto } : {}),
+        /** 作者最高徽章（所有人可见，无徽章不下发） */
+        ...(detailBadgeMap.get(p.uid) ? { badge: detailBadgeMap.get(p.uid) } : {}),
         isfirst: p.isfirst,
         doctype: p.doctype,
         quotepid: p.quotepid,
@@ -942,7 +963,11 @@ export function threadRoutes(): Hono<ReadEnv> {
 
     const detail: ThreadDetail = {
       // 主题作者 V 头衔 + 预设头像随行下发（同 usersMap 一次 IN 查询的结果）
-      thread: attachAuthorExtras(toThreadItem(thread), usersMap.get(Number(thread.uid))),
+      thread: (() => {
+        const item = attachAuthorExtras(toThreadItem(thread), usersMap.get(Number(thread.uid)));
+        const badge = detailBadgeMap.get(Number(thread.uid));
+        return badge ? { ...item, badge } : item;
+      })(),
       forum: { fid: forum.fid, name: forum.name, moduids: forum.moduids, nameI18n: normForumNameI18n(forum.name_i18n) },
       posts: { list: postsOut as ThreadDetail['posts']['list'], page, totalPage: totalPageOf(thread.posts + 1, size) },
       perms: {
@@ -1015,11 +1040,11 @@ export function threadRoutes(): Hono<ReadEnv> {
       (x) => canSeeUnapproved(Number(x.ok), { seeCheck, isAuthor: Number(x.uid) === viewer.uid }) && threadVisible,
     );
     const uids = [...new Set([Number(head.uid), ...rows.map((x) => Number(x.uid))])];
-    const usersMap = new Map<number, { username: string; avatar: number; avatarAuto: string }>();
+    const usersMap = new Map<number, { username: string; avatar: number; avatarAuto: string; credits: number }>();
     if (uids.length) {
       const users = await db
-        .prepare<{ uid: number; username: string; avatar: number; avatar_auto: string }>(
-          `SELECT uid,username,avatar,avatar_auto FROM bbs_user WHERE uid IN (${uids.map(() => '?').join(',')})`,
+        .prepare<{ uid: number; username: string; avatar: number; avatar_auto: string; credits: number }>(
+          `SELECT uid,username,avatar,avatar_auto,credits FROM bbs_user WHERE uid IN (${uids.map(() => '?').join(',')})`,
         )
         .bind(...uids)
         .all();
@@ -1028,9 +1053,14 @@ export function threadRoutes(): Hono<ReadEnv> {
           username: u.username,
           avatar: Number(u.avatar),
           avatarAuto: avatarAutoOf(Number(u.avatar), u.avatar_auto),
+          credits: Number(u.credits) || 0,
         });
       }
     }
+    const hotBadgeMap = await ensureUsersTopBadges(
+      db,
+      uids.map((uid) => ({ uid, credits: usersMap.get(uid)?.credits ?? 0 })),
+    );
     const toItem = (pidV: number, uid: number, createDate: number, messageFmt: string): PostReplyItem => {
       const u = usersMap.get(uid);
       return {
@@ -1039,6 +1069,7 @@ export function threadRoutes(): Hono<ReadEnv> {
         username: u?.username ?? '',
         avatar: u?.avatar ?? 0,
         ...(u?.avatarAuto ? { avatar_auto: u.avatarAuto } : {}),
+        ...(hotBadgeMap.get(uid) ? { badge: hotBadgeMap.get(uid) } : {}),
         createDate,
         messageFmt,
       };

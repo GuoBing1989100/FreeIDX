@@ -73,7 +73,7 @@ export function adminPointRoutes(): Hono<ReadEnv> {
     const cnt = await db.prepare<{ c: number }>(`SELECT COUNT(*) AS c FROM bbs_user${whereSql}`).bind(...params).first<{ c: number }>();
     const total = Number(cnt?.c ?? 0);
     const rows = await db
-      .prepare<Record<string, unknown>>(`SELECT ${USER_ADMIN_LIST_COLS} FROM bbs_user${whereSql} ORDER BY uid DESC LIMIT ? OFFSET ?`)
+      .prepare<Record<string, unknown>>(`SELECT ${USER_ADMIN_LIST_COLS}, golds FROM bbs_user${whereSql} ORDER BY uid DESC LIMIT ? OFFSET ?`)
       .bind(...params, size, (page - 1) * size)
       .all();
     return ok(c, 'ok', { data: { total, page, size, totalPage: totalPageOf(total, size), list: rows.results } });

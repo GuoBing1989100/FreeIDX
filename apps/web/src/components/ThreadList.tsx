@@ -12,6 +12,7 @@ import { Link, useNavigate } from 'react-router';
 import { CONTENT_LANG_NATIVE_NAMES, type ContentLang, type ForumNode, type ThreadListItem } from '@freeidx/shared';
 import { fmtDate, threadThumbSrc } from '../lib/api';
 import { Avatar } from './Avatar';
+import { UserBadge } from './Badge';
 import { Icon } from './icons';
 import { VBadge } from './VBadge';
 import { Pill, TagBadge, cx } from './ui';
@@ -368,6 +369,7 @@ export function ThreadList(props: {
                   <Link className="transition-colors hover:text-brand" to={`/user/${th.uid}`}>
                     {th.username}
                   </Link>
+                  <UserBadge badge={th.badge} size="xs" />
                   <span className="truncate">{fmtDate(th.createDate)}</span>
                   {(light.threadForumName || th.top === 3) && (
                     <Link className="shrink-0 transition-colors hover:text-brand" to={`/forum/${th.fid}`}>
@@ -433,6 +435,7 @@ export function ThreadList(props: {
                   <Link className="shrink-0 transition-colors hover:text-brand" to={`/user/${th.uid}`}>
                     {th.username}
                   </Link>
+                  <UserBadge badge={th.badge} size="xs" />
                   {light.threadLastReply && th.lastuid > 0 && (
                     <span className="min-w-0 truncate">
                       {t('reply_at')} {th.lastusername} · {fmtDate(th.lastDate)}
@@ -480,6 +483,7 @@ export function ThreadList(props: {
                 <Link className="shrink-0 transition-colors hover:text-brand" to={`/user/${th.uid}`}>
                   {th.username}
                 </Link>
+                <UserBadge badge={th.badge} size="xs" />
                 <span className="shrink-0">{fmtDate(th.createDate)}</span>
                 {light.threadLastReply && th.lastuid > 0 && (
                   <span className="flex min-w-0 items-center gap-1">

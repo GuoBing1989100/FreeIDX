@@ -6,10 +6,11 @@
  */
 import { Fragment, useEffect, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import type { ForumNode } from '@freeidx/shared';
+import type { BadgeProgress, BadgeView, ForumNode } from '@freeidx/shared';
 import { Icon, type IconName } from './icons';
 import { Avatar } from './Avatar';
 import { Skeleton } from './Skeleton';
+import { UserBadge } from './Badge';
 import { useForumName, useT } from '../lib/i18n';
 import { useAuthModal } from '../store/authModal';
 import { useAuth } from '../store/auth';
@@ -643,13 +644,17 @@ export function TitleBadge({ text, className = '' }: { text?: string; className?
 }
 
 export function UserSideCard(props: {
-  me: { uid: number; username: string; avatar: number; gid: number; threads: number; posts: number; credits: number; golds: number; following: number; followers: number; title?: string };
+  me: { uid: number; username: string; avatar: number; gid: number; threads: number; posts: number; credits: number; golds: number; following: number; followers: number; title?: string; badges?: BadgeView[]; topBadge?: BadgeView | null; badgeProgress?: BadgeProgress };
   groupName: string;
   progress: number;
 }) {
   const { me } = props;
   const pct = Math.max(0, Math.min(100, props.progress));
   const t = useT();
+  // 经验→下一档徽章进度（bootstrap me 下发；无徽章进度时回退旧的用户组进度条）
+  const bp = me.badgeProgress;
+  const expPct = bp?.next ? Math.max(2, Math.min(100, Math.round((bp.currentExp / bp.next.needExp) * 100))) : 100;
+  const barColor = me.topBadge?.color || '#409EFF';
   return (
     <section className="zh-card mb-4 overflow-hidden">
       {/* .index-siteInfo-bg：80px 背景图（bg-0.webp，cover/center） */}
@@ -669,12 +674,15 @@ export function UserSideCard(props: {
             </span>
           )}
           <TitleBadge text={me.title} className="mt-1" />
-          {/* 等级行：iconpark v{gid} 精灵图简化为蓝字 v{gid} 徽章 */}
-          <div className="mt-1.5 flex items-center gap-1 text-xs">
-            <span className="font-semibold text-ink-soft">{t('level_label')}</span>
-            <span className="rounded bg-[rgba(41,151,247,0.1)] px-1.5 py-0.5 text-[11px] font-medium leading-none text-brand">
-              v{me.gid}
-            </span>
+          {/* 徽章行：当前最高档徽章显眼展示；无徽章时回退 v{gid} 组号（gid 是权限组，非经验等级） */}
+          <div className="mt-1.5 flex min-h-[22px] items-center justify-center gap-1.5">
+            {me.topBadge ? (
+              <UserBadge badge={me.topBadge} size="md" showName />
+            ) : (
+              <span className="rounded bg-[rgba(41,151,247,0.1)] px-1.5 py-0.5 text-[11px] font-medium leading-none text-brand">
+                v{me.gid}
+              </span>
+            )}
           </div>
           {/* 金币 / 积分两格：手机端首页此前看不到金币数值，桌面端一并补齐，两端一致 */}
           <div className="mt-2 grid w-full grid-cols-2 gap-1.5">
@@ -689,8 +697,27 @@ export function UserSideCard(props: {
               <b className="text-[13px] font-semibold tabular-nums text-foreground">{me.credits ?? 0}</b>
             </div>
           </div>
-          <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-[#e9ecef]">
-            <div className="zh-progress-bar h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
+          {/* 经验成长进度：当前经验 + 距下一档徽章差值；满级显示已满级 */}
+          <div className="mt-2 w-full">
+            <div className="mb-1 flex items-center justify-between gap-1 text-[11px] text-muted-foreground">
+              <span className="tabular-nums">
+                {t('credits_label')} {me.credits ?? 0}
+              </span>
+              {bp?.next ? (
+                <span className="flex min-w-0 items-center gap-1">
+                  <UserBadge badge={{ ...bp.next, source: 'exp', obtainDate: 0 }} size="xs" />
+                  <span className="truncate">{t('badge_next_hint', { n: bp.needExp, name: bp.next.name })}</span>
+                </span>
+              ) : (
+                <span>{t('badge_max_level')}</span>
+              )}
+            </div>
+            <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#e9ecef]">
+              <div
+                className="zh-progress-bar h-full rounded-full bg-brand"
+                style={{ width: `${bp ? expPct : pct}%`, backgroundColor: bp ? barColor : undefined }}
+              />
+            </div>
           </div>
           {/* 四格统计：主题/帖子/关注/粉丝 */}
           <div className="mt-3 grid w-full grid-cols-4 gap-1.5">

@@ -312,7 +312,7 @@ function UsersTab() {
           />
           <Button onClick={search}>{t('search', '搜索')}</Button>
         </div>
-        <Table head={[t('admin_group_id', 'ID'), t('username', '用户名'), t('user_group', '用户组'), t('thread', '主题'), t('reply', '回复'), t('credits_label', '积分'), t('operation', '操作')]} minWidth="min-w-[760px]">
+        <Table head={[t('admin_group_id', 'ID'), t('username', '用户名'), t('user_group', '用户组'), t('thread', '主题'), t('reply', '回复'), t('credits_label', '经验'), t('golds_label', '金币'), t('operation', '操作')]} minWidth="min-w-[840px]">
           {rows.map((r) => (
             <tr key={r.uid}>
               <td className="tabular-nums">{r.uid}</td>
@@ -321,6 +321,7 @@ function UsersTab() {
               <td className="tabular-nums">{r.threads}</td>
               <td className="tabular-nums">{r.posts}</td>
               <td className="tabular-nums">{r.credits}</td>
+              <td className="tabular-nums">{r.golds ?? 0}</td>
               <td className="whitespace-nowrap">
                 <Button
                   size="sm"
