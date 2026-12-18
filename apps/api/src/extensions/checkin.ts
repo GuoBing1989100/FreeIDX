@@ -1,5 +1,5 @@
 /**
- * checkin 每日签到插件：用户每日签到领奖励——经验/金币/人民币（tt_credits 三币种）+ VIP 会员天数，
+ * checkin 每日签到插件：用户每日签到领奖励——经验/金币/狗币（tt_credits 三币种）+ VIP 会员天数，
  * 数值存 ext:checkin:config（后台「插件中心」可配，0=关闭该奖励），出厂 installed=1、enable=0。
  *  - 数据归插件独占（bbs_checkin 表 schema 归核心，见 migrations/0012_checkin.sql）；
  *    PK(uid, day) 幂等：重复签到 INSERT 冲突整批回滚，零副作用。
@@ -23,16 +23,16 @@ const CHECKIN_EXT_ID = 'checkin';
 /** 后台配置表单 schema：四个数值字段（ExtFieldType 无数字控件，text + 服务端 Number 解析），键名与 ext:checkin:config 一一对应（勿改名） */
 const CHECKIN_SCHEMA: ExtSchema = {
   brief: L(
-    '每日签到：用户每日签到领奖励，支持经验/金币/人民币/VIP 会员天数，数值可配，0=关闭该奖励。',
-    '每日簽到：使用者每日簽到領獎勵，支援經驗/金幣/人民幣/VIP 會員天數，數值可配，0=關閉該獎勵。',
-    'Daily check-in: users sign in each day for rewards — experience/gold/RMB/VIP membership days; amounts configurable, 0 disables a reward.',
-    'Ежедневный чек-ин: пользователи получают награды за ежедневный вход — опыт/золото/юани/дни VIP; значения настраиваются, 0 отключает награду.',
-    'เช็คอินรายวัน: ผู้ใช้เช็คอินทุกวันเพื่อรับรางวัล — ประสบการณ์/เหรียญ/หยวน/วันสมาชิก VIP ตั้งค่าได้ 0=ไม่มีรางวัลนั้น',
-    'Täglicher Check-in: Nutzer erhalten tägliche Anmeldeprämien — Erfahrung/Gold/RMB/VIP-Mitgliedschaftstage; Werte konfigurierbar, 0 deaktiviert die Prämie.',
-    '毎日チェックイン：毎日のサインインで報酬を獲得——経験値/ゴールド/人民元/VIP 会員日数。数値は設定可能、0 で報酬オフ。',
-    '매일 체크인: 사용자가 매일 서명하여 보상을 받습니다 — 경험치/골드/위안화/VIP 멤버십 일수, 값은 설정 가능, 0=해당 보상 비활성화.',
-    'Registro diario: los usuarios inician sesión cada día para recibir recompensas — experiencia/oro/RMB/días de membresía VIP; valores configurables, 0 desactiva la recompensa.',
-    'Check-in quotidien : les utilisateurs se connectent chaque jour pour recevoir des récompenses — expérience/or/RMB/jours d’adhésion VIP ; valeurs configurables, 0 désactive la récompense.',
+    '每日签到：用户每日签到领奖励，支持经验/金币/狗币/VIP 会员天数，数值可配，0=关闭该奖励。',
+    '每日簽到：使用者每日簽到領獎勵，支援經驗/金幣/狗幣/VIP 會員天數，數值可配，0=關閉該獎勵。',
+    'Daily check-in: users sign in each day for rewards — experience/gold/Dog Coin/VIP membership days; amounts configurable, 0 disables a reward.',
+    'Ежедневный чек-ин: пользователи получают награды за ежедневный вход — опыт/золото/Dog Coin/дни VIP; значения настраиваются, 0 отключает награду.',
+    'เช็คอินรายวัน: ผู้ใช้เช็คอินทุกวันเพื่อรับรางวัล — ประสบการณ์/เหรียญ/Dog Coin/วันสมาชิก VIP ตั้งค่าได้ 0=ไม่มีรางวัลนั้น',
+    'Täglicher Check-in: Nutzer erhalten tägliche Anmeldeprämien — Erfahrung/Gold/Dog Coin/VIP-Mitgliedschaftstage; Werte konfigurierbar, 0 deaktiviert die Prämie.',
+    '毎日チェックイン：毎日のサインインで報酬を獲得——経験値/ゴールド/Dog Coin/VIP 会員日数。数値は設定可能、0 で報酬オフ。',
+    '매일 체크인: 사용자가 매일 서명하여 보상을 받습니다 — 경험치/골드/Dog Coin/VIP 멤버십 일수, 값은 설정 가능, 0=해당 보상 비활성화.',
+    'Registro diario: los usuarios inician sesión cada día para recibir recompensas — experiencia/oro/Dog Coin/días de membresía VIP; valores configurables, 0 desactiva la recompensa.',
+    'Check-in quotidien : les utilisateurs se connectent chaque jour pour recevoir des récompenses — expérience/or/Dog Coin/jours d’adhésion VIP ; valeurs configurables, 0 désactive la récompense.',
   ),
   intro: L(
     '启用后首页右侧栏出现「每日签到」卡片。下方奖励数值全部可选，0 表示不发放；签到按天幂等，重复点击不会重复发放。VIP 天数从 max(当前到期时间, 现在) 起算，未过期会员自动叠加。',
@@ -86,19 +86,19 @@ const CHECKIN_SCHEMA: ExtSchema = {
     {
       key: 'rmb',
       type: 'text',
-      label: L('人民币奖励（分）', '人民幣獎勵（分）', 'RMB reward (cents)', 'Награда в юанях (центы)', 'รางวัลหยวน (หน่วยเซ็นต์)', 'RMB-Prämie (Cent)', '人民元報酬（分）', '위안화 보상(센트)', 'Recompensa en RMB (céntimos)', 'Récompense en RMB (centimes)'),
+      label: L('狗币奖励（分）', '狗幣獎勵（分）', 'Dog Coin reward (cents)', 'Награда в Dog Coin (центы)', 'รางวัล Dog Coin (หน่วยเซ็นต์)', 'Dog Coin-Prämie (Cent)', 'Dog Coin 報酬（分）', 'Dog Coin 보상(센트)', 'Recompensa en Dog Coin (céntimos)', 'Récompense en Dog Coin (centimes)'),
       placeholder: L('如 100，0=不发放', '如 100，0=不發放', 'e.g. 100; 0 = none', 'напр. 100; 0 = не выдавать', 'เช่น 100, 0=ไม่มอบ', 'z. B. 100; 0 = keine', '例: 100、0=不支給', '예: 100, 0=미지급', 'p. ej. 100; 0 = nada', 'ex. 100 ; 0 = aucun'),
       help: L(
-        '每次签到发放的人民币，最小单位为分（bbs_user.rmbs），无流水账本。',
-        '每次簽到發放的人民幣，最小單位為分（bbs_user.rmbs），無流水帳本。',
-        'RMB granted per check-in, smallest unit is the cent (bbs_user.rmbs), no ledger.',
-        'Юани за каждый чек-ин, минимальная единица — цент (bbs_user.rmbs), без журнала операций.',
-        'เงินหยวนที่มอบต่อการเช็คอิน หน่วยเล็กสุดคือเซ็นต์ (bbs_user.rmbs) ไม่มีบันทึกธุรกรรม',
-        'RMB pro Check-in, kleinste Einheit ist der Cent (bbs_user.rmbs), ohne Kontobuchungen.',
-        'チェックインごとに付与される人民元。最小単位は分（bbs_user.rmbs）。台帳記録はありません。',
-        '체크인마다 지급되는 위안화로 최소 단위는 센트(bbs_user.rmbs)이며 거래 원장 기록이 없습니다.',
-        'RMB otorgado por registro, la unidad mínima es el céntimo (bbs_user.rmbs), sin libro contable.',
-        'RMB accordé par check-in, l’unité minimale est le centime (bbs_user.rmbs), sans journal des opérations.',
+        '每次签到发放的狗币，最小单位为分（bbs_user.rmbs），无流水账本。',
+        '每次簽到發放的狗幣，最小單位為分（bbs_user.rmbs），無流水帳本。',
+        'Dog Coin granted per check-in, smallest unit is the cent (bbs_user.rmbs), no ledger.',
+        'Dog Coin за каждый чек-ин, минимальная единица — цент (bbs_user.rmbs), без журнала операций.',
+        'Dog Coin ที่มอบต่อการเช็คอิน หน่วยเล็กสุดคือเซ็นต์ (bbs_user.rmbs) ไม่มีบันทึกธุรกรรม',
+        'Dog Coin pro Check-in, kleinste Einheit ist der Cent (bbs_user.rmbs), ohne Kontobuchungen.',
+        'チェックインごとに付与される Dog Coin。最小単位は分（bbs_user.rmbs）。台帳記録はありません。',
+        '체크인마다 지급되는 Dog Coin로 최소 단위는 센트(bbs_user.rmbs)이며 거래 원장 기록이 없습니다.',
+        'Dog Coin otorgado por registro, la unidad mínima es el céntimo (bbs_user.rmbs), sin libro contable.',
+        'Dog Coin accordé par check-in, l’unité minimale est le centime (bbs_user.rmbs), sans journal des opérations.',
       ),
     },
     {

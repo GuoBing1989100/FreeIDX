@@ -15,10 +15,11 @@ import { useAuthModal } from '../../../store/authModal';
 import { useT } from '../../../lib/i18n';
 import { Breadcrumb, Button, Card, cx } from '../../../components/ui';
 import { Icon } from '../../../components/icons';
+import { displayCurrency } from '../../../lib/currency';
 
 /** 分 → 元（2 位小数），币种以 ISO 代码展示（与后台订单口径一致） */
-function priceOf(cents: number, currency: string): string {
-  return `${(cents / 100).toFixed(2)} ${currency}`;
+function priceOf(cents: number, currency: string, dogLabel: string): string {
+  return `${(cents / 100).toFixed(2)} ${displayCurrency(currency, dogLabel)}`;
 }
 
 /** 通道显示名：已知 id 走词条（静态映射，i18n 门禁可见），未知 id 透出原始标识 */
@@ -127,7 +128,7 @@ export function VipPage() {
                   <Icon name="gem" className="size-5 text-brand" />
                   <p className="font-bold">{plan.name}</p>
                 </div>
-                <p className="mt-3 text-2xl font-bold tabular-nums">{priceOf(plan.price_cents, plan.currency)}</p>
+                <p className="mt-3 text-2xl font-bold tabular-nums">{priceOf(plan.price_cents, plan.currency, t('credits_rmb'))}</p>
                 <p className="mt-1 text-sm text-muted-foreground">{t('vip_plan_days', { days: plan.duration_days })}</p>
                 {credits > 0 && (
                   <p className="mt-1 text-sm text-muted-foreground">{t('vip_plan_credits_perk', { n: credits })}</p>

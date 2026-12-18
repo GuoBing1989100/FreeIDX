@@ -15,10 +15,11 @@ import { useAuth } from '../../../store/auth';
 import { useAuthModal } from '../../../store/authModal';
 import { useT } from '../../../lib/i18n';
 import { Alert, Breadcrumb, Button, Card, inputCls } from '../../../components/ui';
+import { displayCurrency } from '../../../lib/currency';
 
 /** 分 → 元（2 位小数）+ 币种 ISO 代码 */
-function priceOf(cents: number, currency: string): string {
-  return `${(cents / 100).toFixed(2)} ${currency}`;
+function priceOf(cents: number, currency: string, dogLabel: string): string {
+  return `${(cents / 100).toFixed(2)} ${displayCurrency(currency, dogLabel)}`;
 }
 
 export function OrderPage() {
@@ -138,7 +139,7 @@ export function OrderPage() {
               </div>
               <div className="flex justify-between gap-4 border-b border-border/60 pb-2">
                 <dt className="text-muted-foreground">{t('order_amount_label')}</dt>
-                <dd className="font-bold tabular-nums">{priceOf(order.amount_cents, order.currency)}</dd>
+                <dd className="font-bold tabular-nums">{priceOf(order.amount_cents, order.currency, t('credits_rmb'))}</dd>
               </div>
               <div className="flex justify-between gap-4 border-b border-border/60 pb-2">
                 <dt className="text-muted-foreground">{t('order_status_label')}</dt>

@@ -98,7 +98,7 @@ export function OrderAdminPage() {
         }
         footer={<AdminCursorPager page={page} hasPrev={page > 1} hasNext={hasNext} onPrev={() => goto(status, page - 1)} onNext={() => goto(status, page + 1)} />}
       >
-        <Table head={[t('admin_order_no', '订单号'), 'UID', t('admin_plan_id', '计划 ID'), t('admin_amount_yuan', '金额(元)'), t('admin_currency', '币种'), t('admin_status', '状态'), t('admin_channel', '通道'), t('admin_order_time', '下单时间'), t('admin_pay_time', '支付时间'), t('admin_action', '操作')]} minWidth="min-w-[1040px]">
+        <Table head={[t('admin_order_no', '订单号'), 'UID', t('admin_plan_id', '计划 ID'), t('admin_amount_yuan', '金额(狗币)'), t('admin_currency', '币种'), t('admin_status', '状态'), t('admin_channel', '通道'), t('admin_order_time', '下单时间'), t('admin_pay_time', '支付时间'), t('admin_action', '操作')]} minWidth="min-w-[1040px]">
           {rows.map((o) => {
             const meta = STATUS_META[o.status] ?? { text: o.status, tone: 'secondary' as const };
             const canRefund = o.status === 'paid' || o.status === 'fulfilled';

@@ -251,7 +251,7 @@ function FeeSettingTab() {
               <Select value={type} onChange={(e) => setType(e.target.value as VFeeSetting['type'])} className="w-[200px]">
                 <option value="credits">{t('v_fee_credits', 'credits · 积分')}</option>
                 <option value="golds">{t('v_fee_golds', 'golds · 金币')}</option>
-                <option value="rmbs">{t('v_fee_rmbs', 'rmbs · 人民币')}</option>
+                <option value="rmbs">{t('v_fee_rmbs', 'rmbs · 狗币')}</option>
               </Select>
             </Field>
             <Field label={t('v_fee_count', '消耗积分数量')} hint={t('v_fee_count_hint', '单次申请加V认证消耗的数量；如不需要消耗积分请设置为 0')}>

@@ -110,13 +110,13 @@ export function RulesCard() {
             <Field label={t('point_rules_min_label', '兑换起步额（分）')} hint={t('point_rules_min_hint', '低于该金额的兑换请求直接拒绝')}>
               <Input type="number" min={0} value={vals.min ?? ''} onChange={(e) => set('min', e.target.value)} className="w-[120px]" />
             </Field>
-            <Field label={t('point_rules_exchange_n_label', '兑入比例（分/金币）')} hint={t('point_rules_exchange_n_hint', '人民币兑金币：每 1 金币消耗的分')}>
+            <Field label={t('point_rules_exchange_n_label', '兑入比例（分/金币）')} hint={t('point_rules_exchange_n_hint', '狗币兑金币：每 1 金币消耗的分')}>
               <Input type="number" min={1} value={vals.exchange_n ?? ''} onChange={(e) => set('exchange_n', e.target.value)} className="w-[120px]" />
             </Field>
-            <Field label={t('point_rules_exchange_c_label', '兑出比例（金币/分）')} hint={t('point_rules_exchange_c_hint', '金币兑人民币：每 1 分消耗的金币')}>
+            <Field label={t('point_rules_exchange_c_label', '兑出比例（金币/分）')} hint={t('point_rules_exchange_c_hint', '金币兑狗币：每 1 分消耗的金币')}>
               <Input type="number" min={1} value={vals.exchange_c ?? ''} onChange={(e) => set('exchange_c', e.target.value)} className="w-[120px]" />
             </Field>
-            <Field label={t('point_rules_convert_label', '开放金币→人民币')}>
+            <Field label={t('point_rules_convert_label', '开放金币→狗币')}>
               <Select value={vals.convert_exchange ?? '0'} onChange={(e) => set('convert_exchange', e.target.value)} className="w-[120px]">
                 <option value="0">{t('no_label')}</option>
                 <option value="1">{t('yes_label')}</option>
@@ -262,7 +262,7 @@ export function ToolsCard() {
     <Card title={t('point_tools_card', '维护工具')}>
       {sim.flash && <Alert tone={sim.flash.tone}>{sim.flash.text}</Alert>}
       {up.flash && <Alert tone={up.flash.tone}>{up.flash.text}</Alert>}
-      <Field label={t('point_simulate_label', '模拟购买（UID / TID）')} hint={t('point_simulate_hint', '为用户写入一条 0 元购买记录，解锁付费主题阅读权')}>
+      <Field label={t('point_simulate_label', '模拟购买（UID / TID）')} hint={t('point_simulate_hint', '为用户写入一条 0 狗币购买记录，解锁付费主题阅读权')}>
         <div className="flex items-center gap-2">
           <Input type="number" value={simUid} onChange={(e) => setSimUid(e.target.value)} className="w-[120px]" />
           <Input type="number" value={simTid} onChange={(e) => setSimTid(e.target.value)} className="w-[120px]" />

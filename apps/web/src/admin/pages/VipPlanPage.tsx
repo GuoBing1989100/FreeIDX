@@ -14,6 +14,7 @@ import { createVipPlan, deleteVipPlan, getGroups, getVipPlans, updateVipPlan } f
 import type { VipPlanInput, VipPlanRow } from '../types';
 import { useAdminT } from '../t';
 import { useGroupName } from '../../lib/i18n';
+import { displayCurrency } from '../../lib/currency';
 import { useBatchAction } from '../use-action';
 import { PAY_TABS } from '../tabs';
 import {
@@ -186,7 +187,7 @@ export function VipPlanPage() {
           </Button>
         }
       >
-        <Table head={[t('admin_group_id', 'ID'), t('vip_name_label', '名称'), t('vip_col_group', '关联组'), t('vip_col_days', '时长(天)'), t('vip_col_price', '价格(元)'), t('vip_col_gold_price', '金币价'), t('vip_col_currency', '币种'), t('card_col_status', '状态'), t('vip_col_sort', '排序'), t('operation', '操作')]} minWidth="min-w-[1040px]">
+        <Table head={[t('admin_group_id', 'ID'), t('vip_name_label', '名称'), t('vip_col_group', '关联组'), t('vip_col_days', '时长(天)'), t('vip_col_price', '价格(狗币)'), t('vip_col_gold_price', '金币价'), t('vip_col_currency', '币种'), t('card_col_status', '状态'), t('vip_col_sort', '排序'), t('operation', '操作')]} minWidth="min-w-[1040px]">
           {rows.map((r) => (
             <tr key={r.id}>
               <td className="tabular-nums">{r.id}</td>
@@ -195,7 +196,7 @@ export function VipPlanPage() {
               <td className="tabular-nums">{r.duration_days}</td>
               <td className="tabular-nums">{centsToYuan(r.price_cents)}</td>
               <td className="tabular-nums">{Number(r.gold_price ?? 0) > 0 ? r.gold_price : <span className="text-muted">—</span>}</td>
-              <td>{r.currency}</td>
+              <td>{displayCurrency(r.currency, t('credits_rmb'))}</td>
               <td>{r.enabled === 1 ? <Badge tone="success">{t('enable', '启用')}</Badge> : <Badge tone="secondary">{t('vip_status_disabled', '停用')}</Badge>}</td>
               <td className="tabular-nums">{r.sort}</td>
               <td className="whitespace-nowrap">
@@ -233,7 +234,7 @@ export function VipPlanPage() {
           <Field label={t('vip_days_label', '时长（天）')} htmlFor="plan-days">
             <Input id="plan-days" type="number" min={0} value={form.duration_days} onChange={(e) => setField('duration_days', e.target.value)} />
           </Field>
-          <Field label={t('vip_price_label', '价格（元）')} htmlFor="plan-price" hint={t('vip_price_hint', '按元输入，保存时换算为分（服务端存 price_cents）')}>
+          <Field label={t('vip_price_label', '价格（狗币）')} htmlFor="plan-price" hint={t('vip_price_hint', '按狗币输入，保存时换算为分（1 狗币=100 分，服务端存 price_cents）')}>
             <Input id="plan-price" type="number" min={0} step="0.01" value={form.price} onChange={(e) => setField('price', e.target.value)} />
           </Field>
           <Field label={t('vip_gold_price_label', '金币价（金币）')} htmlFor="plan-gold-price" hint={t('vip_gold_price_hint', '0 = 不支持金币购买；大于 0 时前台兑换中心可用金币直接购买该套餐')}>

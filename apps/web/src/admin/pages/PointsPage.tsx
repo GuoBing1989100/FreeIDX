@@ -210,7 +210,7 @@ function RegisterCreditsCard() {
           <Field label={t('credits_gold', '金币')} hint={t('point_register_golds_hint', '新用户注册即发放的金币数')}>
             <Input type="number" min={0} value={golds} onChange={(e) => setGolds(e.target.value)} className="w-[160px]" />
           </Field>
-          <Field label={t('point_register_rmbs_unit', '人民币(单位:分)')} hint={t('point_register_rmbs_hint', '新用户注册即发放的人民币（分），100 = ¥1')}>
+          <Field label={t('point_register_rmbs_unit', '狗币(单位:分)')} hint={t('point_register_rmbs_hint', '新用户注册即发放的狗币（分），100 分 = 1 狗币')}>
             <Input type="number" min={0} value={rmbs} onChange={(e) => setRmbs(e.target.value)} className="w-[160px]" />
           </Field>
           <div className="mt-3">

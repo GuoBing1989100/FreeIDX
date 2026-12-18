@@ -43,7 +43,9 @@
     "paypal",
     "alipay",
     "recaptcha",
-    "fallback"
+    "fallback",
+    "dog",
+    "coin"
   ],
   "cognates": {
     "_comment": "与英语同形的该语言正字（非漏翻）。按语言登记，判定时整值实词全部命中才放行。",
