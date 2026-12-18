@@ -30,6 +30,7 @@ import {
   CREDIT_RULE_DEFAULTS,
   CREDIT_RULE_KEYS,
   loadCreditsRules,
+  roundExp,
   upgradeGroupByCredits,
   type CreditsRules,
 } from '../../core/points';
@@ -149,9 +150,10 @@ export function adminPointRoutes(): Hono<ReadEnv> {
     const out: CreditsRules = {};
     // 3×6 规则矩阵：逐键取整并限幅（±99999999，防注入与溢出）
     for (const k of CREDIT_RULE_KEYS) {
-      const n = Math.trunc(Number(b[k] ?? 0));
-      if (!Number.isFinite(n) || Math.abs(n) > 99_999_999) throw new AppError(Code.VALIDATION_ERROR, t('admin.ruleInvalid', { k }));
-      out[k] = n;
+      const raw = Number(b[k] ?? 0);
+      if (!Number.isFinite(raw) || Math.abs(raw) > 99_999_999) throw new AppError(Code.VALIDATION_ERROR, t('admin.ruleInvalid', { k }));
+      // 经验列允许一位小数（0.2/0.5）；金币/狗币保持整数
+      out[k] = k.endsWith('_exp') ? roundExp(raw) : Math.trunc(raw);
     }
     const limit = Math.trunc(Number(b.limit ?? 0));
     const min = Math.trunc(Number(b.min ?? 0));

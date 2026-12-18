@@ -32,6 +32,13 @@ const REASON_KEYS = [
   'transfer_out', 'transfer_in', 'digest', 'checkin', 'v_apply',
 ] as const;
 const asInt = (v: string): number | null => (/^-?\d+$/.test(v.trim()) ? Number(v.trim()) : null);
+/** 经验奖励允许一位小数（0.2/0.5）；空串/非法/负数返回 null */
+const asDecimal = (v: string): number | null => {
+  const s = v.trim();
+  if (!/^\d+(\.\d)?$/.test(s)) return null;
+  const n = Number(s);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 10) / 10 : null;
+};
 
 /** setSearchParams 的对象写法不接受 undefined（RR v7 类型收紧），统一走 URLSearchParams 增删 */
 function useSetQuery(): [URLSearchParams, (patch: Record<string, string | undefined>) => void] {
@@ -70,6 +77,10 @@ function SettingTab() {
   const [thread, setThread] = useState('');
   const [reply, setReply] = useState('');
   const [daily, setDaily] = useState('');
+  /* 回帖奖励防刷：每日次数上限 / 同帖仅首次 / 最小有效字数 */
+  const [replyDaily, setReplyDaily] = useState('');
+  const [replyFirst, setReplyFirst] = useState('0');
+  const [replyMinChars, setReplyMinChars] = useState('');
   /* 精华有效期（天）：一级 / 二级 / 三级，0 = 该档不过期 */
   const [dig1, setDig1] = useState('');
   const [dig2, setDig2] = useState('');
@@ -80,6 +91,9 @@ function SettingTab() {
     setThread(String(Number(s.credit_thread ?? 0)));
     setReply(String(Number(s.credit_reply ?? 0)));
     setDaily(String(Number(s.credit_daily_first ?? 0)));
+    setReplyDaily(String(Number(s.reply_daily_limit ?? 0)));
+    setReplyFirst(String(Number(s.reply_first_per_thread ?? 0) === 1 ? 1 : 0));
+    setReplyMinChars(String(Number(s.reply_min_chars ?? 0)));
     setDig1(String(Number(s.digest_days_1 ?? 30)));
     setDig2(String(Number(s.digest_days_2 ?? 15)));
     setDig3(String(Number(s.digest_days_3 ?? 7)));
@@ -91,6 +105,9 @@ function SettingTab() {
         credit_thread: Number(thread),
         credit_reply: Number(reply),
         credit_daily_first: Number(daily),
+        reply_daily_limit: Number(replyDaily),
+        reply_first_per_thread: Number(replyFirst) === 1 ? 1 : 0,
+        reply_min_chars: Number(replyMinChars),
         digest_days_1: Number(dig1),
         digest_days_2: Number(dig2),
         digest_days_3: Number(dig3),
@@ -99,13 +116,24 @@ function SettingTab() {
   );
 
   const submit = () => {
+    // 经验奖励三项允许一位小数（0.2/0.5）
     for (const [key, v] of [
       ['point_reward_thread', thread],
       ['point_reward_reply', reply],
       ['point_reward_daily', daily],
+    ] as const) {
+      if (asDecimal(v) === null) {
+        save.setFlash({ tone: 'warn', text: t('point_reward_invalid_decimal', '{label}需为非负数字（最多一位小数）', { label: t(key) }) });
+        return;
+      }
+    }
+    // 其余为非负整数（精华天数、回帖防刷阈值）
+    for (const [key, v] of [
       ['digest_days_label', dig1],
       ['digest_days_label', dig2],
       ['digest_days_label', dig3],
+      ['point_reply_daily_limit', replyDaily],
+      ['point_reply_min_chars', replyMinChars],
     ] as const) {
       const n = asInt(v);
       if (n === null || n < 0) {
@@ -125,15 +153,33 @@ function SettingTab() {
           <p className="py-6 text-center text-sm text-muted">{t('loading')}</p>
         ) : (
           <>
-            <Field label={t('point_reward_thread', '发帖奖励')} hint={t('point_reward_thread_hint', '每发布一个主题发放的积分，0 = 关闭')}>
-              <Input type="number" min={0} value={thread} onChange={(e) => setThread(e.target.value)} className="w-[160px]" />
+            <Field label={t('point_reward_thread', '发帖奖励')} hint={t('point_reward_thread_hint', '每发布一个主题发放的经验积分，支持 0.2/0.5 一位小数，0 = 关闭')}>
+              <Input type="number" min={0} step="0.1" value={thread} onChange={(e) => setThread(e.target.value)} className="w-[160px]" />
             </Field>
-            <Field label={t('point_reward_reply', '回帖奖励')} hint={t('point_reward_reply_hint', '每发布一个回复发放的积分，0 = 关闭')}>
-              <Input type="number" min={0} value={reply} onChange={(e) => setReply(e.target.value)} className="w-[160px]" />
+            <Field label={t('point_reward_reply', '回帖奖励')} hint={t('point_reward_reply_hint', '每发布一个回复发放的经验积分，支持 0.2/0.5 一位小数，0 = 关闭')}>
+              <Input type="number" min={0} step="0.1" value={reply} onChange={(e) => setReply(e.target.value)} className="w-[160px]" />
             </Field>
-            <Field label={t('point_reward_daily', '每日首帖奖励')} hint={t('point_reward_daily_hint', '每天第一个主题额外发放的积分，0 = 关闭')}>
-              <Input type="number" min={0} value={daily} onChange={(e) => setDaily(e.target.value)} className="w-[160px]" />
+            <Field label={t('point_reward_daily', '每日首帖奖励')} hint={t('point_reward_daily_hint', '每天第一个主题额外发放的经验积分，支持 0.2/0.5 一位小数，0 = 关闭')}>
+              <Input type="number" min={0} step="0.1" value={daily} onChange={(e) => setDaily(e.target.value)} className="w-[160px]" />
             </Field>
+            <div className="mt-4 border-t border-zh-line pt-3">
+              <div className="mb-2 text-sm font-semibold text-foreground">{t('point_reply_guard_title', '回帖奖励防刷')}</div>
+              <p className="mb-2 text-xs text-muted">{t('point_reply_guard_hint', '仅跳过回帖奖励发放，不阻止正常回帖；数值 0 表示关闭该项。')}</p>
+              <div className="flex flex-wrap gap-3">
+                <Field label={t('point_reply_daily_limit', '每日奖励次数上限')} hint={t('point_reply_daily_limit_hint', '每人每天前 N 次回帖发奖，超出后回帖不再发奖；0 = 不限')}>
+                  <Input type="number" min={0} step={1} value={replyDaily} onChange={(e) => setReplyDaily(e.target.value)} className="w-[140px]" />
+                </Field>
+                <Field label={t('point_reply_first_per_thread', '同帖仅首次回复发奖')} hint={t('point_reply_first_per_thread_hint', '同一用户在同一帖子只在首次回复时发奖')}>
+                  <Select value={replyFirst} onChange={(e) => setReplyFirst(e.target.value)} className="w-[140px]">
+                    <option value="0">{t('no_label', '否')}</option>
+                    <option value="1">{t('yes_label', '是')}</option>
+                  </Select>
+                </Field>
+                <Field label={t('point_reply_min_chars', '最小有效字数')} hint={t('point_reply_min_chars_hint', '回复去空白后少于该字数不发奖；0 = 不过滤')}>
+                  <Input type="number" min={0} step={1} value={replyMinChars} onChange={(e) => setReplyMinChars(e.target.value)} className="w-[140px]" />
+                </Field>
+              </div>
+            </div>
             <div className="mt-4 border-t border-zh-line pt-3">
               <div className="mb-2 text-sm font-semibold text-foreground">{t('digest_days_title', '精华有效期（天）')}</div>
               <p className="mb-2 text-xs text-muted">

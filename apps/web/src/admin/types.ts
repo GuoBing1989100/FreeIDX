@@ -491,10 +491,14 @@ export interface AdminSettingInput {
   lang?: string;
   /** 后台界面语言（与前台站点 lang 相互独立；缺省回落 lang） */
   admin_lang?: string;
-  /** 积分奖励三键（「积分」后台页；0=关闭，grantForPost 消费） */
+  /** 积分奖励三键（「积分」后台页；0=关闭，grantForPost 消费；经验支持一位小数 0.2/0.5） */
   credit_thread?: number;
   credit_reply?: number;
   credit_daily_first?: number;
+  /** 回帖奖励防刷：每日奖励次数上限（0=不限）/ 同帖仅首次回复发奖（1=开）/ 最小有效字数（0=不过滤） */
+  reply_daily_limit?: number;
+  reply_first_per_thread?: number;
+  reply_min_chars?: number;
   /** 精华有效期（天）：一级/二级/三级，0=该档不过期（设精华写 digest_until，cron 到期自动取消） */
   digest_days_1?: number;
   digest_days_2?: number;

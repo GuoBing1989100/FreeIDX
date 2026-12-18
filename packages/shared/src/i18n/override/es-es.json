@@ -1177,12 +1177,12 @@
     "point_register_saved_tip": "Guardado. Los nuevos usuarios recibirán estos valores al registrarse.",
     "point_reward_card": "Otorgamiento de recompensas",
     "point_reward_daily": "Recompensa por primer tema diario",
-    "point_reward_daily_hint": "Créditos adicionales para el primer tema de cada día; 0 = desactivado",
+    "point_reward_daily_hint": "Experiencia extra por el primer tema del día; admite un decimal (p. ej. 0.2/0.5), 0 = desactivado",
     "point_reward_invalid": "{label} debe ser un entero no negativo",
     "point_reward_reply": "Recompensa por respuesta",
-    "point_reward_reply_hint": "Créditos otorgados por cada respuesta publicada; 0 = desactivado",
+    "point_reward_reply_hint": "Puntos de experiencia por respuesta; admite un decimal (p. ej. 0.2/0.5), 0 = desactivado",
     "point_reward_thread": "Recompensa por tema",
-    "point_reward_thread_hint": "Créditos otorgados por cada tema publicado; 0 = desactivado",
+    "point_reward_thread_hint": "Puntos de experiencia por tema nuevo; admite un decimal (p. ej. 0.2/0.5), 0 = desactivado",
     "point_save_setting": "Guardar ajustes",
     "point_saved_tip": "Guardado. El siguiente tema/respuesta usará los nuevos valores.",
     "point_search_uid": "Buscar por UID (exacto)",
@@ -1517,6 +1517,15 @@
     "vip_col_gold_price": "Precio en oro",
     "vip_gold_price_label": "Precio en oro (oro)",
     "vip_gold_price_hint": "0 = compra con oro desactivada; mayor que 0 permite la compra en el centro de canje.",
-    "vip_gold_price_invalid": "El precio en oro debe ser un entero de 0 a 1.000.000 (0 = desactivado)."
+    "vip_gold_price_invalid": "El precio en oro debe ser un entero de 0 a 1.000.000 (0 = desactivado).",
+    "point_reply_guard_title": "Antiabuso de recompensas por respuesta",
+    "point_reply_guard_hint": "Solo omite la entrega de recompensas; las respuestas normales siguen permitidas. 0 = desactivado.",
+    "point_reply_daily_limit": "Límite diario de respuestas con recompensa",
+    "point_reply_daily_limit_hint": "Solo las primeras N respuestas por usuario y día ganan recompensa; las demás no. 0 = ilimitado",
+    "point_reply_first_per_thread": "Solo primera respuesta por tema",
+    "point_reply_first_per_thread_hint": "Un usuario solo gana recompensa en su primera respuesta de un tema",
+    "point_reply_min_chars": "Mínimo de caracteres válidos",
+    "point_reply_min_chars_hint": "Las respuestas más cortas (sin espacios) no ganan recompensa; 0 = sin filtro",
+    "point_reward_invalid_decimal": "{label} debe ser un número no negativo (máximo un decimal)"
   }
 }

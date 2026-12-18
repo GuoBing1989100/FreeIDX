@@ -196,4 +196,41 @@ describe('站点设置后台（T3-4 DoD）', () => {
     expect((await jsonOf(res)).code).toBe(Code.OK);
     expect([...r2.store.keys()]).toEqual(['site/favicon.png']);
   });
+
+  it('PUT 积分经验小数：credit_reply=0.2 归一化为一位小数落库', async () => {
+    const { env, calls } = makeEnv(rules());
+    const res = await app.request(
+      '/api/admin/setting',
+      { method: 'PUT', headers: { cookie: `admin_at=${await token()}; csrf=t`, 'content-type': 'application/json', 'x-csrf-token': 't' }, body: JSON.stringify({ credit_reply: 0.2 }) },
+      env as never,
+    );
+    expect((await jsonOf(res)).code).toBe(Code.OK);
+    const written = JSON.parse(String(calls.find((c) => /REPLACE INTO bbs_kv/.test(c.sql))?.params[1])) as Record<string, unknown>;
+    expect(written.credit_reply).toBe(0.2);
+  });
+
+  it('PUT 回帖防刷三键：每日上限/同帖开关/最小字数按 INT/BOOL 归一化', async () => {
+    const { env, calls } = makeEnv(rules());
+    const res = await app.request(
+      '/api/admin/setting',
+      { method: 'PUT', headers: { cookie: `admin_at=${await token()}; csrf=t`, 'content-type': 'application/json', 'x-csrf-token': 't' }, body: JSON.stringify({ reply_daily_limit: 3, reply_first_per_thread: 1, reply_min_chars: 5 }) },
+      env as never,
+    );
+    expect((await jsonOf(res)).code).toBe(Code.OK);
+    const written = JSON.parse(String(calls.find((c) => /REPLACE INTO bbs_kv/.test(c.sql))?.params[1])) as Record<string, unknown>;
+    expect(written.reply_daily_limit).toBe(3);
+    expect(written.reply_first_per_thread).toBe(1);
+    expect(written.reply_min_chars).toBe(5);
+  });
+
+  it('PUT 回帖防刷：每日上限负数 → VALIDATION_ERROR 且不写库', async () => {
+    const { env, calls } = makeEnv(rules());
+    const res = await app.request(
+      '/api/admin/setting',
+      { method: 'PUT', headers: { cookie: `admin_at=${await token()}; csrf=t`, 'content-type': 'application/json', 'x-csrf-token': 't' }, body: JSON.stringify({ reply_daily_limit: -1 }) },
+      env as never,
+    );
+    expect((await jsonOf(res)).code).toBe(Code.VALIDATION_ERROR);
+    expect(calls.some((c) => /REPLACE INTO bbs_kv/.test(c.sql))).toBe(false);
+  });
 });

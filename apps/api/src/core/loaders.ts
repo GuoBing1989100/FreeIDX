@@ -233,6 +233,11 @@ export async function loadSetting(cache: Cache, db: D1b): Promise<SiteSetting> {
       creditThread: Number(raw.credit_thread ?? 0),
       creditReply: Number(raw.credit_reply ?? 0),
       creditDailyFirst: Number(raw.credit_daily_first ?? 0),
+      /* 回帖奖励防刷（缺省全关/不限，向后兼容；0=不限/关/不过滤） */
+      replyDailyLimit: Number(raw.reply_daily_limit ?? 0) || 0,
+      replyFirstPerThread:
+        raw.reply_first_per_thread === 1 || raw.reply_first_per_thread === '1' || raw.reply_first_per_thread === true ? 1 : 0,
+      replyMinChars: Number(raw.reply_min_chars ?? 0) || 0,
       /* 精华有效期（天）：缺省 30/15/7；0 视为该档不设期限（写入 digest_until=0 → 永不过期） */
       digestDays1: Number(raw.digest_days_1 ?? 30),
       digestDays2: Number(raw.digest_days_2 ?? 15),

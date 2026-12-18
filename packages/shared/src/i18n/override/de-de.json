@@ -1177,12 +1177,12 @@
     "point_register_saved_tip": "Gespeichert. Neue Benutzer erhalten genau diese Beträge bei der Registrierung.",
     "point_reward_card": "Belohnungsvergabe",
     "point_reward_daily": "Belohnung für das erste Thema des Tages",
-    "point_reward_daily_hint": "Zusätzliche Punkte für das erste Thema jedes Tages; 0 = deaktiviert",
+    "point_reward_daily_hint": "Zusätzliche Erfahrung für das erste Thema des Tages; eine Nachkommastelle möglich (z. B. 0.2/0.5), 0 = aus",
     "point_reward_invalid": "{label} muss eine nicht negative ganze Zahl sein",
     "point_reward_reply": "Belohnung für Antworten",
-    "point_reward_reply_hint": "Punkte pro veröffentlichter Antwort; 0 = deaktiviert",
+    "point_reward_reply_hint": "Erfahrungspunkte pro Antwort; eine Nachkommastelle möglich (z. B. 0.2/0.5), 0 = aus",
     "point_reward_thread": "Belohnung für Themen",
-    "point_reward_thread_hint": "Punkte pro veröffentlichtem Thema; 0 = deaktiviert",
+    "point_reward_thread_hint": "Erfahrungspunkte pro neuem Thema; eine Nachkommastelle möglich (z. B. 0.2/0.5), 0 = aus",
     "point_save_setting": "Einstellungen speichern",
     "point_saved_tip": "Gespeichert. Für die nächsten Themen/Antworten gelten die neuen Werte.",
     "point_search_uid": "Genau nach UID suchen",
@@ -1517,6 +1517,15 @@
     "vip_col_gold_price": "Goldpreis",
     "vip_gold_price_label": "Goldpreis (Gold)",
     "vip_gold_price_hint": "0 = Goldkauf deaktiviert; >0 erlaubt den Kauf im Einlösezentrum.",
-    "vip_gold_price_invalid": "Der Goldpreis muss eine ganze Zahl von 0 bis 1.000.000 sein (0 = deaktiviert)."
+    "vip_gold_price_invalid": "Der Goldpreis muss eine ganze Zahl von 0 bis 1.000.000 sein (0 = deaktiviert).",
+    "point_reply_guard_title": "Schutz vor Antwort-Bonus-Missbrauch",
+    "point_reply_guard_hint": "Überspringt nur die Bonusvergabe; normale Antworten bleiben möglich. 0 = deaktiviert.",
+    "point_reply_daily_limit": "Tägliches Antwort-Bonuslimit",
+    "point_reply_daily_limit_hint": "Nur die ersten N Antworten pro Nutzer und Tag erhalten einen Bonus; danach keine. 0 = unbegrenzt",
+    "point_reply_first_per_thread": "Nur erste Antwort pro Thema",
+    "point_reply_first_per_thread_hint": "Ein Nutzer erhält nur bei seiner ersten Antwort in einem Thema einen Bonus",
+    "point_reply_min_chars": "Mindestanzahl gültiger Zeichen",
+    "point_reply_min_chars_hint": "Kürzere Antworten (Leerzeichen entfernt) erhalten keinen Bonus; 0 = kein Filter",
+    "point_reward_invalid_decimal": "{label} muss eine nichtnegative Zahl sein (max. eine Nachkommastelle)"
   }
 }

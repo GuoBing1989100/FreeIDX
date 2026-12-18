@@ -442,6 +442,12 @@ export interface SiteSetting {
   creditThread?: number;
   creditReply?: number;
   creditDailyFirst?: number;
+  /** 回帖奖励防刷：每人每日回帖奖励次数上限（0=不限，沿用 tt_credits.limit） */
+  replyDailyLimit?: number;
+  /** 回帖奖励防刷：同一用户在同一帖子仅首次回复发奖（0=关 1=开） */
+  replyFirstPerThread?: number;
+  /** 回帖奖励防刷：回帖最小有效字数（去空白，0=不过滤） */
+  replyMinChars?: number;
   /** 精华有效期（天，后台可配；缺省 30/15/7）：设精华时写入 digest_until，到期由 cron 自动取消 */
   digestDays1?: number;
   digestDays2?: number;

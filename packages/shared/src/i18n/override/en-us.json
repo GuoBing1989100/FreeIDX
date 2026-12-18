@@ -1177,12 +1177,12 @@
     "point_register_saved_tip": "Saved. New users will receive these on registration.",
     "point_reward_card": "Reward distribution",
     "point_reward_daily": "Daily first thread reward",
-    "point_reward_daily_hint": "Extra credits for the first thread each day, 0 = disabled",
+    "point_reward_daily_hint": "Extra experience for the first thread of the day; supports one decimal (e.g. 0.2/0.5), 0 = disabled",
     "point_reward_invalid": "{label} must be a non-negative integer",
     "point_reward_reply": "Reply reward",
-    "point_reward_reply_hint": "Credits awarded per reply, 0 = disabled",
+    "point_reward_reply_hint": "Experience points awarded per reply; supports one decimal (e.g. 0.2/0.5), 0 = disabled",
     "point_reward_thread": "Thread reward",
-    "point_reward_thread_hint": "Credits awarded per thread, 0 = disabled",
+    "point_reward_thread_hint": "Experience points awarded per new thread; supports one decimal (e.g. 0.2/0.5), 0 = disabled",
     "point_save_setting": "Save settings",
     "point_saved_tip": "Saved. New threads/replies will use the new values.",
     "point_search_uid": "Search by UID (exact)",
@@ -1517,6 +1517,15 @@
     "vip_col_gold_price": "Gold Price",
     "vip_gold_price_label": "Gold Price (Gold)",
     "vip_gold_price_hint": "0 = gold purchase disabled; >0 lets users buy this plan in the Redeem Center.",
-    "vip_gold_price_invalid": "Gold price must be an integer from 0 to 1,000,000 (0 = disabled)."
+    "vip_gold_price_invalid": "Gold price must be an integer from 0 to 1,000,000 (0 = disabled).",
+    "point_reply_guard_title": "Reply reward anti-abuse",
+    "point_reply_guard_hint": "Only skips reward granting; normal replies are still allowed. Set 0 to disable.",
+    "point_reply_daily_limit": "Daily reward reply limit",
+    "point_reply_daily_limit_hint": "Only the first N replies per user per day earn rewards; later replies earn none. 0 = unlimited",
+    "point_reply_first_per_thread": "First reply per thread only",
+    "point_reply_first_per_thread_hint": "A user earns a reward only on their first reply in a given thread",
+    "point_reply_min_chars": "Minimum valid characters",
+    "point_reply_min_chars_hint": "Replies shorter than this (whitespace stripped) earn no reward; 0 = no filter",
+    "point_reward_invalid_decimal": "{label} must be a non-negative number (at most one decimal place)"
   }
 }

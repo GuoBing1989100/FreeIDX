@@ -37,7 +37,7 @@ import { isEnabled, loadExtensionsState } from '../../core/extensions/registry';
 import { loadExtConfig } from '../../core/ext-store';
 import { QUICK_REPLY_EXT_ID, QUICK_REPLY_MANIFEST } from '../../extensions/legacy-extensions';
 import { LIGHT_EXT_ID, parseLightConfig } from '../../extensions/light';
-import { creditDeltaStmts, grantForPost, postCreditGate, upgradeGroupByCredits } from '../../core/points';
+import { creditDeltaStmts, dayNo, grantForPost, postCreditGate, upgradeGroupByCredits } from '../../core/points';
 import { NoticeType, noticeQuoteHtml, noticeReplyHtml, noticeSend } from '../../core/notice';
 import { banMessage } from '../../core/ban';
 import { associateAttachments } from '../attach/routes';
@@ -579,7 +579,31 @@ export async function createReplyCore(
   await deps.cache.del(`user:${viewer.uid}`);
   await associateAttachments({ db: deps.db, env: deps.env, uid: viewer.uid, tid, pid, isfirst: false, aids: attachAids, replyHideAids: draft.replyHideAids });
   await emit(core, 'post:created', { pid, tid, uid: viewer.uid, isfirst: 0 });
-  let gain = await grantForPost(core, { uid: viewer.uid, isfirst: 0, pid, ts });
+  /* 回帖奖励防刷（只跳过奖励发放，不阻止回帖入库）：
+     ① 最小有效字数（去空白）；② 同帖仅首次回复；③ 每人每日回帖奖励次数上限。
+     缺省全关/不限，向后兼容；与既有 reply_interval 频率闸、tt_credits.limit 每日上限叠加取严。 */
+  const replySetting = await loadSetting(deps.cache, deps.db);
+  let skipReplyReward = false;
+  const replyMinChars = Number(replySetting.replyMinChars ?? 0);
+  if (replyMinChars > 0 && message.replace(/\s/g, '').length < replyMinChars) {
+    skipReplyReward = true;
+  }
+  if (!skipReplyReward && Number(replySetting.replyFirstPerThread ?? 0) === 1) {
+    const prevInThread = await deps.db
+      .prepare<{ c: number }>('SELECT COUNT(*) AS c FROM bbs_post WHERE tid = ? AND uid = ? AND isfirst = 0 AND pid <> ?')
+      .bind(tid, viewer.uid, pid)
+      .first<{ c: number }>();
+    if (Number(prevInThread?.c ?? 0) > 0) skipReplyReward = true;
+  }
+  if (!skipReplyReward && Number(replySetting.replyDailyLimit ?? 0) > 0) {
+    const dayStart = dayNo(ts) * 86400;
+    const todayReplies = await deps.db
+      .prepare<{ c: number }>('SELECT COUNT(*) AS c FROM bbs_post WHERE uid = ? AND isfirst = 0 AND create_date >= ? AND pid <= ?')
+      .bind(viewer.uid, dayStart, pid)
+      .first<{ c: number }>();
+    if (Number(todayReplies?.c ?? 0) > Number(replySetting.replyDailyLimit)) skipReplyReward = true;
+  }
+  let gain = await grantForPost(core, { uid: viewer.uid, isfirst: 0, pid, ts, skipPostReward: skipReplyReward });
   /* 回复奖励帖：本帖首次回复（bbs_reply_gold_log 无记录）才发金币，PK(tid,uid) 兜底防重复 */
   const replyGold = Math.trunc(Number(thread.reply_gold ?? 0));
   if (replyGold > 0) {

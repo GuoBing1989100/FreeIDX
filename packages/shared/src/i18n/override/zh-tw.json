@@ -1177,12 +1177,12 @@
     "point_register_saved_tip": "已保存，新用戶註冊即按此發放",
     "point_reward_card": "奖励發放",
     "point_reward_daily": "每日首帖奖励",
-    "point_reward_daily_hint": "每天第一個主題額外發放的積分，0 = 關閉",
+    "point_reward_daily_hint": "每天第一個主題額外發放的經驗積分，支援 0.2/0.5 一位小數，0 = 關閉",
     "point_reward_invalid": "{label}需為非負整數",
     "point_reward_reply": "回帖奖励",
-    "point_reward_reply_hint": "每發布一個回復發放的積分，0 = 關閉",
+    "point_reward_reply_hint": "每發布一個回覆發放的經驗積分，支援 0.2/0.5 一位小數，0 = 關閉",
     "point_reward_thread": "發帖奖励",
-    "point_reward_thread_hint": "每發布一個主題發放的積分，0 = 關閉",
+    "point_reward_thread_hint": "每發布一個主題發放的經驗積分，支援 0.2/0.5 一位小數，0 = 關閉",
     "point_save_setting": "保存設置",
     "point_saved_tip": "已保存，下一次發帖/回帖即按新值發放",
     "point_search_uid": "按 UID 精確查詢",
@@ -1517,6 +1517,15 @@
     "vip_col_gold_price": "金幣價",
     "vip_gold_price_label": "金幣價（金幣）",
     "vip_gold_price_hint": "0 = 不支援金幣購買；大於 0 時前台兌換中心可用金幣直接購買該套餐",
-    "vip_gold_price_invalid": "金幣價需為 0-1000000 的整數（0 = 不支援金幣購買）"
+    "vip_gold_price_invalid": "金幣價需為 0-1000000 的整數（0 = 不支援金幣購買）",
+    "point_reply_guard_title": "回覆獎勵防刷",
+    "point_reply_guard_hint": "僅跳過回覆獎勵發放，不阻擋正常回覆；數值 0 表示關閉該項。",
+    "point_reply_daily_limit": "每日獎勵次數上限",
+    "point_reply_daily_limit_hint": "每人每天前 N 次回覆發獎勵，超出後回覆不再發獎勵；0 = 不限",
+    "point_reply_first_per_thread": "同帖僅首次回覆發獎勵",
+    "point_reply_first_per_thread_hint": "同一使用者在同一主題只在首次回覆時發獎勵",
+    "point_reply_min_chars": "最小有效字數",
+    "point_reply_min_chars_hint": "回覆去除空白後少於該字數不發獎勵；0 = 不過濾",
+    "point_reward_invalid_decimal": "{label}需為非負數字（最多一位小數）"
   }
 }

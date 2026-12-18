@@ -1177,12 +1177,12 @@
     "point_register_saved_tip": "Enregistré ; les nouveaux utilisateurs recevront ces valeurs à l'inscription.",
     "point_reward_card": "Attribution des récompenses",
     "point_reward_daily": "Récompense du premier sujet quotidien",
-    "point_reward_daily_hint": "Crédits supplémentaires attribués au premier sujet de chaque jour, 0 = désactivé",
+    "point_reward_daily_hint": "Expérience bonus pour le premier sujet du jour ; une décimale possible (ex. 0.2/0.5), 0 = désactivé",
     "point_reward_invalid": "{label} doit être un entier positif ou nul",
     "point_reward_reply": "Récompense de réponse",
-    "point_reward_reply_hint": "Crédits attribués à chaque réponse publiée, 0 = désactivé",
+    "point_reward_reply_hint": "Points d’expérience par réponse ; une décimale possible (ex. 0.2/0.5), 0 = désactivé",
     "point_reward_thread": "Récompense de sujet",
-    "point_reward_thread_hint": "Crédits attribués à chaque sujet publié, 0 = désactivé",
+    "point_reward_thread_hint": "Points d’expérience par nouveau sujet ; une décimale possible (ex. 0.2/0.5), 0 = désactivé",
     "point_save_setting": "Enregistrer les réglages",
     "point_saved_tip": "Enregistré ; la prochaine publication de sujet ou de réponse utilisera les nouvelles valeurs.",
     "point_search_uid": "Recherche exacte par UID",
@@ -1517,6 +1517,15 @@
     "vip_col_gold_price": "Prix en or",
     "vip_gold_price_label": "Prix en or (or)",
     "vip_gold_price_hint": "0 = achat en or désactivé ; supérieur à 0 permet l’achat dans le centre d’échange.",
-    "vip_gold_price_invalid": "Le prix en or doit être un entier de 0 à 1 000 000 (0 = désactivé)."
+    "vip_gold_price_invalid": "Le prix en or doit être un entier de 0 à 1 000 000 (0 = désactivé).",
+    "point_reply_guard_title": "Anti-abus des récompenses de réponse",
+    "point_reply_guard_hint": "Ignore seulement l’attribution des récompenses ; les réponses normales restent possibles. 0 = désactivé.",
+    "point_reply_daily_limit": "Limite quotidienne de réponses récompensées",
+    "point_reply_daily_limit_hint": "Seules les N premières réponses par utilisateur et par jour sont récompensées ; les suivantes ne le sont pas. 0 = illimité",
+    "point_reply_first_per_thread": "Première réponse par sujet uniquement",
+    "point_reply_first_per_thread_hint": "Un utilisateur ne reçoit de récompense que pour sa première réponse dans un sujet",
+    "point_reply_min_chars": "Nombre minimum de caractères valides",
+    "point_reply_min_chars_hint": "Les réponses plus courtes (espaces retirés) ne sont pas récompensées ; 0 = aucun filtre",
+    "point_reward_invalid_decimal": "{label} doit être un nombre positif ou nul (au plus une décimale)"
   }
 }

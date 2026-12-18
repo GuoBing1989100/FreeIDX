@@ -420,6 +420,61 @@ describe('内容写接口集成（T2-6 DoD）', () => {
     expect(r.calls.some((c) => /bbs_reply_gold_log/.test(c.sql))).toBe(false);
     expect(r.calls.some((c) => /UPDATE bbs_user SET golds = golds/.test(c.sql))).toBe(false);
   });
+
+  /* ---- v11 回帖奖励防刷：默认全关向后兼容；命中仅跳过奖励、不阻止回帖入库 ---- */
+  const kvWith = (over: Record<string, unknown>, tt: Record<string, unknown> = { post_exp: 0.5, limit: 0 }) => {
+    const rules = baseRules();
+    const baseSetting = JSON.parse(SETTING) as Record<string, unknown>;
+    rules.find((x) => /bbs_kv WHERE k/.test(x.test.source))!.first = (p: readonly unknown[]) => {
+      const k = String(p[0]);
+      if (k === 'setting') return { v: JSON.stringify({ ...baseSetting, ...over }) };
+      if (k === 'tt_credits') return { v: JSON.stringify(tt) };
+      return { v: SETTING };
+    };
+    return rules;
+  };
+  const postReply = async (r: Res, message: string) =>
+    app.request('/api/threads/9/posts', { method: 'POST', headers: authed(r), body: JSON.stringify({ message, doctype: 0 }) }, r.env as never);
+  /** 常规回帖奖励（经验流水 + credits 余额更新）是否被跳过 */
+  const noReplyReward = (r: Res) =>
+    !r.calls.some((c) => /INSERT INTO bbs_point_log/.test(c.sql)) &&
+    !r.calls.some((c) => /UPDATE bbs_user SET credits/.test(c.sql));
+
+  it('防刷·短回复：去空白少于最小字数 → 回帖成功但不发经验奖励', async () => {
+    const r = makeEnv(kvWith({ reply_min_chars: 10 }));
+    const res = await postReply(r, '回复');
+    expect((await jsonOf(res)).code).toBe(Code.OK);
+    expect(noReplyReward(r)).toBe(true);
+  });
+
+  it('防刷·同帖仅首次：该用户在本帖已有回复 → 跳过奖励', async () => {
+    const rules = kvWith({ reply_first_per_thread: 1 });
+    rules.push({ test: /SELECT COUNT\(\*\) AS c FROM bbs_post WHERE tid = \? AND uid = \? AND isfirst = 0 AND pid <> \?/, first: { c: 1 } });
+    const r = makeEnv(rules);
+    const res = await postReply(r, '这是一条足够长的正常回复内容');
+    expect((await jsonOf(res)).code).toBe(Code.OK);
+    expect(noReplyReward(r)).toBe(true);
+  });
+
+  it('防刷·每日上限：当日回帖数超过上限 → 跳过奖励', async () => {
+    const rules = kvWith({ reply_daily_limit: 1 });
+    rules.push({ test: /SELECT COUNT\(\*\) AS c FROM bbs_post WHERE uid = \? AND isfirst = 0 AND create_date >= \? AND pid <= \?/, first: { c: 2 } });
+    const r = makeEnv(rules);
+    const res = await postReply(r, '这是一条足够长的正常回复内容');
+    expect((await jsonOf(res)).code).toBe(Code.OK);
+    expect(noReplyReward(r)).toBe(true);
+  });
+
+  it('防刷·默认关闭：tt_credits 配 post_exp=0.5 → 正常发放经验小数与流水', async () => {
+    const r = makeEnv(kvWith({}));
+    const res = await postReply(r, '这是一条足够长的正常回复内容');
+    const body = await jsonOf(res);
+    expect(body.code).toBe(Code.OK);
+    const log = r.calls.find((c) => /INSERT INTO bbs_point_log/.test(c.sql));
+    expect(log).toBeTruthy();
+    expect(Number(log!.params[0])).toBe(0.5);
+    expect(r.calls.some((c) => /ROUND\(credits \+ \?, 1\)/.test(c.sql))).toBe(true);
+  });
 });
 
 describe('发帖/回帖人机验证（附录 B：覆盖点含发帖、回帖）', () => {

@@ -66,6 +66,18 @@ export function creditTypeCol(t: number): 'credits' | 'golds' | 'rmbs' | null {
   return CREDIT_TYPE_COL[Number(t)] ?? null;
 }
 
+/** 经验（credits）奖励允许一位小数：统一规范化，避免 0.1+0.2 浮点误差与长尾小数；金币/狗币不使用 */
+export function roundExp(n: number): number {
+  const v = Number(n);
+  if (!Number.isFinite(v)) return 0;
+  return Math.round((v + Number.EPSILON) * 10) / 10;
+}
+
+/** 经验数值展示：去尾零（1.0 → "1"，0.20 → "0.2"）；金币/狗币仍按整数展示 */
+export function fmtExp(n: number): string {
+  return String(roundExp(n));
+}
+
 export interface PointChange {
   uid: number;
   change: number; // 正=入账，负=扣减
@@ -93,22 +105,32 @@ export function creditDeltaStmts(core: { db: D1b }, p: CreditDelta): Stmt[] {
   const col = creditTypeCol(p.creditType);
   if (!col) throw new Error(t0('credit.unsupportedType', { type: p.creditType }));
   if (p.change === 0) return [];
+  // 经验（credits）支持一位小数：绑定前规范化、SQL 内 ROUND 到 0.1，杜绝浮点长尾；金币/狗币保持整数。
+  const isExp = col === 'credits';
+  const change = isExp ? roundExp(p.change) : p.change;
+  if (change === 0) return [];
   // 负向变动夹到 0：回扣（删帖/退款/精华回退）在余额不足时不得把余额写成负数。
   // 少扣的部分不追偿 —— 比「负余额」更符合余额语义，也避免后续再加余额时先填坑。
-  const deltaExpr = p.change < 0 ? `MAX(0, ${col} + ?)` : `${col} + ?`;
-  if (col !== 'credits') {
+  const deltaExpr = isExp
+    ? change < 0
+      ? `MAX(0, ROUND(${col} + ?, 1))`
+      : `ROUND(${col} + ?, 1)`
+    : change < 0
+      ? `MAX(0, ${col} + ?)`
+      : `${col} + ?`;
+  if (!isExp) {
     return [
-      core.db.prepare(`UPDATE bbs_user SET ${col} = ${deltaExpr} WHERE uid = ?`).bind(p.change, p.uid) as unknown as Stmt,
+      core.db.prepare(`UPDATE bbs_user SET ${col} = ${deltaExpr} WHERE uid = ?`).bind(change, p.uid) as unknown as Stmt,
     ];
   }
   return [
-    core.db.prepare(`UPDATE bbs_user SET credits = ${deltaExpr} WHERE uid = ?`).bind(p.change, p.uid) as unknown as Stmt,
+    core.db.prepare(`UPDATE bbs_user SET credits = ${deltaExpr} WHERE uid = ?`).bind(change, p.uid) as unknown as Stmt,
     core.db
       .prepare(
         `INSERT INTO bbs_point_log (uid, change, balance, reason, biz_key, create_date)
          SELECT uid, ?, credits, ?, ?, ? FROM bbs_user WHERE uid = ?`,
       )
-      .bind(p.change, p.reason, p.bizKey, p.ts, p.uid) as unknown as Stmt,
+      .bind(change, p.reason, p.bizKey, p.ts, p.uid) as unknown as Stmt,
   ];
 }
 
@@ -259,6 +281,11 @@ const intOr = (v: unknown, d: number): number => {
   const n = Number(v);
   return Number.isFinite(n) ? Math.trunc(n) : d;
 };
+/** 经验规则允许一位小数（0.2/0.5）；金币/狗币仍走 intOr 整数 */
+const decOr = (v: unknown, d: number): number => {
+  const n = Number(v);
+  return Number.isFinite(n) ? roundExp(n) : d;
+};
 const posInt = (v: unknown, d: number): number => {
   const n = intOr(v, d);
   return n > 0 ? n : d;
@@ -279,11 +306,15 @@ export async function loadCreditsRules(cache: Cache, db: D1b): Promise<CreditsRu
     const out: CreditsRules = { ...CREDIT_RULE_DEFAULTS };
     if (!raw) {
       const s: SiteSetting = await loadSetting(cache, db);
-      out.thread_exp = intOr(s.creditThread, 0);
-      out.post_exp = intOr(s.creditReply, 0);
+      // 旧「奖励发放」卡片的经验两项同样允许一位小数（0.2/0.5）；金币/狗币不经过此镜像
+      out.thread_exp = decOr(s.creditThread, 0);
+      out.post_exp = decOr(s.creditReply, 0);
       return out;
     }
-    for (const k of CREDIT_RULE_KEYS) out[k] = intOr(raw[k], 0);
+    for (const k of CREDIT_RULE_KEYS) {
+      // 经验列允许一位小数（0.2/0.5）；金币/狗币保持整数
+      out[k] = k.endsWith('_exp') ? decOr(raw[k], 0) : intOr(raw[k], 0);
+    }
     out.limit = intOr(raw.limit, 3);
     out.min = intOr(raw.min, 1000);
     out.convert_exchange = Number(raw.convert_exchange) === 1 ? 1 : 0;
@@ -345,12 +376,14 @@ export async function postCreditGate(core: Core, uid: number, isfirst: 0 | 1, t:
  */
 export async function grantForPost(
   core: Core,
-  opts: { uid: number; isfirst: 0 | 1; pid: number; ts: number },
+  opts: { uid: number; isfirst: 0 | 1; pid: number; ts: number; skipPostReward?: boolean },
   t: ApiT = t0,
 ): Promise<string> {
+  // 回帖防刷命中（每日上限/同帖首次/短回复）：不发常规回帖奖励；发帖（isfirst=1）不受影响
+  if (opts.isfirst === 0 && opts.skipPostReward === true) return '';
   const rules = await loadCreditsRules(core.cache, core.db);
   const key = opts.isfirst === 1 ? 'thread' : 'post';
-  const exp = Number(rules[`${key}_exp`] ?? 0);
+  const exp = roundExp(Number(rules[`${key}_exp`] ?? 0));
   const gold = Number(rules[`${key}_gold`] ?? 0);
   const rmb = Number(rules[`${key}_rmb`] ?? 0);
   let allowPositive = true;
@@ -359,21 +392,21 @@ export async function grantForPost(
   }
   const take = (v: number): boolean => v !== 0 && (v < 0 || allowPositive);
   const reason: PointReason = opts.isfirst === 1 ? 'thread' : 'reply';
-  const applied: [string, number][] = [];
+  const applied: { label: string; value: number; exp?: boolean }[] = [];
   if (take(exp)) {
     await applyCreditDelta(core, { uid: opts.uid, creditType: 1, change: exp, reason, bizKey: `post:${opts.pid}`, ts: opts.ts });
-    applied.push([t('credit.exp'), exp]);
+    applied.push({ label: t('credit.exp'), value: exp, exp: true });
   }
   if (take(gold)) {
     await applyCreditDelta(core, { uid: opts.uid, creditType: 2, change: gold, reason, bizKey: `post:${opts.pid}:gold`, ts: opts.ts });
-    applied.push([t('credit.gold'), gold]);
+    applied.push({ label: t('credit.gold'), value: gold });
   }
   if (take(rmb)) {
     await applyCreditDelta(core, { uid: opts.uid, creditType: 3, change: rmb, reason, bizKey: `post:${opts.pid}:rmb`, ts: opts.ts });
-    applied.push([t('credit.rmb'), rmb]);
+    applied.push({ label: t('credit.rmb'), value: rmb });
   }
   const s: SiteSetting = await loadSetting(core.cache, core.db);
-  const daily = Number(s.creditDailyFirst ?? 0);
+  const daily = roundExp(Number(s.creditDailyFirst ?? 0));
   if (daily > 0) {
     await applyPointChange(core, {
       uid: opts.uid,
@@ -383,7 +416,9 @@ export async function grantForPost(
       ts: opts.ts,
     });
   }
-  return applied.map(([label, v]) => `${label}${v > 0 ? '+' : ''}${v}`).join(' ');
+  return applied
+    .map(({ label, value, exp: isExp }) => `${label}${value > 0 ? '+' : ''}${isExp ? fmtExp(value) : String(value)}`)
+    .join(' ');
 }
 
 /** 删除回扣条目（isfirst=1 走主题作者 thread_*；isfirst=0 走楼层作者 post_*） */

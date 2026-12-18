@@ -32,6 +32,13 @@ import { useAdminAction } from '../use-action';
 import { Alert, Badge, Button, Card, ErrorState, Field, Input, Select, Table, AdminPagination, useHydrateOnce } from '../ui';
 
 const asInt = (v: string): number | null => (/^-?\d+$/.test(v.trim()) ? Number(v.trim()) : null);
+/** 经验规则允许一位小数（0.2/0.5）；金币/狗币仍为整数 */
+const asDecimal = (v: string): number | null => {
+  const s = v.trim();
+  if (!/^-?\d+(\.\d)?$/.test(s)) return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? Math.round(n * 10) / 10 : null;
+};
 const fmtDate = (ts: number) => (ts > 0 ? new Date(ts * 1000).toLocaleString(uiLocale(), { hour12: false }) : '—');
 
 /* ---------------- 积分规则矩阵 ---------------- */
@@ -66,7 +73,11 @@ export function RulesCard() {
   const save = useAdminAction(
     () => {
     const out: Record<string, number> = {};
-    for (const row of RULE_ROWS) for (const col of RULE_COLS) out[`${row.k}_${col.k}`] = asInt(vals[`${row.k}_${col.k}`] ?? '') ?? 0;
+    for (const row of RULE_ROWS) for (const col of RULE_COLS) {
+      const raw = vals[`${row.k}_${col.k}`] ?? '';
+      // 经验列允许一位小数（0.2/0.5）；金币/狗币保持整数
+      out[`${row.k}_${col.k}`] = col.k === 'exp' ? asDecimal(raw) ?? 0 : asInt(raw) ?? 0;
+    }
     for (const k of ['limit', 'min', 'exchange_n', 'exchange_c'] as const) out[k] = asInt(vals[k] ?? '') ?? 0;
     out.convert_exchange = Number(vals.convert_exchange ?? '0') === 1 ? 1 : 0;
     return putPointRules(out);
@@ -93,6 +104,7 @@ export function RulesCard() {
                     <td key={col.k}>
                       <Input
                         type="number"
+                        step={col.k === 'exp' ? '0.1' : 1}
                         value={vals[`${row.k}_${col.k}`] ?? ''}
                         onChange={(e) => set(`${row.k}_${col.k}`, e.target.value)}
                         className="w-[120px]"

@@ -20,8 +20,9 @@ function makeCore(rules: SqlRule[]) {
   return { core: { db: d1b, cache }, calls };
 }
 
-const UPDATE_CREDITS: SqlRule = { test: /UPDATE bbs_user SET credits = credits \+ \? WHERE uid/, rows: [] };
-const UPDATE_BALANCE: SqlRule = { test: /UPDATE bbs_user SET (credits|golds|rmbs) = (credits|golds|rmbs) \+ \?/, rows: [] };
+// 经验 SQL 现为 ROUND(credits + ?, 1)（扣减 MAX(0, ROUND(...))）；金币/狗币仍为裸列自增
+const UPDATE_CREDITS: SqlRule = { test: /UPDATE bbs_user SET credits = .*credits \+ \?/, rows: [] };
+const UPDATE_BALANCE: SqlRule = { test: /UPDATE bbs_user SET (credits|golds|rmbs) = (?:MAX\(0, )?(?:ROUND\()?\1 \+ \?/, rows: [] };
 const INSERT_LOG: SqlRule = { test: /INSERT INTO bbs_point_log/, rows: [] };
 /** 每日加分上限统计（grantForPost 正向发放前） */
 const COUNT_POSTS: SqlRule = { test: /SELECT COUNT\(\*\) AS c FROM bbs_post WHERE uid/, first: { c: 1 } };
@@ -35,7 +36,7 @@ describe('applyPointChange（余额+流水同批事务）', () => {
     const granted = await applyPointChange(core, p);
     expect(granted).toBe(true);
     const sqls = calls.map((c) => c.sql).join('\n');
-    expect(sqls).toMatch(/credits = credits \+ \?/); // 非读改写，防并发丢账
+    expect(sqls).toMatch(/ROUND\(credits \+ \?, 1\)/); // 经验一位小数 ROUND，非读改写，防并发丢账
     expect(sqls).toMatch(/SELECT uid, \?, credits, \?, \?, \? FROM bbs_user WHERE uid = \?/); // balance 读更新后 credits
     expect(sqls).toMatch(/INSERT INTO bbs_point_log/);
   });
@@ -105,6 +106,20 @@ describe('grantForPost（后台可配数值驱动发放）', () => {
     expect(inserts.length).toBe(1);
     expect(Number(inserts[0]!.params[0])).toBe(1);
     expect(String(inserts[0]!.params[2])).toBe('post:200');
+  });
+
+  it('回帖经验支持一位小数（credit_reply=0.2）：流水 change=0.2 且 SQL 走 ROUND', async () => {
+    const { core, calls } = makeCore([
+      settingRule({ credit_thread: 0, credit_reply: 0.2, credit_daily_first: 0 }),
+      COUNT_POSTS,
+      UPDATE_CREDITS,
+      INSERT_LOG,
+    ]);
+    await grantForPost(core, { uid: 7, isfirst: 0, pid: 201, ts: 1700000000 });
+    const inserts = calls.filter((c) => /INSERT INTO bbs_point_log/.test(c.sql));
+    expect(inserts.length).toBe(1);
+    expect(Number(inserts[0]!.params[0])).toBe(0.2);
+    expect(calls.some((c) => /ROUND\(credits \+ \?, 1\)/.test(c.sql))).toBe(true);
   });
 
   it('未配置积分（全 0）→ 仅读 setting，零发放查询', async () => {

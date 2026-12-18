@@ -36,6 +36,10 @@ const EDITABLE: readonly string[] = [
   'post_interval',
   'reply_interval',
   'reply_same_interval',
+  /* 回帖奖励防刷：每日奖励次数上限 / 同帖仅首次 / 最小有效字数 */
+  'reply_daily_limit',
+  'reply_first_per_thread',
+  'reply_min_chars',
   'lang',
   'admin_lang',
   /* 积分奖励三键（本项目新增「积分」后台页；grantForPost 读 creditThread/Reply/DailyFirst） */
@@ -74,11 +78,8 @@ const I18N_KEYS = new Set([
   'runlevel_reason_i18n',
 ]);
 
-/** 非负整数键（积分奖励值，0=关闭） */
+/** 非负整数键（0=关闭） */
 const INT_KEYS = new Set([
-  'credit_thread',
-  'credit_reply',
-  'credit_daily_first',
   'digest_days_1',
   'digest_days_2',
   'digest_days_3',
@@ -86,7 +87,11 @@ const INT_KEYS = new Set([
   'post_interval',
   'reply_interval',
   'reply_same_interval',
+  'reply_daily_limit',
+  'reply_min_chars',
 ]);
+/** 非负一位小数键（经验奖励值，0=关闭；金币/狗币仍为整数） */
+const DECIMAL_KEYS = new Set(['credit_thread', 'credit_reply', 'credit_daily_first']);
 const BOOL_KEYS = new Set([
   'user_create_on',
   'user_create_email_on',
@@ -97,6 +102,7 @@ const BOOL_KEYS = new Set([
   'device_phone_on',
   'device_tablet_on',
   'device_tv_on',
+  'reply_first_per_thread',
 ]);
 const asBool01 = (v: unknown): number =>
   v === true || v === 1 || v === '1' || v === 'true' ? 1 : 0;
@@ -192,6 +198,11 @@ function validate(
       if (!Number.isInteger(n) || n < 0)
         throw new AppError(Code.VALIDATION_ERROR, t('admin.fieldNonNegative', { k }));
       out[k] = n;
+    } else if (DECIMAL_KEYS.has(k)) {
+      const n = Number(v);
+      if (!Number.isFinite(n) || n < 0 || Math.abs(n) > 99_999_999)
+        throw new AppError(Code.VALIDATION_ERROR, t('admin.fieldNonNegative', { k }));
+      out[k] = Math.round((n + Number.EPSILON) * 10) / 10;
     } else if (BOOL_KEYS.has(k)) {
       out[k] = asBool01(v);
     } else {

@@ -149,7 +149,7 @@ describe('GET /api/attachments/:aid/download（down_* 站点下载扣分豁免�
     const r = envOf({ creditsRules: { down_exp: 10 }, balance: { credits: 100, golds: 0, rmbs: 0 } });
     const res = await app.request('/api/attachments/42/download', { headers: buyerHeaders() }, r.env as never);
     expect(res.status).toBe(200);
-    const del = r.calls.find((c) => /UPDATE bbs_user SET credits = credits \+ \?/.test(c.sql));
+    const del = r.calls.find((c) => /UPDATE bbs_user SET credits = .*credits \+ \?/.test(c.sql));
     expect(del?.params).toEqual([10, 2]);
     expect(r.calls.some((c) => /INSERT INTO bbs_point_log/.test(c.sql))).toBe(true);
   });
