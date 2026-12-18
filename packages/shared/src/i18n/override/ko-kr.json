@@ -655,7 +655,7 @@
     "redeem_gold_success": "성공: \"{name}\"이(가) 활성화되었습니다. 현재 골드 잔액: {golds}",
     "redeem_gold_none": "골드로 구매할 수 있는 VIP 플랜이 없습니다.",
     "redeem_rmb_entry": "위안화로 VIP 플랜 구매하기",
-    "redeem_gold_card_hint": "골드 카드는 관리자가 백엔드에서 생성합니다(10/20/50/100 골드). 교환 시 해당 금액이 골드 잔액에 충전됩니다.",
+    "redeem_gold_card_hint": "코드는 대소문자를 구분하지 않으며, 교환 성공 시 골드 또는 멤버십이 즉시 지급됩니다.",
     "redeem_plan_days": "기간 {days}일",
     "redeem_gold_unit": "골드"
   },

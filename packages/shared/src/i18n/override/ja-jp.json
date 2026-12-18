@@ -656,7 +656,7 @@
     "redeem_gold_success": "成功：「{name}」が有効になりました。現在のゴールド残高：{golds}",
     "redeem_gold_none": "ゴールドで購入できるVIPプランはありません。",
     "redeem_rmb_entry": "人民元でVIPプランを購入する",
-    "redeem_gold_card_hint": "ゴールドカードは管理者がバックエンドで生成します（10/20/50/100ゴールド）。交換すると等額がゴールド残高に入ります。",
+    "redeem_gold_card_hint": "コードは大文字・小文字を区別しません。交換成功後、ゴールドまたは会員がすぐに付与されます。",
     "redeem_plan_days": "期間 {days} 日間",
     "redeem_gold_unit": "ゴールド"
   },

@@ -655,7 +655,7 @@
     "redeem_gold_success": "Erfolg: „{name}\" aktiviert. Aktuelles Goldguthaben: {golds}",
     "redeem_gold_none": "Derzeit kann kein VIP-Plan mit Gold gekauft werden.",
     "redeem_rmb_entry": "VIP-Pläne auch in RMB kaufen",
-    "redeem_gold_card_hint": "Goldkarten werden vom Admin erstellt (Stufen 10/20/50/100 Gold). Beim Einlösen wird der Betrag exakt gutgeschrieben.",
+    "redeem_gold_card_hint": "Codes unterscheiden nicht zwischen Groß- und Kleinschreibung; Gold oder Mitgliedschaft wird nach dem Einlösen sofort gutgeschrieben.",
     "redeem_plan_days": "Laufzeit {days} Tage",
     "redeem_gold_unit": "Gold"
   },

@@ -655,7 +655,7 @@
     "redeem_gold_success": "Succès : « {name} » activé. Solde en or actuel : {golds}",
     "redeem_gold_none": "Aucun plan VIP ne peut être acheté avec de l’or pour le moment.",
     "redeem_rmb_entry": "Ou acheter des plans VIP en RMB",
-    "redeem_gold_card_hint": "Les cartes or sont générées par l’administrateur (paliers 10/20/50/100 or). L’échange crédite exactement le montant sur votre solde.",
+    "redeem_gold_card_hint": "Les codes ne distinguent pas les majuscules des minuscules ; les pièces ou l'abonnement sont crédités immédiatement après l'échange.",
     "redeem_plan_days": "Durée {days} jours",
     "redeem_gold_unit": "or"
   },

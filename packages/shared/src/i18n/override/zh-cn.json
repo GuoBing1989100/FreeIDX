@@ -655,7 +655,7 @@
     "redeem_gold_success": "兑换成功，「{name}」已开通，当前金币余额 {golds}",
     "redeem_gold_none": "暂无可使用金币购买的 VIP 套餐",
     "redeem_rmb_entry": "也可使用人民币购买 VIP 套餐",
-    "redeem_gold_card_hint": "金币卡由站长在后台生成（10 / 20 / 50 / 100 金币档位），兑换后等额进入金币余额。",
+    "redeem_gold_card_hint": "卡密不区分大小写，兑换成功后金币或会员立即到账。",
     "redeem_plan_days": "时长 {days} 天",
     "redeem_gold_unit": "金币"
   },

@@ -655,7 +655,7 @@
     "redeem_gold_success": "Éxito: «{name}» activado. Saldo de oro actual: {golds}",
     "redeem_gold_none": "Aún no hay planes VIP comprables con oro.",
     "redeem_rmb_entry": "También puedes comprar planes VIP en RMB",
-    "redeem_gold_card_hint": "Las tarjetas de oro las genera el administrador (niveles 10/20/50/100 oro). Al canjearlas, el importe se acredita exactamente.",
+    "redeem_gold_card_hint": "Los códigos no distinguen mayúsculas/minúsculas; las monedas o la membresía se acreditan al instante tras el canje.",
     "redeem_plan_days": "Duración {days} días",
     "redeem_gold_unit": "oro"
   },

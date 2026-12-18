@@ -655,7 +655,7 @@
     "redeem_gold_success": "兌換成功，「{name}」已開通，目前金幣餘額 {golds}",
     "redeem_gold_none": "暫無可以金幣購買的 VIP 套餐",
     "redeem_rmb_entry": "也可使用人民幣購買 VIP 套餐",
-    "redeem_gold_card_hint": "金幣卡由站長在後台生成（10 / 20 / 50 / 100 金幣檔位），兌換後等額進入金幣餘額。",
+    "redeem_gold_card_hint": "卡密不區分大小寫，兌換成功後金幣或會員立即到帳。",
     "redeem_plan_days": "時長 {days} 天",
     "redeem_gold_unit": "金幣"
   },
