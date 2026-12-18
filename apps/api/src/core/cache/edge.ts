@@ -517,14 +517,46 @@ export const SHELL_TTL = 120;
 const ADMIN_TRACK = /(?:^|;\s*)admin_at=/;
 
 /**
+ * 高置信度扫描/探测路径（WordPress / phpMyAdmin / .git / Spring Actuator / Composer vendor 等）：
+ * 本站是 Cloudflare Workers 论坛，绝无这些第三方系统。命中即不进 SPA 壳缓存（isShellPath=false），
+ * 由 notFound 回真 404——既避免扫描器拿到 200 壳页（软 404），也省掉壳注入与 ASSETS 子请求的无效回源。
+ * 严禁包含裸 `/admin`：本站后台前端路由 `/admin/*` 由 BrowserRouter 承接；也不放正常论坛深链。
+ * 带扩展名的扫描文件（.php/.env/.sql）已由 notFound 的 fileLike 分支按静态资产 404，这里只补无扩展名目录。
+ */
+const SCAN_PATH_BLOCKLIST: ReadonlyArray<RegExp> = [
+  /^\/wp-admin(?:\/|$)/i,
+  /^\/wp-content(?:\/|$)/i,
+  /^\/wp-includes(?:\/|$)/i,
+  /^\/wp-json(?:\/|$)/i,
+  /^\/phpmyadmin(?:\/|$)/i,
+  /^\/adminer(?:\/|$)/i,
+  /^\/pma(?:\/|$)/i,
+  /^\/\.git(?:\/|$)/,
+  /^\/\.svn(?:\/|$)/,
+  /^\/\.hg(?:\/|$)/,
+  /^\/actuator(?:\/|$)/i,
+  /^\/server-status(?:\/|$)/i,
+  /^\/cgi-bin(?:\/|$)/i,
+  /^\/vendor(?:\/|$)/i,
+  /^\/boaform(?:\/|$)/i,
+];
+
+/** 是否为已知扫描/探测路径（壳缓存排除与 notFound 兜底共用同一口径） */
+export function isScanPath(path: string): boolean {
+  return SCAN_PATH_BLOCKLIST.some((re) => re.test(path));
+}
+
+/**
  * 壳页路径判定：只接「干净路径」（无扩展名）的人类页面导航。
  * 排除 /api、/files、/mcp 与一切带扩展名的路径（/assets/*.js、/robots.txt、/sitemap.xml…）：
  * 后者各自有专门的直出/缓存路径，不能被壳缓存抢在前面。
+ * 扫描/探测路径（isScanPath）同样排除：它们必须回真 404，不能被全站共用的壳副本短路成 200。
  */
-function isShellPath(path: string): boolean {
+export function isShellPath(path: string): boolean {
   if (path === '/api' || path.startsWith('/api/')) return false;
   if (path === '/files' || path.startsWith('/files/')) return false;
   if (path === '/mcp' || path.startsWith('/mcp/')) return false;
+  if (isScanPath(path)) return false;
   return !/\/[^/]*\.[^/.]+$/.test(path);
 }
 

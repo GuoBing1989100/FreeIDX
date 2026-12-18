@@ -8,7 +8,7 @@ import { AVAILABLE_LOCALES, DEFAULT_LOCALE, localizedSetting, siteDescriptionOf,
 import type { Env } from './types/env';
 import { D1b } from './core/db';
 import { Cache } from './core/cache';
-import { edgeCache, isCacheEligible, setSwrDispatcher, shellCache } from './core/cache/edge';
+import { edgeCache, isCacheEligible, isScanPath, setSwrDispatcher, shellCache } from './core/cache/edge';
 import { ok, handleError, handleNotFound } from './middleware/envelope';
 import { runlevel } from './middleware/runlevel';
 import { csrf } from './middleware/csrf';
@@ -553,6 +553,9 @@ app.notFound(async (c) => {
   }
   // 爬虫拿壳页 200 会被当正文收录（§16.1）：干净路径也只给人类浏览器
   if (classifyUserAgent(c.req.header('user-agent') ?? '') === 'searchbot') return handleNotFound(c);
+  // 已知扫描/探测路径（wp-admin/phpMyAdmin/.git/actuator 等）：人类 UA 也回真 404，不吐 SPA 壳 200。
+  // 壳缓存已在 isShellPath 排除这些路径，这里是 notFound 层的双保险（shellCache 跳过/未命中时仍生效）。
+  if (isScanPath(p)) return handleNotFound(c);
   /**
    * 干净路径 = SPA 深链（BrowserRouter）：显式取壳，不依赖资产层 not_found_handling。
    * wrangler.toml 已改为 "none"：静态资源未命中一律真 404，`/assets/*.js` 不会再被 index.html 顶替，

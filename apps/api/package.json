@@ -19,7 +19,7 @@
   },
   "dependencies": {
     "@freeidx/shared": "workspace:*",
-    "hono": "^4.9.0"
+    "hono": "^4.13.27"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20250822.0",

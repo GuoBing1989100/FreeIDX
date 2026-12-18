@@ -296,3 +296,24 @@ describe('newPageMeta 默认值（核心保底字段）', () => {
     expect(newPageMeta('user', 'http://x/user/1', setting, { uid: 1 }).noindex).toBe(true);
   });
 });
+
+describe('扫描/探测路径软 404（人类 UA 也不吐 SPA 壳）', () => {
+  it.each(['/wp-admin', '/wp-admin/', '/phpmyadmin/', '/.git/config', '/actuator/health', '/vendor/'])(
+    '人类 UA GET %s → 真 404 JSON（非 HTML 壳）',
+    async (path) => {
+      const { env } = envFor();
+      const res = await app.request(path, { headers: HUMAN }, env as never);
+      expect(res.status).toBe(404);
+      expect(res.headers.get('content-type') ?? '').toContain('application/json');
+    },
+  );
+
+  it('回归：本站后台 /admin 与正常深链 /redeem、/rank 仍返回 200 SPA 壳', async () => {
+    const { env } = envFor();
+    for (const path of ['/admin', '/redeem', '/rank']) {
+      const res = await app.request(path, { headers: HUMAN }, env as never);
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('text/html');
+    }
+  });
+});

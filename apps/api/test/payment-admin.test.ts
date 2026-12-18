@@ -357,4 +357,26 @@ describe('PUT /api/admin/points/rules 与 /balance（金币一位小数口径）
     expect(Number(upd!.params[0])).toBe(0.2);
     expect(Number(upd!.params[1])).toBe(0);
   });
+
+  it('手动余额：金币/狗币误填负数一律夹到 0（裸 SET 不写负余额，响应回显非负）', async () => {
+    const { env, calls } = adminEnv([
+      { test: /SELECT uid,credits,golds,rmbs FROM bbs_user WHERE username = \?/, first: { uid: 7, credits: 10, golds: 886, rmbs: 0 } },
+      { test: /UPDATE bbs_user SET golds = \?, rmbs = \?/, rows: [] },
+    ]);
+    const res = await app.request('/api/admin/points/balance', {
+      method: 'PUT', headers: await adminCookie(),
+      // exp 与现值一致（change=0，不触发经验流水）；重点验证裸 SET 的金币/狗币负数被夹 0
+      body: JSON.stringify({ username: 'tester', exp: 10, golds: -2.5, rmbs: -100 }),
+    }, env);
+    const body = await json(res);
+    expect(body.code).toBe(Code.OK);
+    const upd = calls.find((c) => /UPDATE bbs_user SET golds = \?, rmbs = \?/.test(c.sql));
+    expect(upd).toBeTruthy();
+    expect(Number(upd!.params[0])).toBe(0); // golds 负数夹 0
+    expect(Number(upd!.params[1])).toBe(0); // rmbs 负数夹 0
+    const data = body.data as { exp: number; golds: number; rmbs: number };
+    expect(data.golds).toBe(0);
+    expect(data.rmbs).toBe(0);
+    expect(data.exp).toBe(10);
+  });
 });

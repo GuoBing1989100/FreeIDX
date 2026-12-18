@@ -236,9 +236,10 @@ export function adminPointRoutes(): Hono<ReadEnv> {
       .first<{ uid: number; credits: number; golds: number; rmbs: number }>();
     if (!u) throw new AppError(Code.NOT_FOUND, t('common.userNotFound'));
     // 经验/金币允许一位小数（与奖励发放口径一致）；狗币（rmbs，单位分）保持整数
-    const exp = roundExp(Number(b.exp ?? u.credits));
-    const golds = roundExp(Number(b.golds ?? u.golds));
-    const rmbs = Math.trunc(Number(b.rmbs ?? u.rmbs));
+    // 资产余额一律非负：管理员误填负数时夹到 0（经验差额流水仍由 creditDeltaStmts 按 MAX(0) 落账）
+    const exp = Math.max(0, roundExp(Number(b.exp ?? u.credits)));
+    const golds = Math.max(0, roundExp(Number(b.golds ?? u.golds)));
+    const rmbs = Math.max(0, Math.trunc(Number(b.rmbs ?? u.rmbs)));
     if (![exp, golds, rmbs].every((n) => Number.isFinite(n) && Math.abs(n) <= 2_147_483_647)) {
       throw new AppError(Code.VALIDATION_ERROR, t('admin.valueInvalid'));
     }

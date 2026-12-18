@@ -11,7 +11,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { app } from '../src/index';
-import { API_TTL, bumpListEpoch } from '../src/core/cache/edge';
+import { API_TTL, bumpListEpoch, isScanPath, isShellPath } from '../src/core/cache/edge';
 import { Cache, l0Clear } from '../src/core/cache';
 import { fakeAssets, fakeCaches, fakeD1Sql, fakeKv, fakeR2, type SqlRule } from './helpers/fake-d1';
 
@@ -736,5 +736,35 @@ describe('边缘缓存：列表代际（写后即时可见）', () => {
     const keys = [...edge.entries.keys()];
     expect(keys.length).toBeGreaterThan(0);
     expect(keys.every((k) => !/[?&]fi-ep=/.test(k))).toBe(true);
+  });
+});
+
+describe('扫描路径软 404 排除（isScanPath / isShellPath）', () => {
+  it('高置信度扫描特征命中 isScanPath', () => {
+    for (const p of [
+      '/wp-admin', '/wp-admin/', '/wp-content/uploads/x', '/wp-json/wp/v2',
+      '/phpmyadmin/', '/adminer', '/pma', '/.git/config', '/.svn/entries',
+      '/actuator/health', '/server-status', '/cgi-bin/x', '/vendor/phpunit', '/boaform/admin/formLogin',
+    ]) {
+      expect(isScanPath(p)).toBe(true);
+    }
+  });
+
+  it('本站正常路由（含后台 /admin 与论坛深链）绝不误判', () => {
+    for (const p of [
+      '/admin', '/admin/extensions/light', '/redeem', '/rank', '/thread/123',
+      '/user/1', '/forum/1', '/me', '/vip', '/api/bootstrap', '/assets/index.js',
+    ]) {
+      expect(isScanPath(p)).toBe(false);
+    }
+  });
+
+  it('扫描路径不进 SPA 壳缓存；正常干净深链仍进壳', () => {
+    expect(isShellPath('/wp-admin')).toBe(false);
+    expect(isShellPath('/phpmyadmin/')).toBe(false);
+    expect(isShellPath('/.git/config')).toBe(false);
+    expect(isShellPath('/admin')).toBe(true);
+    expect(isShellPath('/redeem')).toBe(true);
+    expect(isShellPath('/thread/123')).toBe(true);
   });
 });
