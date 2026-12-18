@@ -640,7 +640,24 @@
     "attach_price_type_label": "Moneda",
     "buy_content_hint": "Al activar la compra, el cuerpo del tema y todos los adjuntos requieren compra para verlos o descargarlos. Los adjuntos se desbloquean automáticamente con la compra del tema, sin precios individuales. El autor, los administradores y los supermoderadores pueden acceder directamente.",
     "download_attach_price_confirm": "Descargar este adjunto cuesta {price} {currency}. ¿Continuar?",
-    "attach_price_tag": "· {price} {currency}"
+    "attach_price_tag": "· {price} {currency}",
+    "redeem_entry": "Centro de canje",
+    "redeem_title": "Centro de canje",
+    "redeem_subtitle": "Introduce un código de tarjeta de oro o VIP; se detecta automáticamente. Las tarjetas de oro acreditan tu saldo de oro; las tarjetas VIP activan la membresía.",
+    "redeem_code_placeholder": "Introduce el código (no distingue mayúsculas)",
+    "redeem_submit": "Canjear ahora",
+    "redeem_success_gold": "Canje exitoso: {amount} oro acreditado. Saldo actual: {golds}",
+    "redeem_success_vip": "Canje exitoso: «{name}» está activo.",
+    "redeem_gold_buy_title": "Comprar VIP con oro",
+    "redeem_gold_balance": "Saldo de oro actual",
+    "redeem_gold_buy_btn": "Comprar por {price} oro",
+    "redeem_gold_confirm": "¿Usar {price} oro para comprar «{name}»? La deducción de oro no se puede deshacer.",
+    "redeem_gold_success": "Éxito: «{name}» activado. Saldo de oro actual: {golds}",
+    "redeem_gold_none": "Aún no hay planes VIP comprables con oro.",
+    "redeem_rmb_entry": "También puedes comprar planes VIP en RMB",
+    "redeem_gold_card_hint": "Las tarjetas de oro las genera el administrador (niveles 10/20/50/100 oro). Al canjearlas, el importe se acredita exactamente.",
+    "redeem_plan_days": "Duración {days} días",
+    "redeem_gold_unit": "oro"
   },
   "admin": {
     "site_text_i18n_title": "{field} en varios idiomas",
@@ -1485,6 +1502,21 @@
     "admin_badge_revoke_confirm": "Revoke badge \"{name}\" from this user?",
     "admin_badge_granted": "Badge granted",
     "admin_badge_revoked": "Badge revoked",
-    "admin_badge_revoke": "Revoke"
+    "admin_badge_revoke": "Revoke",
+    "admin_gold_cards": "Tarjetas de oro",
+    "gold_card_gen_title": "Generar tarjetas de oro",
+    "gold_card_amount_label": "Denominación (oro)",
+    "gold_card_amount_hint": "Niveles fijos: 10/20/50/100 oro; el importe canjeado se acredita exactamente.",
+    "gold_card_amount_option": "{amount} oro",
+    "gold_card_gen_btn": "Generar tarjetas de oro",
+    "gold_card_gen_ok": "{count} tarjeta(s) de oro generada(s) ({amount} oro cada una, lote {batch}). Los códigos en texto plano se muestran solo una vez: cópialos y guárdalos ahora.",
+    "gold_card_result_title": "Tarjetas de oro generadas (lote {batch})",
+    "gold_card_col_amount": "Importe",
+    "gold_card_amount_unit": "oro",
+    "gold_card_amount_invalid": "Elige una denominación válida (10/20/50/100)",
+    "vip_col_gold_price": "Precio en oro",
+    "vip_gold_price_label": "Precio en oro (oro)",
+    "vip_gold_price_hint": "0 = compra con oro desactivada; mayor que 0 permite la compra en el centro de canje.",
+    "vip_gold_price_invalid": "El precio en oro debe ser un entero de 0 a 1.000.000 (0 = desactivado)."
   }
 }

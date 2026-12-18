@@ -50,6 +50,7 @@ const ExtensionEditPage = lazyPage(() => import('./admin/pages/ExtensionEditPage
 const VipPlanPage = lazyPage(() => import('./admin/pages/VipPlanPage'), 'VipPlanPage');
 const OrderAdminPage = lazyPage(() => import('./admin/pages/OrderAdminPage'), 'OrderAdminPage');
 const CardAdminPage = lazyPage(() => import('./admin/pages/CardAdminPage'), 'CardAdminPage');
+const GoldCardAdminPage = lazyPage(() => import('./admin/pages/GoldCardAdminPage'), 'GoldCardAdminPage');
 const PointsPage = lazyPage(() => import('./admin/pages/PointsPage'), 'PointsPage');
 const BadgeAdminPage = lazyPage(() => import('./admin/pages/BadgeAdminPage'), 'BadgeAdminPage');
 const PayIncomePage = lazyPage(() => import('./admin/pages/PayIncomePage'), 'PayIncomePage');
@@ -107,6 +108,8 @@ function AdminRoutes() {
           <Route path="vip" element={<VipPlanPage />} />
           <Route path="orders" element={<OrderAdminPage />} />
           <Route path="cards" element={<CardAdminPage />} />
+          {/* v8 金币卡管理（10/20/50/100 面额批量生成/作废/删除） */}
+          <Route path="gold-cards" element={<GoldCardAdminPage />} />
           {/* 积分管理三档（本项目新增）：设置 / 用户积分 / 流水，同页按子路径切换 */}
           <Route path="points/*" element={<PointsPage />} />
           {/* 徽章管理（0042）：定义 CRUD；用户派发在用户编辑页 */}
@@ -204,6 +207,8 @@ export function App() {
             <Route path="/mod/:fid" element={<ThemeRoute name="mod" />} />
             {/* VIP 收银台（§15）：套餐页公开可浏览；订单页需登录（收银台/卡密/轮询） */}
             <Route path="/vip" element={<ThemeRoute name="vip" />} />
+            {/* v8 兑换中心：金币卡 / VIP 卡聚合兑换 + 金币购买 VIP（人民币套餐仍在 /vip） */}
+            <Route path="/redeem" element={<ThemeRoute name="redeem" />} />
             <Route path="/order/:no" element={<ThemeRoute name="order" />} />
             {/* 404 页：未匹配路由 → 专门 404 页 */}
             <Route path="*" element={<ThemeRoute name="notfound" />} />

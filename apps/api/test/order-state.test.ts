@@ -72,6 +72,7 @@ const PLAN: VipPlanRow = {
   enabled: 1,
   sort: 0,
   gid: 0,
+  gold_price: 0,
 };
 
 const UPDATE_ORDER = { test: /UPDATE bbs_order SET/, rows: [], changes: 1 } as SqlRule;

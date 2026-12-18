@@ -37,7 +37,10 @@ type PointReason =
   | 'digest'
   | 'checkin'
   /* v 认证申请扣费（v/routes.ts 直写 point_log，reason='v_apply'） */
-  | 'v_apply';
+  | 'v_apply'
+  /* 金币卡兑换入账 / 金币购买 VIP 扣款（golds 无 point_log 账本，reason 仅作类型语义） */
+  | 'gold_card'
+  | 'vip_buy_gold';
 
 /** UTC 日序号（每日首帖/每日加分上限幂等键用） */
 export function dayNo(ts: number): number {

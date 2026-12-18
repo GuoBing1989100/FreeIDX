@@ -795,6 +795,8 @@ export interface VipPlan {
   currency: string;
   perks: { credits?: number } & Record<string, unknown>;
   gid: number;
+  /** v8：金币购买价（0 = 不支持金币购买） */
+  gold_price: number;
 }
 export function fetchVipPlans(): Promise<{ list: VipPlan[] }> {
   return apiGet<{ list: VipPlan[] }>('/api/vip/plans');
@@ -821,6 +823,31 @@ export interface PlacedOrder {
 }
 export function placeOrder(planId: number, provider: string): Promise<PlacedOrder> {
   return apiSend<PlacedOrder>('POST', '/api/orders', { planId, provider });
+}
+
+/** v8 聚合兑换：自动识别金币卡（兑金币）/ VIP 卡（建单开通） */
+export interface RedeemCodeResult {
+  kind: 'gold' | 'vip';
+  amount?: number;
+  golds?: number;
+  order_no?: string;
+  status?: string;
+  plan_id?: number;
+  plan_name?: string;
+}
+export function redeemCode(code: string): Promise<RedeemCodeResult> {
+  return apiSend<RedeemCodeResult>('POST', '/api/redeem-code', { code });
+}
+
+/** v8 金币购买 VIP（复用订单状态机 + 履约；成功返回最新金币余额） */
+export interface BuyVipGoldResult {
+  order_no: string;
+  status: string;
+  plan_id: number;
+  golds: number;
+}
+export function buyVipWithGold(planId: number): Promise<BuyVipGoldResult> {
+  return apiSend<BuyVipGoldResult>('POST', '/api/vip/buy-with-gold', { planId });
 }
 
 /** 订单查询（需登录 + 本人）：前端轮询兜底 webhook 延迟（服务端设计内行为） */

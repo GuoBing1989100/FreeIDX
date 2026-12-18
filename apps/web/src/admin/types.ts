@@ -672,6 +672,8 @@ export interface VipPlanRow {
   sort: number;
   /** 0004：履约时把买家挂入的用户组（0 = 不关联；服务端仅接受 0 或 gid>=100 的等级/会员组） */
   gid: number;
+  /** v8：金币购买价（金币，0 = 不支持金币购买；后台按计划配置，非固定人民币汇率） */
+  gold_price: number;
 }
 
 /** 计划表单提交体：price_cents 传分；perks 可直接传对象（服务端会 JSON.stringify） */
@@ -685,6 +687,8 @@ export interface VipPlanInput {
   sort?: number;
   /** 0 = 不关联；>0 需为 bbs_group 存在的等级/会员组（服务端校验） */
   gid?: number;
+  /** v8：金币购买价（0 = 不支持） */
+  gold_price?: number;
 }
 
 /** GET /api/admin/orders 的订单行；status ∈ pending|paid|fulfilled|refunded|closed（见 shared 的 OrderStatus） */
@@ -700,6 +704,8 @@ export interface AdminOrderRow {
   created_date: number;
   paid_date: number;
   fulfilled_date: number;
+  /** v8：金币支付单实际扣减的金币额（provider='gold' 时 >0） */
+  pay_gold?: number;
 }
 
 /** GET /api/admin/cards 的卡密行：status 0 未用 / 1 已用 / 2 已作废；redeemed_date/expire_date 为 unix 秒（0 = 无） */
@@ -720,6 +726,26 @@ export interface CardGenResult {
   batch_no: string;
   count: number;
   cards: AdminCardRow[];
+}
+
+/** v8 金币卡行（bbs_gold_card）：面额固定 10/20/50/100；status 0 未用 / 1 已用 / 2 已作废 */
+export interface AdminGoldCardRow {
+  id: number;
+  code: string;
+  amount: number;
+  batch_no: string;
+  status: number;
+  redeemed_uid: number;
+  redeemed_date: number;
+  expire_date: number;
+  create_date: number;
+}
+
+/** POST /api/admin/gold-cards 返回：明文卡密仅本次回显 */
+export interface GoldCardGenResult {
+  batch_no: string;
+  count: number;
+  cards: AdminGoldCardRow[];
 }
 
 /* ------------------------------------------------------------------ *

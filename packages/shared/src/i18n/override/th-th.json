@@ -640,7 +640,24 @@
     "attach_price_type_label": "สกุลเงิน",
     "buy_content_hint": "เมื่อเปิดการซื้อ เนื้อหาโพสต์และไฟล์แนบทั้งหมดต้องซื้อก่อนจึงจะดูหรือดาวน์โหลดได้ ไฟล์แนบจะปลดล็อกอัตโนมัติตามการซื้อโพสต์นี้ โดยไม่ต้องตั้งราคาแยกไฟล์ ผู้โพสต์ ผู้ดูแลระบบ และซูเปอร์มอดเรเตอร์สามารถเข้าถึงได้โดยตรง",
     "download_attach_price_confirm": "การดาวน์โหลดไฟล์แนบนี้ต้องหัก {price} {currency} ดำเนินการต่อหรือไม่?",
-    "attach_price_tag": "· {price} {currency}"
+    "attach_price_tag": "· {price} {currency}",
+    "redeem_entry": "ศูนย์แลกของรางวัล",
+    "redeem_title": "ศูนย์แลกของรางวัล",
+    "redeem_subtitle": "กรอกรหัสบัตรทองหรือบัตร VIP ระบบจะตรวจจับโดยอัตโนมัติ บัตรทองจะเติมทองเข้ายอดคงเหลือ ส่วนบัตร VIP จะเปิดใช้งานสมาชิก",
+    "redeem_code_placeholder": "กรอกรหัส (ไม่แยกตัวพิมพ์ใหญ่-เล็ก)",
+    "redeem_submit": "แลกทันที",
+    "redeem_success_gold": "แลกสำเร็จ: เติมทอง {amount} แล้ว ยอดคงเหลือปัจจุบัน: {golds}",
+    "redeem_success_vip": "แลกสำเร็จ: เปิดใช้งาน “{name}” แล้ว",
+    "redeem_gold_buy_title": "ซื้อ VIP ด้วยทอง",
+    "redeem_gold_balance": "ยอดทองคงเหลือปัจจุบัน",
+    "redeem_gold_buy_btn": "ซื้อด้วย {price} ทอง",
+    "redeem_gold_confirm": "ใช้ {price} ทองเพื่อซื้อ “{name}” หรือไม่? การหักทองไม่สามารถยกเลิกได้",
+    "redeem_gold_success": "สำเร็จ: เปิดใช้งาน “{name}” แล้ว ยอดทองคงเหลือปัจจุบัน: {golds}",
+    "redeem_gold_none": "ยังไม่มีแพ็กเกจ VIP ที่ซื้อด้วยทองได้",
+    "redeem_rmb_entry": "หรือซื้อแพ็กเกจ VIP ด้วยเงินหยวน",
+    "redeem_gold_card_hint": "บัตรทองสร้างโดยผู้ดูแลระบบ (ระดับ 10/20/50/100 ทอง) เมื่อแลกจะเติมจำนวนเท่ากับมูลค่าเข้ายอดทอง",
+    "redeem_plan_days": "ระยะเวลา {days} วัน",
+    "redeem_gold_unit": "ทอง"
   },
   "admin": {
     "site_text_i18n_title": "{field} หลายภาษา",
@@ -1485,6 +1502,21 @@
     "admin_badge_revoke_confirm": "Revoke badge \"{name}\" from this user?",
     "admin_badge_granted": "Badge granted",
     "admin_badge_revoked": "Badge revoked",
-    "admin_badge_revoke": "Revoke"
+    "admin_badge_revoke": "Revoke",
+    "admin_gold_cards": "บัตรทอง",
+    "gold_card_gen_title": "สร้างบัตรทองแบบกลุ่ม",
+    "gold_card_amount_label": "มูลค่า (ทอง)",
+    "gold_card_amount_hint": "ระดับคงที่: 10/20/50/100 ทอง เมื่อแลกจะเติมจำนวนเท่ากัน",
+    "gold_card_amount_option": "{amount} ทอง",
+    "gold_card_gen_btn": "สร้างบัตรทอง",
+    "gold_card_gen_ok": "สร้างบัตรทอง {count} ใบ (มูลค่า {amount} ทองต่อใบ แบทช์ {batch}) รหัสแบบข้อความธรรมดาแสดงเพียงครั้งเดียว โปรดคัดลอกและบันทึกทันที",
+    "gold_card_result_title": "บัตรทองที่สร้าง (แบทช์ {batch})",
+    "gold_card_col_amount": "มูลค่า",
+    "gold_card_amount_unit": "ทอง",
+    "gold_card_amount_invalid": "โปรดเลือกมูลค่าที่ถูกต้อง (10/20/50/100)",
+    "vip_col_gold_price": "ราคาทอง",
+    "vip_gold_price_label": "ราคาทอง (ทอง)",
+    "vip_gold_price_hint": "0 = ปิดการซื้อด้วยทอง; มากกว่า 0 อนุญาตให้ซื้อในศูนย์แลก",
+    "vip_gold_price_invalid": "ราคาทองต้องเป็นจำนวนเต็ม 0 ถึง 1,000,000 (0 = ปิดใช้งาน)"
   }
 }

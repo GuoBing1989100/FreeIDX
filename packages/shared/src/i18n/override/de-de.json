@@ -640,7 +640,24 @@
     "attach_price_type_label": "Währung",
     "buy_content_hint": "Wenn der Kauf aktiviert ist, sind Beitragstext und alle Anhänge erst nach dem Kauf sichtbar oder herunterladbar. Anhänge werden automatisch mit dem Kauf des Themas freigeschaltet – keine Einzelpreise. Autor, Administratoren und Super-Moderatoren haben direkten Zugriff.",
     "download_attach_price_confirm": "Der Download dieses Anhangs kostet {price} {currency}. Fortfahren?",
-    "attach_price_tag": "· {price} {currency}"
+    "attach_price_tag": "· {price} {currency}",
+    "redeem_entry": "Einlösezentrum",
+    "redeem_title": "Einlösezentrum",
+    "redeem_subtitle": "Gib einen Goldkarten- oder VIP-Kartencode ein; er wird automatisch erkannt. Goldkarten gutschreiben Gold, VIP-Karten aktivieren die Mitgliedschaft.",
+    "redeem_code_placeholder": "Code eingeben (Groß-/Kleinschreibung egal)",
+    "redeem_submit": "Jetzt einlösen",
+    "redeem_success_gold": "Erfolgreich eingelöst: {amount} Gold gutgeschrieben. Aktuelles Guthaben: {golds}",
+    "redeem_success_vip": "Erfolgreich eingelöst: „{name}\" ist aktiv.",
+    "redeem_gold_buy_title": "VIP mit Gold kaufen",
+    "redeem_gold_balance": "Aktuelles Goldguthaben",
+    "redeem_gold_buy_btn": "Für {price} Gold kaufen",
+    "redeem_gold_confirm": "{price} Gold für „{name}\" verwenden? Der Goldabzug kann nicht rückgängig gemacht werden.",
+    "redeem_gold_success": "Erfolg: „{name}\" aktiviert. Aktuelles Goldguthaben: {golds}",
+    "redeem_gold_none": "Derzeit kann kein VIP-Plan mit Gold gekauft werden.",
+    "redeem_rmb_entry": "VIP-Pläne auch in RMB kaufen",
+    "redeem_gold_card_hint": "Goldkarten werden vom Admin erstellt (Stufen 10/20/50/100 Gold). Beim Einlösen wird der Betrag exakt gutgeschrieben.",
+    "redeem_plan_days": "Laufzeit {days} Tage",
+    "redeem_gold_unit": "Gold"
   },
   "admin": {
     "site_text_i18n_title": "{field} in mehreren Sprachen",
@@ -1485,6 +1502,21 @@
     "admin_badge_revoke_confirm": "Revoke badge \"{name}\" from this user?",
     "admin_badge_granted": "Badge granted",
     "admin_badge_revoked": "Badge revoked",
-    "admin_badge_revoke": "Revoke"
+    "admin_badge_revoke": "Revoke",
+    "admin_gold_cards": "Goldkarten",
+    "gold_card_gen_title": "Goldkarten erstellen",
+    "gold_card_amount_label": "Stückwert (Gold)",
+    "gold_card_amount_hint": "Feste Stufen: 10/20/50/100 Gold; der eingelöste Betrag wird exakt gutgeschrieben.",
+    "gold_card_amount_option": "{amount} Gold",
+    "gold_card_gen_btn": "Goldkarten erstellen",
+    "gold_card_gen_ok": "{count} Goldkarte(n) erstellt ({amount} Gold je Karte, Charge {batch}). Klartextcodes werden nur einmal angezeigt – bitte sofort kopieren und speichern.",
+    "gold_card_result_title": "Erstellte Goldkarten (Charge {batch})",
+    "gold_card_col_amount": "Betrag",
+    "gold_card_amount_unit": "Gold",
+    "gold_card_amount_invalid": "Bitte gültigen Wert wählen (10/20/50/100)",
+    "vip_col_gold_price": "Goldpreis",
+    "vip_gold_price_label": "Goldpreis (Gold)",
+    "vip_gold_price_hint": "0 = Goldkauf deaktiviert; >0 erlaubt den Kauf im Einlösezentrum.",
+    "vip_gold_price_invalid": "Der Goldpreis muss eine ganze Zahl von 0 bis 1.000.000 sein (0 = deaktiviert)."
   }
 }

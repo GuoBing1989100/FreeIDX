@@ -34,6 +34,7 @@ export type ThemePageName =
   | 'mod'
   | 'paylist'
   | 'vip'
+  | 'redeem'
   | 'order'
   | 'notfound';
 

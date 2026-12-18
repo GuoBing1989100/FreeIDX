@@ -39,6 +39,7 @@ import { pointsRoutes } from './modules/points/routes';
 import { creditsRoutes } from './modules/credits/routes';
 import { orderRoutes } from './modules/order/routes';
 import { paymentRoutes } from './modules/payment/routes';
+import { goldcardRoutes } from './modules/goldcard/routes';
 import { modRoutes } from './modules/mod/routes';
 import { checkRoutes } from './modules/check/routes';
 import { rankRoutes } from './modules/rank/routes';
@@ -55,6 +56,7 @@ import { adminExtensionsRoutes } from './modules/admin/extensions';
 import { adminCheckRoutes } from './modules/admin/check';
 import { adminEmailRoutes } from './modules/admin/email';
 import { adminPaymentRoutes } from './modules/admin/payment';
+import { adminGoldCardRoutes } from './modules/admin/goldcard';
 import { adminPointRoutes } from './modules/admin/points';
 import { adminNoticeRoutes } from './modules/admin/notices';
 import { adminVRoutes } from './modules/admin/v';
@@ -273,6 +275,8 @@ app.route('/', creditsRoutes());
 app.route('/', orderRoutes());
 // M5 支付核心（T5-4）：webhook 分发 + 订单 checkout 装配（通道无关，插件提供 Provider）
 app.route('/', paymentRoutes());
+// 兑换中心（v8）：金币卡兑换 / 金币买 VIP / 聚合卡密兑换
+app.route('/', goldcardRoutes());
 // M3 版务批量（T3-1）：置顶/关闭/删除/移动/精华 + modlog
 app.route('/', modRoutes());
 // 内容审核（tt_check）：前台审核/回收站操作（后台审核按钮复用同一路由）
@@ -303,6 +307,8 @@ app.route('/', adminExtensionsRoutes());
 app.route('/', adminEmailRoutes());
 // M5 后台（T5-7）：VIP 计划 CRUD + 订单查询/退款/补单 + 卡密批量生成（§15.4，通道启停/密钥走通用 extensions）
 app.route('/', adminPaymentRoutes());
+// 后台金币卡管理（v8，0047）：批量生成/列表/作废/删除
+app.route('/', adminGoldCardRoutes());
 // 积分管理（本项目新增）：用户积分台账 + 手工调整 + 流水查询（奖励三键走 setting 白名单）
 app.route('/', adminPointRoutes());
 // 消息管理（huux_notice 后台）：全部消息列表 + 发送系统通知 + 删除

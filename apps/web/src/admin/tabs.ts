@@ -42,11 +42,12 @@ export const OTHER_TABS: TabItem[] = [
   { k: 'modlog', to: '/admin/modlogs', textKey: 'admin_mod_logs', fallback: 'Moderation Logs' },
 ];
 
-/** 支付管理（§15.4）：VIP 计划 / 订单 / 卡密三档（本项目新增） */
+/** 支付管理（§15.4 + v8）：VIP 计划 / 订单 / VIP 卡密 / 金币卡 四档 */
 export const PAY_TABS: TabItem[] = [
   { k: 'vip', to: '/admin/vip', textKey: 'admin_vip_plans', fallback: 'VIP Plans' },
   { k: 'order', to: '/admin/orders', textKey: 'admin_orders', fallback: 'Orders' },
   { k: 'card', to: '/admin/cards', textKey: 'admin_cards', fallback: 'Cards' },
+  { k: 'goldcard', to: '/admin/gold-cards', textKey: 'admin_gold_cards', fallback: 'Gold Cards' },
 ];
 
 /** 积分管理（本项目新增）：设置 / 用户积分 / 流水三档 */

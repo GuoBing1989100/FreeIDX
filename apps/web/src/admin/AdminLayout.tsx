@@ -66,9 +66,9 @@ const MENU: MenuGroup[] = [
       /* 「加V认证」后台（待审核/已通过/手动加V/收费设置四档同页切换）；
          icon 取 star（加V/认证徽章语义，shield 已被「内容审核」占用） */
       { key: 'v', to: '/admin/v', label: { textKey: 'admin_menu_v_verify', fallback: 'V Verification' }, icon: 'star', prefixes: ['/admin/v'] },
-      /* 「会员」= 原独立「支付」分组三页（VIP 计划/订单/卡密，§15.4）合并后的单入口：落 /admin/vip，
-         三条路由共用页内 PAY_TABS 切换，选中态由 prefixes 覆盖全部三条路径 */
-      { key: 'vip', to: '/admin/vip', label: { textKey: 'admin_menu_vip_open', fallback: 'Membership' }, icon: 'crown', prefixes: ['/admin/vip', '/admin/orders', '/admin/cards'] },
+      /* 「会员」= 原独立「支付」分组（VIP 计划/订单/VIP 卡密，§15.4）+ v8 金币卡合并后的单入口：落 /admin/vip，
+         各路由共用页内 PAY_TABS 切换，选中态由 prefixes 覆盖全部路径 */
+      { key: 'vip', to: '/admin/vip', label: { textKey: 'admin_menu_vip_open', fallback: 'Membership' }, icon: 'crown', prefixes: ['/admin/vip', '/admin/orders', '/admin/cards', '/admin/gold-cards'] },
       /* 「积分」= 本项目新增：设置/用户积分/流水三档同页切换，选中态覆盖三条子路径 */
       { key: 'points', to: '/admin/points', label: { textKey: 'admin_menu_points', fallback: 'Credit Settings' }, icon: 'database', prefixes: ['/admin/points'] },
       /* 「徽章管理」（0042）：徽章定义 CRUD + 经验链/手动类型，用户派发在用户编辑页；icon 用 medal */

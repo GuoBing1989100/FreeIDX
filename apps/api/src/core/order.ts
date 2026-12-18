@@ -28,6 +28,8 @@ export interface VipPlanRow {
   sort: number;
   /** 0004：履约时把买家挂入的用户组（0 = 不关联；<100 管理组禁止，见 fulfillOrder） */
   gid: number;
+  /** 0047：金币购买价（金币）；0 = 不支持金币购买 */
+  gold_price: number;
 }
 
 export interface OrderRow extends PayOrder {
@@ -42,9 +44,11 @@ export interface OrderRow extends PayOrder {
   planCredits: number;
   /** 下单时的挂组快照（0 = 不挂组）；-1 = 旧订单无快照 */
   planGid: number;
+  /** 0047：金币支付额（provider='gold' 时 >0；人民币/卡密单为 0） */
+  payGold: number;
 }
 
-const ORDER_COLS = 'order_no,uid,plan_id,amount_cents,currency,status,provider,provider_ref,created_date,paid_date,fulfilled_date,plan_duration_days,plan_credits,plan_gid';
+const ORDER_COLS = 'order_no,uid,plan_id,amount_cents,currency,status,provider,provider_ref,created_date,paid_date,fulfilled_date,plan_duration_days,plan_credits,plan_gid,pay_gold';
 
 /** 纯状态机：是否允许 from→to（单测全覆盖） */
 export function canTransit(from: OrderStatusValue, to: OrderStatusValue): boolean {
@@ -123,19 +127,20 @@ function mapOrder(r: Record<string, unknown>): OrderRow {
     planDurationDays: r.plan_duration_days == null ? -1 : Number(r.plan_duration_days),
     planCredits: r.plan_credits == null ? -1 : Number(r.plan_credits),
     planGid: r.plan_gid == null ? -1 : Number(r.plan_gid),
+    payGold: Number(r.pay_gold ?? 0),
   };
 }
 
 export async function findPlan(db: D1b, planId: number): Promise<VipPlanRow | null> {
   return db
-    .prepare<VipPlanRow>('SELECT id,name,duration_days,price_cents,currency,perks,enabled,sort,gid FROM bbs_vip_plan WHERE id = ?')
+    .prepare<VipPlanRow>('SELECT id,name,duration_days,price_cents,currency,perks,enabled,sort,gid,gold_price FROM bbs_vip_plan WHERE id = ?')
     .bind(planId)
     .first<VipPlanRow>();
 }
 
 export async function listEnabledPlans(db: D1b): Promise<VipPlanRow[]> {
   const r = await db
-    .prepare<VipPlanRow>('SELECT id,name,duration_days,price_cents,currency,perks,enabled,sort,gid FROM bbs_vip_plan WHERE enabled = 1 ORDER BY sort ASC, id ASC')
+    .prepare<VipPlanRow>('SELECT id,name,duration_days,price_cents,currency,perks,enabled,sort,gid,gold_price FROM bbs_vip_plan WHERE enabled = 1 ORDER BY sort ASC, id ASC')
     .all();
   return r.results;
 }
@@ -143,7 +148,7 @@ export async function listEnabledPlans(db: D1b): Promise<VipPlanRow[]> {
 /** 后台计划列表：含下架位，按 sort/id 排序（§15.4 GET /api/admin/vip/plans） */
 export async function listAllPlans(db: D1b): Promise<VipPlanRow[]> {
   const r = await db
-    .prepare<VipPlanRow>('SELECT id,name,duration_days,price_cents,currency,perks,enabled,sort,gid FROM bbs_vip_plan ORDER BY sort ASC, id ASC')
+    .prepare<VipPlanRow>('SELECT id,name,duration_days,price_cents,currency,perks,enabled,sort,gid,gold_price FROM bbs_vip_plan ORDER BY sort ASC, id ASC')
     .all();
   return r.results;
 }
@@ -158,18 +163,20 @@ export interface PlanInput {
   sort: number;
   /** 必填：bbs_group 里 gid>=100 的等级/会员组（校验在 admin 层 normalizePlan；履约挂组用） */
   gid: number;
+  /** 0047：金币购买价（金币），0=不支持 */
+  gold_price: number;
 }
 
 /** 后台新建计划（§15.4 admin CRUD） */
 export async function createPlan(db: D1b, p: PlanInput, ts: number): Promise<VipPlanRow | null> {
   await db
     .prepare(
-      'INSERT INTO bbs_vip_plan (name,duration_days,price_cents,currency,perks,enabled,sort,gid,create_date) VALUES (?,?,?,?,?,?,?,?,?)',
+      'INSERT INTO bbs_vip_plan (name,duration_days,price_cents,currency,perks,enabled,sort,gid,gold_price,create_date) VALUES (?,?,?,?,?,?,?,?,?,?)',
     )
-    .bind(p.name, p.duration_days, p.price_cents, p.currency, p.perks, p.enabled, p.sort, p.gid, ts)
+    .bind(p.name, p.duration_days, p.price_cents, p.currency, p.perks, p.enabled, p.sort, p.gid, p.gold_price, ts)
     .run();
   const r = await db
-    .prepare<VipPlanRow>('SELECT id,name,duration_days,price_cents,currency,perks,enabled,sort,gid FROM bbs_vip_plan ORDER BY id DESC LIMIT 1')
+    .prepare<VipPlanRow>('SELECT id,name,duration_days,price_cents,currency,perks,enabled,sort,gid,gold_price FROM bbs_vip_plan ORDER BY id DESC LIMIT 1')
     .first<VipPlanRow>();
   return r ?? null;
 }
@@ -179,8 +186,8 @@ export async function updatePlan(db: D1b, id: number, p: PlanInput): Promise<Vip
   const exists = await db.prepare<{ id: number }>('SELECT id FROM bbs_vip_plan WHERE id = ?').bind(id).first<{ id: number }>();
   if (!exists) return null;
   await db
-    .prepare('UPDATE bbs_vip_plan SET name=?,duration_days=?,price_cents=?,currency=?,perks=?,enabled=?,sort=?,gid=? WHERE id = ?')
-    .bind(p.name, p.duration_days, p.price_cents, p.currency, p.perks, p.enabled, p.sort, p.gid, id)
+    .prepare('UPDATE bbs_vip_plan SET name=?,duration_days=?,price_cents=?,currency=?,perks=?,enabled=?,sort=?,gid=?,gold_price=? WHERE id = ?')
+    .bind(p.name, p.duration_days, p.price_cents, p.currency, p.perks, p.enabled, p.sort, p.gid, p.gold_price, id)
     .run();
   return findPlan(db, id);
 }
@@ -263,16 +270,17 @@ export async function listStalePending(db: D1b, beforeTs: number, limit = 100): 
 /** 下单：读取计划价、落 pending 订单（provider 由上层支付装配补充） */
 export async function createOrder(
   core: Core,
-  args: { uid: number; plan: VipPlanRow; provider: string; ts: number },
+  args: { uid: number; plan: VipPlanRow; provider: string; ts: number; payGold?: number },
 ): Promise<OrderRow> {
   const orderNo = newOrderNo(args.ts);
   // 快照计划权益：此后计划被删/改价都不影响本单的履约与退款口径
   const planDurationDays = Math.max(0, Math.trunc(Number(args.plan.duration_days ?? 0)));
   const planCredits = perksCredits(args.plan.perks);
   const planGid = Math.trunc(Number(args.plan.gid ?? 0));
+  const payGold = Math.max(0, Math.trunc(args.payGold ?? 0));
   await core.db
     .prepare(
-      'INSERT INTO bbs_order (order_no,uid,plan_id,amount_cents,currency,status,provider,created_date,plan_duration_days,plan_credits,plan_gid) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+      'INSERT INTO bbs_order (order_no,uid,plan_id,amount_cents,currency,status,provider,created_date,plan_duration_days,plan_credits,plan_gid,pay_gold) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
     )
     .bind(
       orderNo,
@@ -286,6 +294,7 @@ export async function createOrder(
       planDurationDays,
       planCredits,
       planGid,
+      payGold,
     )
     .run();
   return {
@@ -303,7 +312,28 @@ export async function createOrder(
     planDurationDays,
     planCredits,
     planGid,
+    payGold,
   };
+}
+
+/**
+ * 金币购买 VIP 防双击/重试：取近 sinceTs 内同 uid+plan 的 provider='gold' 订单（任意状态）。
+ * 命中已 paid/fulfilled 的单时路由直接幂等返回，避免同步流程瞬间完成后第二次点击重复扣款；
+ * 命中 pending 单则交由 claim 占位 + 扣款流程处理（并发/上次中断）。
+ */
+export async function findRecentGoldOrder(
+  db: D1b,
+  uid: number,
+  planId: number,
+  sinceTs: number,
+): Promise<OrderRow | null> {
+  const r = await db
+    .prepare<Record<string, unknown>>(
+      `SELECT ${ORDER_COLS} FROM bbs_order WHERE uid = ? AND plan_id = ? AND provider = 'gold' AND created_date >= ? ORDER BY id DESC LIMIT 1`,
+    )
+    .bind(uid, planId, sinceTs)
+    .first<Record<string, unknown>>();
+  return r ? mapOrder(r) : null;
 }
 
 /**

@@ -45,6 +45,7 @@ function planDto(p: VipPlanRow): Record<string, unknown> {
     enabled: Number(p.enabled),
     sort: Number(p.sort),
     gid: Number(p.gid ?? 0),
+    gold_price: Number(p.gold_price ?? 0),
   };
 }
 
@@ -61,6 +62,7 @@ function orderDto(o: OrderRow): Record<string, unknown> {
     created_date: o.createdDate,
     paid_date: o.paidDate,
     fulfilled_date: o.fulfilledDate,
+    pay_gold: o.payGold,
   };
 }
 
@@ -86,7 +88,12 @@ async function normalizePlan(db: D1b, body: Record<string, unknown>, t: ApiT): P
   if (gid < LEVEL_GROUP_MIN) throw new AppError(Code.VALIDATION_ERROR, t('admin.planGidInvalid'));
   const g = await db.prepare<{ gid: number }>('SELECT gid FROM bbs_group WHERE gid = ?').bind(gid).first<{ gid: number }>();
   if (!g) throw new AppError(Code.VALIDATION_ERROR, t('admin.planGroupNotFound'));
-  return { name, duration_days, price_cents, currency, perks, enabled: enabled as 0 | 1, sort, gid };
+  // 0047：金币购买价（金币），0=不支持金币购买；上限 100 万防误填
+  const gold_price = Math.trunc(Number(body.gold_price ?? 0)) || 0;
+  if (!Number.isFinite(gold_price) || gold_price < 0 || gold_price > 1_000_000) {
+    throw new AppError(Code.VALIDATION_ERROR, t('admin.planPriceInvalid'));
+  }
+  return { name, duration_days, price_cents, currency, perks, enabled: enabled as 0 | 1, sort, gid, gold_price };
 }
 
 const STATUSES = new Set<OrderStatusValue>(['pending', 'paid', 'fulfilled', 'refunded', 'closed']);

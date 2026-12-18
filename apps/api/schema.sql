@@ -11,9 +11,9 @@
 --   pnpm --filter @freeidx/api db:apply && pnpm --filter @freeidx/api db:schema:dump
 -- 并把 migrations/ 与 schema.sql 一起提交。
 --
--- 对象统计：41 表 / 85 索引
+-- 对象统计：42 表 / 88 索引
 
--- ===== 表（41）=====
+-- ===== 表（42）=====
 CREATE TABLE bbs_ad_slot (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   position TEXT NOT NULL DEFAULT '',
@@ -64,7 +64,6 @@ CREATE TABLE bbs_attach_purchase (
   create_date INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (aid, uid)
 );
-DELETE FROM sqlite_sequence;
 
 CREATE TABLE bbs_badge (
   badge_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -180,6 +179,19 @@ CREATE TABLE bbs_forum_access (
   PRIMARY KEY (fid, gid)
 );
 
+CREATE TABLE bbs_gold_card (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  code TEXT NOT NULL UNIQUE,
+  amount INTEGER NOT NULL DEFAULT 0,
+  batch_no TEXT NOT NULL DEFAULT '',
+  status INTEGER NOT NULL DEFAULT 0,
+  redeemed_uid INTEGER NOT NULL DEFAULT 0,
+  redeemed_date INTEGER NOT NULL DEFAULT 0,
+  expire_date INTEGER NOT NULL DEFAULT 0,
+  create_date INTEGER NOT NULL DEFAULT 0
+);
+DELETE FROM sqlite_sequence;
+
 CREATE TABLE bbs_group (
   gid INTEGER PRIMARY KEY,
   name TEXT NOT NULL DEFAULT '',
@@ -290,7 +302,8 @@ CREATE TABLE bbs_order (
   fulfilled_date INTEGER NOT NULL DEFAULT 0,
   plan_duration_days INTEGER NOT NULL DEFAULT -1,
   plan_credits INTEGER NOT NULL DEFAULT -1,
-  plan_gid INTEGER NOT NULL DEFAULT -1
+  plan_gid INTEGER NOT NULL DEFAULT -1,
+  pay_gold INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE bbs_paylist (
@@ -524,10 +537,11 @@ CREATE TABLE bbs_vip_plan (
   enabled INTEGER NOT NULL DEFAULT 1,
   sort INTEGER NOT NULL DEFAULT 0,
   create_date INTEGER NOT NULL DEFAULT 0,
-  gid INTEGER NOT NULL DEFAULT 0
+  gid INTEGER NOT NULL DEFAULT 0,
+  gold_price INTEGER NOT NULL DEFAULT 0
 );
 
--- ===== 索引（85）=====
+-- ===== 索引（88）=====
 CREATE INDEX bbs_ad_slot_position ON bbs_ad_slot (position, enabled, sort);
 
 CREATE INDEX bbs_announcement_isshow ON bbs_announcement (isshow, aid);
@@ -693,6 +707,12 @@ CREATE INDEX bbs_v_apply_nonce ON bbs_v_apply (uid, nonce);
 CREATE INDEX bbs_v_apply_status ON bbs_v_apply (status, create_time);
 
 CREATE INDEX idx_card_redeemed_order ON bbs_card(redeemed_order_no);
+
+CREATE INDEX idx_gold_card_batch ON bbs_gold_card(batch_no);
+
+CREATE INDEX idx_gold_card_redeemed ON bbs_gold_card(redeemed_uid);
+
+CREATE INDEX idx_gold_card_status ON bbs_gold_card(status);
 
 CREATE INDEX idx_thread_reward_tid ON bbs_thread_reward (tid);
 

@@ -10,6 +10,7 @@ import type {
   AdSlotInput,
   AdSlotRow,
   AdminCardRow,
+  AdminGoldCardRow,
   AdminCheckPostRow,
   AdminCheckSetting,
   AdminCheckThreadRow,
@@ -27,6 +28,7 @@ import type {
   BannedUserRow,
   UserBanHistoryRow,
   CardGenResult,
+  GoldCardGenResult,
   ExtensionDetail,
   ExtensionRow,
   McpTokenCreated,
@@ -357,6 +359,18 @@ export const generateCards = (input: { planId: number; count: number; expire_dat
 export const voidCards = (ids: number[]) => apiSend<{ voided: number }>('POST', '/api/admin/cards/void', { ids });
 /** 批量删除卡密（仅未使用/已作废卡生效，已使用卡保留账目）：返回实际删除张数 */
 export const deleteCards = (ids: number[]) => apiSend<{ deleted: number }>('POST', '/api/admin/cards/delete', { ids });
+
+/* ---------------- 金币卡（v8，0047）：独立于 VIP 卡，面额固定 10/20/50/100 ---------------- */
+/** 金币卡列表：status ''=全部 / '0'=未用 / '1'=已用 / '2'=已作废；无 total（size 默认 50、上限 200） */
+export const getGoldCards = (q: { batch?: string; status?: string; page?: number; size?: number }) =>
+  apiGet<{ list: AdminGoldCardRow[]; page: number; size: number }>(`/api/admin/gold-cards${qs(q)}`);
+/** 批量生成金币卡：amount 必须为 10/20/50/100；返回 cards 明文仅本次回显 */
+export const generateGoldCards = (input: { amount: number; count: number; expire_date?: number; batch_no?: string }) =>
+  apiSend<GoldCardGenResult>('POST', '/api/admin/gold-cards', input);
+/** 批量作废金币卡（仅未使用卡生效）：返回实际作废张数 */
+export const voidGoldCards = (ids: number[]) => apiSend<{ voided: number }>('POST', '/api/admin/gold-cards/void', { ids });
+/** 批量删除金币卡（仅未使用/已作废卡生效，已使用卡保留账目）：返回实际删除张数 */
+export const deleteGoldCards = (ids: number[]) => apiSend<{ deleted: number }>('POST', '/api/admin/gold-cards/delete', { ids });
 
 /* ------------------------------------------------------------------ *
  * 消息管理：全部消息 / 发送系统通知

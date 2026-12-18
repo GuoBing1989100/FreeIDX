@@ -32,6 +32,7 @@ const theme: ThemeModule = {
     rank: lazyPage(() => import('./pages/RankListPage').then((m) => ({ default: m.RankListPage }))),
     mod: lazyPage(() => import('./pages/ModPage').then((m) => ({ default: m.ModPage }))),
     vip: lazyPage(() => import('./pages/VipPage').then((m) => ({ default: m.VipPage }))),
+    redeem: lazyPage(() => import('./pages/RedeemPage').then((m) => ({ default: m.RedeemPage }))),
     order: lazyPage(() => import('./pages/OrderPage').then((m) => ({ default: m.OrderPage }))),
     notfound: lazyPage(() => import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage }))),
   },

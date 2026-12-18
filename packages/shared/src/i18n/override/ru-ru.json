@@ -641,7 +641,24 @@
     "attach_price_type_label": "Валюта",
     "buy_content_hint": "При включении покупки текст темы и все вложения доступны для просмотра и скачивания только после покупки. Вложения автоматически открываются вместе с покупкой темы, отдельная цена не задаётся. Автор, администраторы и супермодераторы имеют прямой доступ.",
     "download_attach_price_confirm": "Скачивание этого вложения стоит {price} {currency}. Продолжить?",
-    "attach_price_tag": "· {price} {currency}"
+    "attach_price_tag": "· {price} {currency}",
+    "redeem_entry": "Центр обмена",
+    "redeem_title": "Центр обмена",
+    "redeem_subtitle": "Введите код золотой или VIP-карты — он определится автоматически. Золотые карты зачисляют золото на баланс, VIP-карты активируют подписку.",
+    "redeem_code_placeholder": "Введите код (без учёта регистра)",
+    "redeem_submit": "Обменять сейчас",
+    "redeem_success_gold": "Обмен успешен: зачислено {amount} золота. Текущий баланс: {golds}",
+    "redeem_success_vip": "Обмен успешен: «{name}» активирован.",
+    "redeem_gold_buy_title": "Купить VIP за золото",
+    "redeem_gold_balance": "Текущий баланс золота",
+    "redeem_gold_buy_btn": "Купить за {price} золота",
+    "redeem_gold_confirm": "Использовать {price} золота для покупки «{name}»? Списание золота необратимо.",
+    "redeem_gold_success": "Готово: «{name}» активирован. Текущий баланс золота: {golds}",
+    "redeem_gold_none": "Пока нет VIP-планов, доступных за золото.",
+    "redeem_rmb_entry": "Или купить VIP-планы за юани",
+    "redeem_gold_card_hint": "Золотые карты создаёт администратор (номиналы 10/20/50/100 золота). При обмене сумма зачисляется точно.",
+    "redeem_plan_days": "Срок {days} дней",
+    "redeem_gold_unit": "золото"
   },
   "admin": {
     "site_text_i18n_title": "«{field}» на других языках",
@@ -1486,6 +1503,21 @@
     "admin_badge_revoke_confirm": "Revoke badge \"{name}\" from this user?",
     "admin_badge_granted": "Badge granted",
     "admin_badge_revoked": "Badge revoked",
-    "admin_badge_revoke": "Revoke"
+    "admin_badge_revoke": "Revoke",
+    "admin_gold_cards": "Золотые карты",
+    "gold_card_gen_title": "Создать золотые карты",
+    "gold_card_amount_label": "Номинал (золото)",
+    "gold_card_amount_hint": "Фиксированные номиналы: 10/20/50/100 золота; при обмене сумма зачисляется точно.",
+    "gold_card_amount_option": "{amount} золота",
+    "gold_card_gen_btn": "Создать золотые карты",
+    "gold_card_gen_ok": "Создано золотых карт: {count} (по {amount} золота, партия {batch}). Коды в открытом виде показаны только один раз — скопируйте и сохраните их.",
+    "gold_card_result_title": "Созданные золотые карты (партия {batch})",
+    "gold_card_col_amount": "Номинал",
+    "gold_card_amount_unit": "золото",
+    "gold_card_amount_invalid": "Выберите допустимый номинал (10/20/50/100)",
+    "vip_col_gold_price": "Цена в золоте",
+    "vip_gold_price_label": "Цена в золоте (золото)",
+    "vip_gold_price_hint": "0 = покупка за золото отключена; >0 разрешает покупку в центре обмена.",
+    "vip_gold_price_invalid": "Цена в золоте должна быть целым числом от 0 до 1 000 000 (0 = отключено)."
   }
 }

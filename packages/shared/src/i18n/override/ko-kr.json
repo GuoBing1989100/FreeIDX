@@ -640,7 +640,24 @@
     "attach_price_type_label": "통화",
     "buy_content_hint": "구매를 켜면 본문과 모든 첨부파일을 구매한 후에 보거나 다운로드할 수 있습니다. 첨부파일은 개별 가격 설정 없이 본 게시글 구매에 자동으로 포함됩니다. 작성자, 관리자, 슈퍼모더레이터는 바로 접근할 수 있습니다.",
     "download_attach_price_confirm": "이 첨부파일을 다운로드하려면 {price} {currency}이(가) 필요합니다. 계속하시겠습니까?",
-    "attach_price_tag": "· {price} {currency}"
+    "attach_price_tag": "· {price} {currency}",
+    "redeem_entry": "교환 센터",
+    "redeem_title": "교환 센터",
+    "redeem_subtitle": "골드 카드 또는 VIP 카드 코드를 입력하면 자동으로 인식하여 교환합니다. 골드 카드는 해당 골드가 잔액에 충전되고, VIP 카드는 멤버십이 자동으로 활성화됩니다.",
+    "redeem_code_placeholder": "코드를 입력하세요 (대소문자 구분 없음)",
+    "redeem_submit": "지금 교환",
+    "redeem_success_gold": "교환 성공: {amount} 골드가 입금되었습니다. 현재 잔액: {golds}",
+    "redeem_success_vip": "교환 성공: \"{name}\"이(가) 활성화되었습니다.",
+    "redeem_gold_buy_title": "골드로 VIP 구매",
+    "redeem_gold_balance": "현재 골드 잔액",
+    "redeem_gold_buy_btn": "{price} 골드로 구매",
+    "redeem_gold_confirm": "{price} 골드로 \"{name}\"을(를) 구매하시겠습니까? 골드 차감은 취소할 수 없습니다.",
+    "redeem_gold_success": "성공: \"{name}\"이(가) 활성화되었습니다. 현재 골드 잔액: {golds}",
+    "redeem_gold_none": "골드로 구매할 수 있는 VIP 플랜이 없습니다.",
+    "redeem_rmb_entry": "위안화로 VIP 플랜 구매하기",
+    "redeem_gold_card_hint": "골드 카드는 관리자가 백엔드에서 생성합니다(10/20/50/100 골드). 교환 시 해당 금액이 골드 잔액에 충전됩니다.",
+    "redeem_plan_days": "기간 {days}일",
+    "redeem_gold_unit": "골드"
   },
   "admin": {
     "site_text_i18n_title": "{field} 다국어",
@@ -1485,6 +1502,21 @@
     "admin_badge_revoke_confirm": "Revoke badge \"{name}\" from this user?",
     "admin_badge_granted": "Badge granted",
     "admin_badge_revoked": "Badge revoked",
-    "admin_badge_revoke": "Revoke"
+    "admin_badge_revoke": "Revoke",
+    "admin_gold_cards": "골드 카드",
+    "gold_card_gen_title": "골드 카드 일괄 생성",
+    "gold_card_amount_label": "권면액(골드)",
+    "gold_card_amount_hint": "고정 권면액: 10/20/50/100 골드. 교환 시 해당 금액이 충전됩니다.",
+    "gold_card_amount_option": "{amount} 골드",
+    "gold_card_gen_btn": "골드 카드 생성",
+    "gold_card_gen_ok": "골드 카드 {count}장 생성(권면액 {amount} 골드, 배치 {batch}). 평문 코드는 이번에만 표시되니 지금 복사하여 저장하세요.",
+    "gold_card_result_title": "생성된 골드 카드(배치 {batch})",
+    "gold_card_col_amount": "권면액",
+    "gold_card_amount_unit": "골드",
+    "gold_card_amount_invalid": "유효한 권면액을 선택하세요(10/20/50/100)",
+    "vip_col_gold_price": "골드 가격",
+    "vip_gold_price_label": "골드 가격(골드)",
+    "vip_gold_price_hint": "0 = 골드 구매 비활성화. 0보다 크면 교환 센터에서 골드로 구매할 수 있습니다.",
+    "vip_gold_price_invalid": "골드 가격은 0~1,000,000 사이 정수(0 = 구매 비활성화)."
   }
 }

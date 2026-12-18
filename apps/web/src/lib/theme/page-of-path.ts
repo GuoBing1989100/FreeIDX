@@ -26,6 +26,7 @@ export function pageNameOfPath(pathname: string): ThemePageName {
   if (p === '/rank') return 'rank';
   if (/^\/mod\/\d+$/.test(p)) return 'mod';
   if (p === '/vip') return 'vip';
+  if (p === '/redeem') return 'redeem';
   if (/^\/order\/[^/]+$/.test(p)) return 'order';
   return 'notfound';
 }

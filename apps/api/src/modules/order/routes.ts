@@ -32,6 +32,7 @@ function planDto(p: VipPlanRow): Record<string, unknown> {
     currency: String(p.currency),
     perks,
     gid: Number(p.gid ?? 0),
+    gold_price: Number(p.gold_price ?? 0),
   };
 }
 
