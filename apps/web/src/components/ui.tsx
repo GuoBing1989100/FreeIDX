@@ -4,8 +4,8 @@
  * 卡头 = 透明底 + 1px #dee2e6 下边线 + #454d55 字（.zh-card-header）；列表发丝线 border-zh-line。
  * 一律消费 globals.css @theme 令牌，勿写死色值（主题专有色 zh、lt 前缀令牌除外）。
  */
-import { Fragment, useEffect, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Fragment, useEffect, useMemo, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
+import { Link, useLocation } from 'react-router';
 import type { BadgeProgress, BadgeView, ForumNode, MedalProgress } from '@freeidx/shared';
 import { Icon, type IconName } from './icons';
 import { Avatar } from './Avatar';
@@ -311,48 +311,78 @@ function SideNav({ items, ariaLabel, divider = true }: { items: SideNavItem[]; a
   const forumlist = useAuth((s) => s.forumlist);
   const loaded = useAuth((s) => s.loaded);
   const t = useT();
+  const location = useLocation();
   /* 版块名多语言（0027）：按当前界面语言取词 */
   const fname = useForumName();
   const [collapsed, toggle] = useSideNavCollapsed();
+  /* 当前路由对应的版块 fid（/forum/:fid），用于左侧导航高亮；首页入口单独按 pathname==='/' 判定 */
+  const activeFid = useMemo(() => {
+    const m = location.pathname.match(/^\/forum\/(\d+)/);
+    return m ? Number(m[1]) : 0;
+  }, [location.pathname]);
   const itemCls = (active: boolean) =>
     cx(
       /* min-h + py：单行仍为 40px；多语言长名称换行后自然撑高，不截断 */
-      'flex min-h-10 items-center gap-2.5 rounded-[5px] px-3 py-2 text-sm leading-6 transition-colors outline-none',
+      'relative flex min-h-10 items-center gap-2.5 rounded-[8px] px-3 py-2 text-sm leading-6 transition-all duration-200 outline-none',
       collapsed && 'justify-center gap-0 px-0 py-0',
-      active ? 'bg-[rgba(41,151,247,0.1)] font-medium text-[#2997f7]' : 'text-foreground hover:bg-lt-hover',
+      active
+        ? 'bg-gradient-to-r from-brand/[0.14] to-brand/[0.05] font-semibold text-brand shadow-[inset_0_0_0_1px_rgba(64,158,255,0.18)]'
+        : 'text-foreground hover:translate-x-0.5 hover:bg-brand/[0.07] hover:text-brand',
     );
+  /* 激活项左侧 3px 圆角指示条（折叠态隐藏，避免图标轨拥挤） */
+  const activeBar = (active: boolean) =>
+    active && !collapsed ? (
+      <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-gradient-to-b from-[#5bb8ff] to-brand" aria-hidden="true" />
+    ) : null;
   const toggleLabel = collapsed ? t('side_nav_expand') : t('side_nav_collapse');
   /* 侧栏图标统一 28×28 圆角方块：主页入口与版块图标同尺寸、同风格 */
   const iconBox =
-    'flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[8px]';
+    'flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[8px] transition-all duration-200';
   /* 二级版块：一级版块（父不可见的子版块回退为一级，避免入口丢失）+ 其下缩进子项 */
   const tops = forumlist.filter((f) => !f.parentFid || !forumlist.some((p) => p.fid === f.parentFid));
   const kidsOf = (fid: number) => forumlist.filter((f) => f.parentFid === fid);
   /* 版块栏图标显示开关（0029，后台版块列表逐版块设置）：关掉后只显示版块名。
      折叠成 56px 图标轨时没有名称可看，仍回退图标，避免出现无法点击识别的空白行 */
   const iconVisible = (f: ForumNode) => f.iconShow !== 0 || collapsed;
-  const forumLink = (f: ForumNode) => (
-    <Link to={`/forum/${f.fid}`} title={fname(f)} className={itemCls(false)}>
-      {iconVisible(f) &&
-        (f.iconUrl ? (
-          <img src={f.iconUrl} alt="" className="size-7 shrink-0 rounded-[8px] object-contain" />
-        ) : (
-          <span className={cx(iconBox, 'bg-lt-soft text-zh-grey')} aria-hidden="true">
-            <Icon name="folder" className="size-[18px]" />
+  const forumLink = (f: ForumNode) => {
+    const active = f.fid === activeFid;
+    return (
+      <Link to={`/forum/${f.fid}`} title={fname(f)} aria-current={active ? 'page' : undefined} className={itemCls(active)}>
+        {activeBar(active)}
+        {iconVisible(f) &&
+          (f.iconUrl ? (
+            <img
+              src={f.iconUrl}
+              alt=""
+              className={cx('size-7 shrink-0 rounded-[8px] object-contain transition-transform duration-200', active && 'scale-105')}
+            />
+          ) : (
+            <span
+              className={cx(
+                iconBox,
+                active ? 'bg-gradient-to-br from-[#5bb8ff] to-brand text-white shadow-[0_4px_10px_-3px_rgba(64,158,255,0.7)]' : 'bg-lt-soft text-zh-grey group-hover:bg-brand/10',
+              )}
+              aria-hidden="true"
+            >
+              <Icon name="folder" className="size-[18px]" />
+            </span>
+          ))}
+        {/* 版块名多语言：俄语/德语等较长时换行显示，break-words 兜底超长单词；
+            0038：后台给版块配的名称颜色只作用在文字上（图标/底色不受影响）；激活时统一品牌色 */}
+        {!collapsed && (
+          <span
+            className="min-w-0 flex-1 break-words"
+            style={active ? undefined : f.nameColor ? { color: f.nameColor } : undefined}
+          >
+            {fname(f)}
           </span>
-        ))}
-      {/* 版块名多语言：俄语/德语等较长时换行显示，break-words 兜底超长单词；
-          0038：后台给版块配的名称颜色只作用在文字上（图标/底色不受影响） */}
-      {!collapsed && (
-        <span className="min-w-0 flex-1 break-words" style={f.nameColor ? { color: f.nameColor } : undefined}>
-          {fname(f)}
-        </span>
-      )}
-      {/* 0039：无读权限但后台允许显示入口的版块 —— 只多一个小锁，不改成不可点，
-          点进去由版块页给出「仅会员可见」提示（比这里灰掉更容易让人去了解会员） */}
-      {f.locked === 1 && <Icon name="lock" className="size-3.5 shrink-0 text-zh-grey" aria-hidden="true" />}
-    </Link>
-  );
+        )}
+        {/* 0039：无读权限但后台允许显示入口的版块 —— 只多一个小锁，不改成不可点，
+            点进去由版块页给出「仅会员可见」提示（比这里灰掉更容易让人去了解会员） */}
+        {f.locked === 1 && <Icon name="lock" className={cx('size-3.5 shrink-0', active ? 'text-brand' : 'text-zh-grey')} aria-hidden="true" />}
+      </Link>
+    );
+  };
   return (
     <div
       className={cx(
@@ -361,29 +391,41 @@ function SideNav({ items, ariaLabel, divider = true }: { items: SideNavItem[]; a
         collapsed ? 'w-[56px]' : 'w-[190px]',
       )}
     >
-      <nav aria-label={ariaLabel} className="zh-card mb-4 py-2">
+      <nav aria-label={ariaLabel} className="zh-card mb-4 rounded-[10px] py-2 shadow-[0_6px_20px_-12px_rgba(31,73,119,0.28)]">
         {/* 导航项与折叠按钮同一行：展开时项在左、按钮在右；折叠（56px）时纵向排列、按钮置顶 */}
         <div className={cx('flex gap-1 px-2', collapsed ? 'flex-col items-center' : 'items-center')}>
           <ul className={cx('min-w-0', collapsed ? 'w-full' : 'flex-1')}>
-            {items.map((it) => (
-              /* 外层 div 已有 px-2（等价下方版块项 li 的 px-2），此处不再加内边距，否则整行右移 8px */
-              <li key={it.k}>
-                <Link
-                  to={it.to}
-                  title={collapsed ? it.label : undefined}
-                  aria-current={it.active ? 'page' : undefined}
-                  className={itemCls(!!it.active)}
-                >
-                  {/* 与版块图标同尺寸（28px）、同灰色调，不加底色方块 */}
-                  <Icon
-                    name={it.icon}
-                    className={cx('size-7 shrink-0', it.active ? 'text-brand' : 'text-zh-grey')}
-                    aria-hidden="true"
-                  />
-                  {!collapsed && <span className="min-w-0 flex-1 break-words">{it.label}</span>}
-                </Link>
-              </li>
-            ))}
+            {items.map((it) => {
+              /* 首页入口（to='/'）在根路径时自动高亮；其余入口沿用调用方传入的 active */
+              const homeActive = it.to === '/' && location.pathname === '/';
+              const active = !!it.active || homeActive;
+              return (
+                /* 外层 div 已有 px-2（等价下方版块项 li 的 px-2），此处不再加内边距，否则整行右移 8px */
+                <li key={it.k}>
+                  <Link
+                    to={it.to}
+                    title={collapsed ? it.label : undefined}
+                    aria-current={active ? 'page' : undefined}
+                    className={itemCls(active)}
+                  >
+                    {activeBar(active)}
+                    {/* 与版块图标同尺寸（28px）；激活时品牌渐变底白图标，非激活灰调 */}
+                    <span
+                      className={cx(
+                        iconBox,
+                        active
+                          ? 'bg-gradient-to-br from-[#5bb8ff] to-brand text-white shadow-[0_4px_10px_-3px_rgba(64,158,255,0.7)]'
+                          : 'bg-lt-soft text-zh-grey',
+                      )}
+                      aria-hidden="true"
+                    >
+                      <Icon name={it.icon} className="size-[18px]" />
+                    </span>
+                    {!collapsed && <span className="min-w-0 flex-1 break-words">{it.label}</span>}
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
           <button
             type="button"

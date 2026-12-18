@@ -65,9 +65,13 @@ function NavItem({
   iconUrl?: string;
 }) {
   const cls = cx(
-    'flex items-center gap-1.5 whitespace-nowrap transition-colors',
-    compact ? 'rounded-[3px] px-3 py-1.5 text-sm' : 'h-full px-4 text-[16px]',
-    active ? 'font-medium text-brand' : 'text-[#6c757d] hover:text-brand',
+    'group relative flex items-center gap-1.5 whitespace-nowrap transition-all duration-200 outline-none',
+    compact ? 'rounded-full px-3 py-1.5 text-sm' : 'rounded-full px-3.5 py-1.5 text-[15px]',
+    active
+      ? compact
+        ? 'bg-brand/10 font-semibold text-brand'
+        : 'bg-gradient-to-r from-[#2f9bff] to-[#409eff] font-semibold text-white shadow-[0_8px_18px_-8px_rgba(64,158,255,0.85)]'
+      : 'text-[#5b6470] hover:-translate-y-px hover:bg-brand/[0.08] hover:text-brand',
   );
   const inner = (
     <>
@@ -83,14 +87,14 @@ function NavItem({
         <Icon
           name={icon}
           className={cx(
-            'shrink-0',
+            'shrink-0 transition-colors',
             compact ? 'size-3.5' : 'size-[17px]',
-            NAV_ICON_TINT[icon] ?? (active ? 'opacity-100' : 'opacity-80'),
+            active ? (compact ? 'text-brand' : 'text-white') : NAV_ICON_TINT[icon] ?? 'opacity-80',
           )}
           aria-hidden="true"
         />
       ) : (
-        external && <Icon name="link" className="size-3.5 shrink-0 opacity-70" />
+        external && <Icon name="link" className={cx('size-3.5 shrink-0', active ? 'text-white/90' : 'opacity-70')} />
       )}
       {label}
     </>

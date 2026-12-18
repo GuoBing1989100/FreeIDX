@@ -225,11 +225,18 @@ export function ForumPage() {
         aside={
           <>
             {me && <CreateButton fid={fid} text={t('create_new_thread')} />}
-            {/* 版块统计卡（卡头带背景图） */}
-            <section className="zh-card mb-4">
-              <div className="zh-card-header flex items-center gap-2 bg-[url(/theme-light/itemBg2.webp)] bg-cover bg-center px-5 py-3 text-sm font-medium">
-                <Icon name="chart_bar" className="size-4" />
-                <span>{t('forum_details')}</span>
+            {/* 版块统计卡（卡头：品牌渐变横幅 + 装饰光斑，替代旧 itemBg2 背景图） */}
+            <section className="zh-card mb-4 overflow-hidden rounded-[10px] shadow-[0_8px_24px_-14px_rgba(31,73,119,0.45)]">
+              <div className="relative flex items-center gap-2.5 overflow-hidden bg-gradient-to-r from-[#1f8fff] via-[#3b9bff] to-[#6a8bff] px-5 py-4 text-sm font-semibold text-white">
+                {/* 装饰光斑 + 细网格高光，增强横幅质感 */}
+                <span className="pointer-events-none absolute -right-6 -top-10 size-28 rounded-full bg-white/15 blur-xl" aria-hidden="true" />
+                <span className="pointer-events-none absolute -bottom-12 right-16 size-24 rounded-full bg-[#9fd0ff]/30 blur-2xl" aria-hidden="true" />
+                <span className="pointer-events-none absolute inset-0 opacity-[0.12] [background-image:linear-gradient(rgba(255,255,255,.7)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.7)_1px,transparent_1px)] [background-size:18px_18px]" aria-hidden="true" />
+                <span className="relative grid size-8 shrink-0 place-items-center rounded-[9px] bg-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] backdrop-blur-sm">
+                  <Icon name="chart_bar" className="size-4" />
+                </span>
+                <span className="relative tracking-wide">{t('forum_details')}</span>
+                <span className="relative ml-auto h-1.5 w-1.5 rounded-full bg-white/80 shadow-[0_0_8px_2px_rgba(255,255,255,0.6)]" aria-hidden="true" />
               </div>
               <div className="p-4">
                 <div className="flex items-center gap-2">
