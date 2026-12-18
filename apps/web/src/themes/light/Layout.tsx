@@ -12,6 +12,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { GroupId, AVAILABLE_LOCALES, NATIVE_LANG_NAMES, siteTitleOf } from '@freeidx/shared';
 import { useAuth } from '../../store/auth';
+import { fmtGold } from '../../lib/currency';
 import { useAuthModal } from '../../store/authModal';
 import { AuthModal } from '../../components/AuthModal';
 import {
@@ -379,7 +380,7 @@ function UserMenu() {
               <div className="flex items-center gap-2 rounded-[4px] bg-[rgba(41,151,247,0.1)] px-2.5 py-1.5">
                 <Icon name="gem" className="size-3.5 text-brand" />
                 {t('credits_gold')}
-                <b className="ml-auto tabular-nums text-foreground">{me.golds ?? 0}</b>
+                <b className="ml-auto tabular-nums text-foreground">{fmtGold(me.golds)}</b>
               </div>
               <div className="rounded-[4px] bg-[rgba(41,151,247,0.1)] px-2.5 py-1.5">
                 <div className="flex items-center gap-2">
@@ -829,7 +830,7 @@ export function Layout({ children }: { children?: ReactNode }) {
                           {t('credits_label')} {me.credits ?? 0}
                         </span>
                         <span>
-                          {t('credits_gold')} {me.golds ?? 0}
+                          {t('credits_gold')} {fmtGold(me.golds)}
                         </span>
                       </div>
                     </div>

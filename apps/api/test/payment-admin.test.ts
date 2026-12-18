@@ -309,3 +309,52 @@ describe('GET /api/admin/points/income（付费帖收入面板）', () => {
     expect((b.data as { days: number }).days).toBe(1);
   });
 });
+
+describe('PUT /api/admin/points/rules 与 /balance（金币一位小数口径）', () => {
+  function adminEnv(rules: SqlRule[]) {
+    const base: SqlRule[] = [
+      { test: /SELECT v FROM bbs_kv WHERE k = \?/, first: (p: readonly unknown[]) => (p[0] === 'extensions' ? { v: '{}' } : p[0] === 'setting' ? { v: SETTING } : { v: '{}' }) },
+      { test: /SELECT v FROM bbs_cache/, first: null },
+      { test: /REPLACE INTO bbs_cache/, rows: [] },
+      { test: /DELETE FROM bbs_cache/, rows: [] },
+      { test: /SELECT gid,token_version FROM bbs_user/, first: { gid: 1, token_version: 0 } },
+      ...rules,
+    ];
+    const { db, calls } = fakeD1Sql(base);
+    return { env: { DB: db, CACHE: fakeKv(), FILES: {}, SITE_URL: 'http://localhost', JWT_SECRET: ADMIN_SECRET } as never, calls };
+  }
+
+  it('矩阵：post_gold=0.2 落库为 0.2；thread_gold=1.8 等其余金币列仍取整为 1', async () => {
+    const { env, calls } = adminEnv([{ test: /REPLACE INTO bbs_kv/, rows: [] }]);
+    const body = {
+      post_exp: 0.5, post_gold: 0.2, post_rmb: 0,
+      thread_exp: 2, thread_gold: 1.8, thread_rmb: 0,
+      limit: 0, min: 0, exchange_n: 1, exchange_c: 1, convert_exchange: 0,
+    };
+    const res = await app.request('/api/admin/points/rules', { method: 'PUT', headers: await adminCookie(), body: JSON.stringify(body) }, env);
+    expect((await json(res)).code).toBe(Code.OK);
+    const kv = calls.find((c) => /REPLACE INTO bbs_kv/.test(c.sql));
+    expect(kv).toBeTruthy();
+    const saved = JSON.parse(String(kv!.params[1])) as Record<string, number>;
+    expect(saved.post_gold).toBe(0.2);
+    expect(saved.post_exp).toBe(0.5);
+    expect(saved.thread_gold).toBe(1); // 仅回帖金币放行小数，其余金币列整数截断
+    expect(saved.thread_exp).toBe(2);
+  });
+
+  it('手动余额：golds=0.2 绝对覆盖写入（一位小数），rmbs 仍整数', async () => {
+    const { env, calls } = adminEnv([
+      { test: /SELECT uid,credits,golds,rmbs FROM bbs_user WHERE username = \?/, first: { uid: 7, credits: 10, golds: 886, rmbs: 0 } },
+      { test: /UPDATE bbs_user SET golds = \?, rmbs = \?/, rows: [] },
+    ]);
+    const res = await app.request('/api/admin/points/balance', {
+      method: 'PUT', headers: await adminCookie(),
+      body: JSON.stringify({ username: 'tester', exp: 10, golds: 0.2, rmbs: 0 }),
+    }, env);
+    expect((await json(res)).code).toBe(Code.OK);
+    const upd = calls.find((c) => /UPDATE bbs_user SET golds = \?, rmbs = \?/.test(c.sql));
+    expect(upd).toBeTruthy();
+    expect(Number(upd!.params[0])).toBe(0.2);
+    expect(Number(upd!.params[1])).toBe(0);
+  });
+});

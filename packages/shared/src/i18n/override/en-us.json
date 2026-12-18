@@ -1518,14 +1518,15 @@
     "vip_gold_price_label": "Gold Price (Gold)",
     "vip_gold_price_hint": "0 = gold purchase disabled; >0 lets users buy this plan in the Redeem Center.",
     "vip_gold_price_invalid": "Gold price must be an integer from 0 to 1,000,000 (0 = disabled).",
-    "point_reply_guard_title": "Reply reward anti-abuse",
-    "point_reply_guard_hint": "Only skips reward granting; normal replies are still allowed. Set 0 to disable.",
+    "point_reply_guard_title": "Reply reward anti-abuse (EXP / Gold / Dog coins)",
+    "point_reply_guard_hint": "When triggered, the normal EXP, Gold and Dog-coin rewards for that reply are skipped (the reply itself is still posted). Set 0 to disable.",
     "point_reply_daily_limit": "Daily reward reply limit",
-    "point_reply_daily_limit_hint": "Only the first N replies per user per day earn rewards; later replies earn none. 0 = unlimited",
+    "point_reply_daily_limit_hint": "Only the first N replies per user per day earn EXP/Gold/Dog rewards; later replies earn none. 0 = unlimited",
     "point_reply_first_per_thread": "First reply per thread only",
-    "point_reply_first_per_thread_hint": "A user earns a reward only on their first reply in a given thread",
+    "point_reply_first_per_thread_hint": "A user earns EXP/Gold/Dog rewards only on their first reply in a given thread",
     "point_reply_min_chars": "Minimum valid characters",
-    "point_reply_min_chars_hint": "Replies shorter than this (whitespace stripped) earn no reward; 0 = no filter",
-    "point_reward_invalid_decimal": "{label} must be a non-negative number (at most one decimal place)"
+    "point_reply_min_chars_hint": "Replies shorter than this (whitespace stripped) earn no EXP/Gold/Dog reward; 0 = no filter",
+    "point_reward_invalid_decimal": "{label} must be a non-negative number (at most one decimal place)",
+    "point_rules_gold_decimal_hint": "Reply gold supports one decimal place (e.g. 0.2 / 0.5; about 1 gold per 5 replies); other gold rewards (threads, highlights, downloads) remain integers."
   }
 }

@@ -18,6 +18,7 @@ import { useT } from '../../../lib/i18n';
 import { Breadcrumb } from '../../../components/ui';
 import { Icon } from '../../../components/icons';
 import { cx } from '../../../lib/cx';
+import { fmtGold } from '../../../lib/currency';
 
 interface Msg {
   tone: 'ok' | 'err';
@@ -195,7 +196,7 @@ export function RedeemPage() {
           <div className="flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-4 py-1.5">
             <Icon name="coins" className="size-4 text-amber-500" />
             <span className="text-xs text-amber-700/90 dark:text-amber-300/80">{t('redeem_gold_balance')}</span>
-            <b className="text-base font-extrabold tabular-nums text-amber-600 dark:text-amber-300">{golds}</b>
+            <b className="text-base font-extrabold tabular-nums text-amber-600 dark:text-amber-300">{fmtGold(golds)}</b>
           </div>
         </div>
 

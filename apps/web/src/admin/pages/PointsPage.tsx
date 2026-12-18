@@ -14,6 +14,7 @@ import { uiLocale } from '../../lib/api';
 import type { AdminUserRow } from '../types';
 import { useAdminT } from '../t';
 import { useGroupName } from '../../lib/i18n';
+import { fmtGold } from '../../lib/currency';
 import { useAdminAction } from '../use-action';
 import { POINT_TABS } from '../tabs';
 import { PageTitle, TabBar, Card, Table, Badge, Button, Input, Select, Field, Alert, ErrorState, useHydrateOnce } from '../ui';
@@ -163,19 +164,19 @@ function SettingTab() {
               <Input type="number" min={0} step="0.1" value={daily} onChange={(e) => setDaily(e.target.value)} className="w-[160px]" />
             </Field>
             <div className="mt-4 border-t border-zh-line pt-3">
-              <div className="mb-2 text-sm font-semibold text-foreground">{t('point_reply_guard_title', '回帖奖励防刷')}</div>
-              <p className="mb-2 text-xs text-muted">{t('point_reply_guard_hint', '仅跳过回帖奖励发放，不阻止正常回帖；数值 0 表示关闭该项。')}</p>
+              <div className="mb-2 text-sm font-semibold text-foreground">{t('point_reply_guard_title', '回帖奖励防刷（经验/金币/狗币）')}</div>
+              <p className="mb-2 text-xs text-muted">{t('point_reply_guard_hint', '命中后跳过本次回帖的经验、金币、狗币常规奖励（不阻止正常回帖）；数值 0 表示关闭该项。')}</p>
               <div className="flex flex-wrap gap-3">
-                <Field label={t('point_reply_daily_limit', '每日奖励次数上限')} hint={t('point_reply_daily_limit_hint', '每人每天前 N 次回帖发奖，超出后回帖不再发奖；0 = 不限')}>
+                <Field label={t('point_reply_daily_limit', '每日奖励次数上限')} hint={t('point_reply_daily_limit_hint', '每人每天前 N 次回帖发放经验/金币/狗币奖励，超出后回帖不再发奖；0 = 不限')}>
                   <Input type="number" min={0} step={1} value={replyDaily} onChange={(e) => setReplyDaily(e.target.value)} className="w-[140px]" />
                 </Field>
-                <Field label={t('point_reply_first_per_thread', '同帖仅首次回复发奖')} hint={t('point_reply_first_per_thread_hint', '同一用户在同一帖子只在首次回复时发奖')}>
+                <Field label={t('point_reply_first_per_thread', '同帖仅首次回复发奖')} hint={t('point_reply_first_per_thread_hint', '同一用户在同一帖子只在首次回复时发放经验/金币/狗币奖励')}>
                   <Select value={replyFirst} onChange={(e) => setReplyFirst(e.target.value)} className="w-[140px]">
                     <option value="0">{t('no_label', '否')}</option>
                     <option value="1">{t('yes_label', '是')}</option>
                   </Select>
                 </Field>
-                <Field label={t('point_reply_min_chars', '最小有效字数')} hint={t('point_reply_min_chars_hint', '回复去空白后少于该字数不发奖；0 = 不过滤')}>
+                <Field label={t('point_reply_min_chars', '最小有效字数')} hint={t('point_reply_min_chars_hint', '回复去空白后少于该字数不发放经验/金币/狗币奖励；0 = 不过滤')}>
                   <Input type="number" min={0} step={1} value={replyMinChars} onChange={(e) => setReplyMinChars(e.target.value)} className="w-[140px]" />
                 </Field>
               </div>
@@ -367,7 +368,7 @@ function UsersTab() {
               <td className="tabular-nums">{r.threads}</td>
               <td className="tabular-nums">{r.posts}</td>
               <td className="tabular-nums">{r.credits}</td>
-              <td className="tabular-nums">{r.golds ?? 0}</td>
+              <td className="tabular-nums">{fmtGold(r.golds)}</td>
               <td className="whitespace-nowrap">
                 <Button
                   size="sm"

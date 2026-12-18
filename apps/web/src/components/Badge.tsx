@@ -6,6 +6,7 @@
  */
 import type { BadgeProgress, BadgeView, MedalProgress } from '@freeidx/shared';
 import { useT } from '../lib/i18n';
+import { fmtGold } from '../lib/currency';
 
 /** 轻量 class 拼接（避免与 ui.tsx 形成循环依赖） */
 const cx = (...parts: Array<string | false | null | undefined>): string => parts.filter(Boolean).join(' ');
@@ -254,7 +255,7 @@ export function AuthorBadgePanel(props: {
       <div className="grid grid-cols-2 gap-1.5">
         <div className="flex items-center justify-center gap-1 rounded-md bg-zh-stat-bg px-1.5 py-1.5">
           <span className="text-[11px] text-muted-foreground">{t('credits_gold')}</span>
-          <b className="text-[13px] font-semibold tabular-nums text-foreground">{golds}</b>
+          <b className="text-[13px] font-semibold tabular-nums text-foreground">{fmtGold(golds)}</b>
         </div>
         <div className="flex items-center justify-center gap-1 rounded-md bg-zh-stat-bg px-1.5 py-1.5">
           <span className="text-[11px] text-muted-foreground">{t('credits_label')}</span>

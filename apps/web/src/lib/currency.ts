@@ -12,3 +12,14 @@ export function displayCurrency(currency: string | null | undefined, dogLabel: s
   if (DOG_CURRENCY_RE.test(c)) return dogLabel;
   return c;
 }
+
+/**
+ * 金币（golds）余额/奖励展示格式化：回帖金币支持一位小数（0.2/0.5），
+ * 整数不显示 .0，并消除 0.1+0.2 浮点长尾。仅用于余额与奖励数值展示；
+ * 金币卡面额、VIP 金币定价、付费附件价格等整数定价不要使用本函数。
+ */
+export function fmtGold(n: number | string | null | undefined): string {
+  const v = Number(n);
+  if (!Number.isFinite(v)) return '0';
+  return String(Math.round((v + Number.EPSILON) * 10) / 10);
+}

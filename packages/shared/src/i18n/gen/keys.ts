@@ -1542,6 +1542,7 @@ export type AdminKey =
   | 'point_rules_exchange_c_label'
   | 'point_rules_exchange_n_hint'
   | 'point_rules_exchange_n_label'
+  | 'point_rules_gold_decimal_hint'
   | 'point_rules_limit_hint'
   | 'point_rules_limit_label'
   | 'point_rules_min_hint'

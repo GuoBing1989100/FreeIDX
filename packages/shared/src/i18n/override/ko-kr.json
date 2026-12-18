@@ -1518,14 +1518,15 @@
     "vip_gold_price_label": "골드 가격(골드)",
     "vip_gold_price_hint": "0 = 골드 구매 비활성화. 0보다 크면 교환 센터에서 골드로 구매할 수 있습니다.",
     "vip_gold_price_invalid": "골드 가격은 0~1,000,000 사이 정수(0 = 구매 비활성화).",
-    "point_reply_guard_title": "답글 보상 어뷰징 방지",
-    "point_reply_guard_hint": "보상 지급만 건너뛰며 일반 답글은 정상 등록됩니다. 0이면 비활성화.",
+    "point_reply_guard_title": "답글 보상 어뷰징 방지(경험치/골드/도그코인)",
+    "point_reply_guard_hint": "조건에 해당하면 해당 답글의 일반 경험치·골드·도그코인 보상을 건너뜁니다(답글 자체는 정상 등록). 0이면 비활성화.",
     "point_reply_daily_limit": "일일 보상 답글 횟수 상한",
-    "point_reply_daily_limit_hint": "사용자당 하루 처음 N개 답글만 보상 지급, 이후에는 미지급. 0 = 무제한",
+    "point_reply_daily_limit_hint": "사용자당 하루 처음 N개 답글만 경험치/골드/도그코인 보상 지급, 이후에는 미지급. 0 = 무제한",
     "point_reply_first_per_thread": "게시글당 첫 답글만 보상",
-    "point_reply_first_per_thread_hint": "동일 사용자가 동일 게시글에 첫 답글을 작성할 때만 보상 지급",
+    "point_reply_first_per_thread_hint": "동일 사용자가 동일 게시글에 첫 답글을 작성할 때만 경험치/골드/도그코인 보상 지급",
     "point_reply_min_chars": "최소 유효 글자 수",
-    "point_reply_min_chars_hint": "공백을 제거한 글자 수가 이보다 적은 답글은 보상 없음. 0 = 필터 없음",
-    "point_reward_invalid_decimal": "{label}은(는) 0 이상의 숫자(소수점 첫째 자리까지)여야 합니다"
+    "point_reply_min_chars_hint": "공백을 제거한 글자 수가 이보다 적은 답글은 경험치/골드/도그코인 보상 없음. 0 = 필터 없음",
+    "point_reward_invalid_decimal": "{label}은(는) 0 이상의 숫자(소수점 첫째 자리까지)여야 합니다",
+    "point_rules_gold_decimal_hint": "답글 골드는 소수점 첫째 자리까지 지원(예: 0.2/0.5, 답글 5회에 약 1골드); 게시글·우수글·다운로드 등 다른 골드 보상은 정수입니다."
   }
 }

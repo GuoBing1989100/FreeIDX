@@ -1518,14 +1518,15 @@
     "vip_gold_price_label": "金币价（金币）",
     "vip_gold_price_hint": "0 = 不支持金币购买；大于 0 时前台兑换中心可用金币直接购买该套餐",
     "vip_gold_price_invalid": "金币价需为 0-1000000 的整数（0 = 不支持金币购买）",
-    "point_reply_guard_title": "回帖奖励防刷",
-    "point_reply_guard_hint": "仅跳过回帖奖励发放，不阻止正常回帖；数值 0 表示关闭该项。",
+    "point_reply_guard_title": "回帖奖励防刷（经验/金币/狗币）",
+    "point_reply_guard_hint": "命中后跳过本次回帖的经验、金币、狗币常规奖励（不阻止正常回帖）；数值 0 表示关闭该项。",
     "point_reply_daily_limit": "每日奖励次数上限",
-    "point_reply_daily_limit_hint": "每人每天前 N 次回帖发奖，超出后回帖不再发奖；0 = 不限",
+    "point_reply_daily_limit_hint": "每人每天前 N 次回帖发放经验/金币/狗币奖励，超出后回帖不再发奖；0 = 不限",
     "point_reply_first_per_thread": "同帖仅首次回复发奖",
-    "point_reply_first_per_thread_hint": "同一用户在同一帖子只在首次回复时发奖",
+    "point_reply_first_per_thread_hint": "同一用户在同一帖子只在首次回复时发放经验/金币/狗币奖励",
     "point_reply_min_chars": "最小有效字数",
-    "point_reply_min_chars_hint": "回复去空白后少于该字数不发奖；0 = 不过滤",
-    "point_reward_invalid_decimal": "{label}需为非负数字（最多一位小数）"
+    "point_reply_min_chars_hint": "回复去空白后少于该字数不发放经验/金币/狗币奖励；0 = 不过滤",
+    "point_reward_invalid_decimal": "{label}需为非负数字（最多一位小数）",
+    "point_rules_gold_decimal_hint": "回帖金币支持一位小数（如 0.2 / 0.5，回 5 次约得 1 金币）；发帖、精华、下载等其余金币仍为整数。"
   }
 }

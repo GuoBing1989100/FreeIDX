@@ -170,7 +170,7 @@ export async function ensureUserBadges(db: D1b, uid: number, credits: number, go
   ]);
   const owned = new Set(ownedRows.results.map((r) => Number(r.badge_id)));
   const c0 = Math.max(0, Math.trunc(credits || 0));
-  const g0 = Math.max(0, Math.trunc(golds || 0));
+  const g0 = Math.max(0, Math.round((Number(golds) || 0) * 10) / 10);
   const due = dueBadges(defs, owned, c0, g0);
 
   // 实时降级：仅回收 source='gold' 的自动军职；手动/注册来源一律保留。
@@ -361,7 +361,7 @@ export function topMedalOf(views: BadgeView[]): BadgeView | null {
 
 /** 个人主页/侧栏军职进度：当前最高勋章 + 下一枚金币门槛与差值 */
 export async function getMedalProgress(db: D1b, uid: number, golds: number, views?: BadgeView[]): Promise<MedalProgress> {
-  const g0 = Math.max(0, Math.trunc(golds || 0));
+  const g0 = Math.max(0, Math.round((Number(golds) || 0) * 10) / 10);
   try {
     const [defs, ownedViews] = await Promise.all([listBadgeDefs(db, true), Promise.resolve(views ?? null)]);
     const list = ownedViews ?? (await getUserBadges(db, uid));

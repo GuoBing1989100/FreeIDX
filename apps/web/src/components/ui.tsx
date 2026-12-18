@@ -12,6 +12,7 @@ import { Avatar } from './Avatar';
 import { Skeleton } from './Skeleton';
 import { UserBadge, BadgeIcon, MedalCard } from './Badge';
 import { useForumName, useT } from '../lib/i18n';
+import { fmtGold } from '../lib/currency';
 import { useAuthModal } from '../store/authModal';
 import { useAuth } from '../store/auth';
 import ztIcon from '../assets/theme/zt.png';
@@ -737,7 +738,7 @@ export function UserSideCard(props: {
             <div className="flex items-center justify-center gap-1 rounded-md bg-zh-stat-bg px-1.5 py-2">
               <Icon name="gem" className="size-3.5 shrink-0 text-brand" />
               <span className="text-[11px] text-muted-foreground">{t('credits_gold')}</span>
-              <b className="text-[13px] font-semibold tabular-nums text-foreground">{me.golds ?? 0}</b>
+              <b className="text-[13px] font-semibold tabular-nums text-foreground">{fmtGold(me.golds)}</b>
             </div>
             <div className="flex items-center justify-center gap-1 rounded-md bg-zh-stat-bg px-1.5 py-2">
               <Icon name="flask" className="size-3.5 shrink-0 text-brand" />

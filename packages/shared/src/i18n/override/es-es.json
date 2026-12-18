@@ -1518,14 +1518,15 @@
     "vip_gold_price_label": "Precio en oro (oro)",
     "vip_gold_price_hint": "0 = compra con oro desactivada; mayor que 0 permite la compra en el centro de canje.",
     "vip_gold_price_invalid": "El precio en oro debe ser un entero de 0 a 1.000.000 (0 = desactivado).",
-    "point_reply_guard_title": "Antiabuso de recompensas por respuesta",
-    "point_reply_guard_hint": "Solo omite la entrega de recompensas; las respuestas normales siguen permitidas. 0 = desactivado.",
+    "point_reply_guard_title": "Antiabuso de recompensas por respuesta (EXP / Oro / Monedas Dog)",
+    "point_reply_guard_hint": "Al activarse, se omiten las recompensas normales de EXP, Oro y Monedas Dog de esa respuesta (la respuesta se publica igualmente). 0 = desactivado.",
     "point_reply_daily_limit": "Límite diario de respuestas con recompensa",
-    "point_reply_daily_limit_hint": "Solo las primeras N respuestas por usuario y día ganan recompensa; las demás no. 0 = ilimitado",
+    "point_reply_daily_limit_hint": "Solo las primeras N respuestas por usuario y día ganan recompensas de EXP/Oro/Monedas Dog; las demás no. 0 = ilimitado",
     "point_reply_first_per_thread": "Solo primera respuesta por tema",
-    "point_reply_first_per_thread_hint": "Un usuario solo gana recompensa en su primera respuesta de un tema",
+    "point_reply_first_per_thread_hint": "Un usuario solo gana recompensas de EXP/Oro/Monedas Dog en su primera respuesta de un tema",
     "point_reply_min_chars": "Mínimo de caracteres válidos",
-    "point_reply_min_chars_hint": "Las respuestas más cortas (sin espacios) no ganan recompensa; 0 = sin filtro",
-    "point_reward_invalid_decimal": "{label} debe ser un número no negativo (máximo un decimal)"
+    "point_reply_min_chars_hint": "Las respuestas más cortas (sin espacios) no ganan recompensa de EXP/Oro/Monedas Dog; 0 = sin filtro",
+    "point_reward_invalid_decimal": "{label} debe ser un número no negativo (máximo un decimal)",
+    "point_rules_gold_decimal_hint": "El oro por respuesta admite un decimal (p. ej. 0.2 / 0.5; aprox. 1 oro por cada 5 respuestas); el resto de recompensas en oro (temas, destacados, descargas) siguen siendo enteras."
   }
 }

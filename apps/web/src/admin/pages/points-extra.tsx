@@ -28,6 +28,7 @@ import {
 import { useAdminT } from '../t';
 import { uiLocale } from '../../lib/api';
 import { useGroupName } from '../../lib/i18n';
+import { fmtGold } from '../../lib/currency';
 import { useAdminAction } from '../use-action';
 import { Alert, Badge, Button, Card, ErrorState, Field, Input, Select, Table, AdminPagination, useHydrateOnce } from '../ui';
 
@@ -75,8 +76,9 @@ export function RulesCard() {
     const out: Record<string, number> = {};
     for (const row of RULE_ROWS) for (const col of RULE_COLS) {
       const raw = vals[`${row.k}_${col.k}`] ?? '';
-      // 经验列允许一位小数（0.2/0.5）；金币/狗币保持整数
-      out[`${row.k}_${col.k}`] = col.k === 'exp' ? asDecimal(raw) ?? 0 : asInt(raw) ?? 0;
+      // 经验列与回帖金币（post_gold）允许一位小数（0.2/0.5）；其余金币/狗币保持整数
+      const decimalCol = col.k === 'exp' || (row.k === 'post' && col.k === 'gold');
+      out[`${row.k}_${col.k}`] = decimalCol ? asDecimal(raw) ?? 0 : asInt(raw) ?? 0;
     }
     for (const k of ['limit', 'min', 'exchange_n', 'exchange_c'] as const) out[k] = asInt(vals[k] ?? '') ?? 0;
     out.convert_exchange = Number(vals.convert_exchange ?? '0') === 1 ? 1 : 0;
@@ -89,6 +91,7 @@ export function RulesCard() {
 
   return (
     <Card title={t('point_rules_card', '积分规则矩阵')}>
+        <p className="mb-3 text-xs leading-relaxed text-muted">{t('point_rules_gold_decimal_hint', '回帖金币支持一位小数（如 0.2 / 0.5，回 5 次约得 1 金币）；发帖、精华、下载等其余金币仍为整数。')}</p>
       {q.isError && <ErrorState error={q.error} />}
       {save.flash && <Alert tone={save.flash.tone}>{save.flash.text}</Alert>}
       {q.isLoading ? (
@@ -104,7 +107,7 @@ export function RulesCard() {
                     <td key={col.k}>
                       <Input
                         type="number"
-                        step={col.k === 'exp' ? '0.1' : 1}
+                        step={col.k === 'exp' || (row.k === 'post' && col.k === 'gold') ? '0.1' : 1}
                         value={vals[`${row.k}_${col.k}`] ?? ''}
                         onChange={(e) => set(`${row.k}_${col.k}`, e.target.value)}
                         className="w-[120px]"
@@ -234,10 +237,10 @@ export function BalanceCard() {
       {q.data && (
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
           <Field label={t('credits_experience')} hint={`UID ${q.data.uid}`}>
-            <Input type="number" value={exp} onChange={(e) => setExp(e.target.value)} className="w-[160px]" />
+            <Input type="number" min={0} step="0.1" value={exp} onChange={(e) => setExp(e.target.value)} className="w-[160px]" />
           </Field>
           <Field label={t('credits_gold')}>
-            <Input type="number" value={golds} onChange={(e) => setGolds(e.target.value)} className="w-[160px]" />
+            <Input type="number" min={0} step="0.1" value={golds} onChange={(e) => setGolds(e.target.value)} className="w-[160px]" />
           </Field>
           <Field label={t('point_register_rmbs_unit')}>
             <Input type="number" value={rmbs} onChange={(e) => setRmbs(e.target.value)} className="w-[160px]" />
@@ -362,7 +365,7 @@ export function RankCard() {
             <td className="tabular-nums">{r.uid}</td>
             <td>{r.username}</td>
             <td className="tabular-nums">{r.credits}</td>
-            <td className="tabular-nums">{r.golds}</td>
+            <td className="tabular-nums">{fmtGold(r.golds)}</td>
             <td className="tabular-nums">{r.rmbs / 100}</td>
           </tr>
         ))}

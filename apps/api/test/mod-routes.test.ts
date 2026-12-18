@@ -293,7 +293,7 @@ describe('测试标签与金币奖励（管理组硬身份 gid∈{1,2}）', () =
     const r = makeEnv(rules);
     const body = await jsonOf(await rewardPost(r, { tid: 9, amount: 100, note: '质量好' }));
     expect(body.code).toBe(Code.OK);
-    expect(r.calls.find((c) => /UPDATE bbs_user SET golds = golds \+ \?/.test(c.sql))?.params).toEqual([100, 2]);
+    expect(r.calls.find((c) => /UPDATE bbs_user SET golds = .*golds \+ \?/.test(c.sql))?.params).toEqual([100, 2]);
     expect(modlogActions(r)).toContain('reward');
     /* 公开奖励账本同步落表（详情页全员可见发放人/金额/备注） */
     const rewardInsert = r.calls.find((c) => /INSERT INTO bbs_thread_reward/.test(c.sql));

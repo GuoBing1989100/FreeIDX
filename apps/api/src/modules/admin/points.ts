@@ -152,8 +152,9 @@ export function adminPointRoutes(): Hono<ReadEnv> {
     for (const k of CREDIT_RULE_KEYS) {
       const raw = Number(b[k] ?? 0);
       if (!Number.isFinite(raw) || Math.abs(raw) > 99_999_999) throw new AppError(Code.VALIDATION_ERROR, t('admin.ruleInvalid', { k }));
-      // 经验列允许一位小数（0.2/0.5）；金币/狗币保持整数
-      out[k] = k.endsWith('_exp') ? roundExp(raw) : Math.trunc(raw);
+      // 经验列与回帖金币（post_gold）允许一位小数（0.2/0.5）；其余金币/狗币保持整数
+      const decimalRule = k.endsWith('_exp') || k === 'post_gold';
+      out[k] = decimalRule ? roundExp(raw) : Math.trunc(raw);
     }
     const limit = Math.trunc(Number(b.limit ?? 0));
     const min = Math.trunc(Number(b.min ?? 0));
@@ -234,8 +235,9 @@ export function adminPointRoutes(): Hono<ReadEnv> {
       .bind(username)
       .first<{ uid: number; credits: number; golds: number; rmbs: number }>();
     if (!u) throw new AppError(Code.NOT_FOUND, t('common.userNotFound'));
-    const exp = Math.trunc(Number(b.exp ?? u.credits));
-    const golds = Math.trunc(Number(b.golds ?? u.golds));
+    // 经验/金币允许一位小数（与奖励发放口径一致）；狗币（rmbs，单位分）保持整数
+    const exp = roundExp(Number(b.exp ?? u.credits));
+    const golds = roundExp(Number(b.golds ?? u.golds));
     const rmbs = Math.trunc(Number(b.rmbs ?? u.rmbs));
     if (![exp, golds, rmbs].every((n) => Number.isFinite(n) && Math.abs(n) <= 2_147_483_647)) {
       throw new AppError(Code.VALIDATION_ERROR, t('admin.valueInvalid'));

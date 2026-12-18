@@ -122,6 +122,21 @@ describe('grantForPost（后台可配数值驱动发放）', () => {
     expect(calls.some((c) => /ROUND\(credits \+ \?, 1\)/.test(c.sql))).toBe(true);
   });
 
+  it('回帖金币支持一位小数（post_gold=0.2）：golds 走 ROUND、params=0.2 且文案含 +0.2', async () => {
+    const { core, calls } = makeCore([
+      creditsRule({ post_gold: 0.2 }),
+      COUNT_POSTS,
+      UPDATE_BALANCE,
+      INSERT_LOG,
+    ]);
+    const msg = await grantForPost(core, { uid: 7, isfirst: 0, pid: 202, ts: 1700000000 });
+    const gold = calls.filter((c) => /SET golds = .*golds \+ \?/.test(c.sql));
+    expect(gold.length).toBe(1);
+    expect(Number(gold[0]!.params[0])).toBe(0.2);
+    expect(calls.some((c) => /ROUND\(golds \+ \?, 1\)/.test(c.sql))).toBe(true);
+    expect(msg).toContain('+0.2');
+  });
+
   it('未配置积分（全 0）→ 仅读 setting，零发放查询', async () => {
     const { core, calls } = makeCore([settingRule({}), UPDATE_CREDITS, INSERT_LOG]);
     await grantForPost(core, { uid: 7, isfirst: 1, pid: 100, ts: 1 });
@@ -136,7 +151,7 @@ describe('grantForPost（后台可配数值驱动发放）', () => {
       INSERT_LOG,
     ]);
     await grantForPost(core, { uid: 7, isfirst: 1, pid: 100, ts: 1700000000 });
-    const gold = calls.filter((c) => /SET golds = golds \+ \?/.test(c.sql));
+    const gold = calls.filter((c) => /SET golds = .*golds \+ \?/.test(c.sql));
     const rmb = calls.filter((c) => /SET rmbs = rmbs \+ \?/.test(c.sql));
     expect(gold.length).toBe(1);
     expect(Number(gold[0]!.params[0])).toBe(3);

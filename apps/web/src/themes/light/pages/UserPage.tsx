@@ -7,6 +7,7 @@ import { NotFoundPage } from './NotFoundPage';
 import { apiErrorMessage } from '../../../lib/errors';
 import { idParam } from '../../../lib/params';
 import { useT, useGroupName } from '../../../lib/i18n';
+import { fmtGold } from '../../../lib/currency';
 import { Avatar } from '../../../components/Avatar';
 import { FollowUserList } from '../../../components/FollowUserList';
 import { PmButton } from '../../../components/PmButton';
@@ -57,7 +58,7 @@ export interface UserProfile {
 }
 
 /** NumberBoard 磁贴（#f8f9fa 浅底 5px 圆角 + 加粗数字 + #909399 描述） */
-function NumTile({ value, label }: { value: number; label: string }) {
+function NumTile({ value, label }: { value: number | string; label: string }) {
   return (
     <li className="m-0 rounded-[5px] bg-lt-soft px-4 py-3 text-center">
       <p className="text-xl font-bold tabular-nums text-foreground">{value}</p>
@@ -232,7 +233,7 @@ export function UserPage() {
                   <NumTile value={p.posts} label={t('submitted_comments')} />
                   <NumTile value={p.following} label={t('following_count')} />
                   <NumTile value={p.followers} label={t('followers_count')} />
-                  <NumTile value={p.golds ?? 0} label={t('credits_gold')} />
+                  <NumTile value={fmtGold(p.golds)} label={t('credits_gold')} />
                   <NumTile value={p.credits ?? 0} label={t('credits_experience')} />
                 </ul>
                 {/* 经验徽章墙：仅 kind!=='gold'；军职勋章由下方独立区块展示，避免重复 */}

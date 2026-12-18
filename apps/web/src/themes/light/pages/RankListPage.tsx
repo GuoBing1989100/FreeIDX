@@ -9,6 +9,7 @@ import { getRankList, type RankListData } from '../../../lib/api';
 import { posInt } from '../../../lib/params';
 import { useAuth } from '../../../store/auth';
 import { useT } from '../../../lib/i18n';
+import { fmtGold } from '../../../lib/currency';
 import { Avatar } from '../../../components/Avatar';
 import { Breadcrumb, Card, CardTabs, cx } from '../../../components/ui';
 import { Pagination } from '../../../components/Pagination';
@@ -50,7 +51,7 @@ export function RankListPage() {
     [t('rank_by_threads'), (r) => String(r.threads)],
     [t('rank_by_posts'), (r) => String(r.posts)],
     [t('rank_by_credits'), (r) => String(r.credits)],
-    [t('rank_by_golds'), (r) => String(r.golds)],
+    [t('rank_by_golds'), (r) => fmtGold(r.golds)],
     [t('rank_by_rmbs'), (r) => rmb(r.rmbs)],
   ];
 

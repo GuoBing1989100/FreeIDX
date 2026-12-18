@@ -397,7 +397,7 @@ describe('内容写接口集成（T2-6 DoD）', () => {
     // 账本列顺序 (tid,uid,pid,gold,create_date)：pid 取新回帖 100
     expect(r.calls.find((c) => /INSERT INTO bbs_reply_gold_log/.test(c.sql))?.params).toEqual([9, 1, 100, 50, expect.any(Number)]);
     // golds 增加 50（viewer uid=1）
-    expect(r.calls.find((c) => /UPDATE bbs_user SET golds = golds \+ \?/.test(c.sql))?.params).toEqual([50, 1]);
+    expect(r.calls.find((c) => /UPDATE bbs_user SET golds = .*golds \+ \?/.test(c.sql))?.params).toEqual([50, 1]);
     expect(body.message).toContain('金币+50');
   });
 
@@ -474,6 +474,23 @@ describe('内容写接口集成（T2-6 DoD）', () => {
     expect(log).toBeTruthy();
     expect(Number(log!.params[0])).toBe(0.5);
     expect(r.calls.some((c) => /ROUND\(credits \+ \?, 1\)/.test(c.sql))).toBe(true);
+  });
+
+  it('防刷·命中时经验/金币/狗币常规奖励全部跳过（post_gold=0.2 也不发）', async () => {
+    const r = makeEnv(kvWith({ reply_min_chars: 10 }, { post_exp: 0.5, post_gold: 0.2, limit: 0 }));
+    const res = await postReply(r, '回复');
+    expect((await jsonOf(res)).code).toBe(Code.OK);
+    expect(noReplyReward(r)).toBe(true);
+    expect(r.calls.some((c) => /UPDATE bbs_user SET golds/.test(c.sql))).toBe(false);
+  });
+
+  it('防刷·默认关闭：post_gold=0.2 正常发放金币小数（ROUND params=0.2）', async () => {
+    const r = makeEnv(kvWith({}, { post_exp: 0.5, post_gold: 0.2, limit: 0 }));
+    const res = await postReply(r, '这是一条足够长的正常回复内容');
+    expect((await jsonOf(res)).code).toBe(Code.OK);
+    const gold = r.calls.find((c) => /UPDATE bbs_user SET golds = .*golds \+ \?/.test(c.sql));
+    expect(gold).toBeTruthy();
+    expect(Number(gold!.params[0])).toBe(0.2);
   });
 });
 

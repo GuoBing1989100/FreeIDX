@@ -46,6 +46,7 @@ import { useAuth } from '../../../store/auth';
 import { useAuthModal } from '../../../store/authModal';
 import { useLight, userBgImage } from '../../../store/theme';
 import { useT, useGroupName } from '../../../lib/i18n';
+import { fmtGold } from '../../../lib/currency';
 import type { UserProfile } from './UserPage';
 
 type Tab = 'info' | 'password' | 'avatar' | 'background';
@@ -1040,7 +1041,7 @@ function CreditsSection() {
               {(
                 [
                   { label: t('credits_experience'), icon: 'flask', value: d.credits, bg: 'linear-gradient(to top, #cfd9df 0%, #e2ebf0 100%)', color: '#6c757d' },
-                  { label: t('credits_gold'), icon: 'coins', value: d.golds, bg: 'linear-gradient(to top, #e6b980 0%, #eacda3 100%)', color: '#905306' },
+                  { label: t('credits_gold'), icon: 'coins', value: fmtGold(d.golds), bg: 'linear-gradient(to top, #e6b980 0%, #eacda3 100%)', color: '#905306' },
                   { label: t('credits_rmb'), icon: 'banknote', value: d.rmbs / 100, bg: 'linear-gradient(-20deg, #f794a4 0%, #fdd6bd 100%)', color: '#e00f31' },
                 ] as const
               ).map((c) => (

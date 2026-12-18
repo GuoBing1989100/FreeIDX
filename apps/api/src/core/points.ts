@@ -105,13 +105,15 @@ export function creditDeltaStmts(core: { db: D1b }, p: CreditDelta): Stmt[] {
   const col = creditTypeCol(p.creditType);
   if (!col) throw new Error(t0('credit.unsupportedType', { type: p.creditType }));
   if (p.change === 0) return [];
-  // 经验（credits）支持一位小数：绑定前规范化、SQL 内 ROUND 到 0.1，杜绝浮点长尾；金币/狗币保持整数。
+  // 经验（credits）与金币（golds）支持一位小数：绑定前规范化、SQL 内 ROUND 到 0.1，杜绝浮点长尾；狗币（rmbs，单位分）保持整数。
   const isExp = col === 'credits';
-  const change = isExp ? roundExp(p.change) : p.change;
+  const isGold = col === 'golds';
+  const decimal = isExp || isGold;
+  const change = decimal ? roundExp(p.change) : p.change;
   if (change === 0) return [];
   // 负向变动夹到 0：回扣（删帖/退款/精华回退）在余额不足时不得把余额写成负数。
   // 少扣的部分不追偿 —— 比「负余额」更符合余额语义，也避免后续再加余额时先填坑。
-  const deltaExpr = isExp
+  const deltaExpr = decimal
     ? change < 0
       ? `MAX(0, ROUND(${col} + ?, 1))`
       : `ROUND(${col} + ?, 1)`
@@ -211,9 +213,11 @@ export async function chargePoints(core: Core, p: ChargeArgs): Promise<ChargeRes
         .bind(p.price, p.uid, p.price, ...payParams) as unknown as Stmt,
     );
   } else {
+    // 金币（golds）余额允许一位小数，扣款 SQL 内 ROUND 到 0.1 防浮点长尾；狗币（rmbs，单位分）保持整数
+    const debitExpr = col === 'golds' ? `ROUND(${col} - ?, 1)` : `${col} - ?`;
     stmts.push(
       core.db
-        .prepare(`UPDATE bbs_user SET ${col} = ${col} - ? WHERE uid = ? AND ${col} >= ?${guard}${incomeGuard}`)
+        .prepare(`UPDATE bbs_user SET ${col} = ${debitExpr} WHERE uid = ? AND ${col} >= ?${guard}${incomeGuard}`)
         .bind(p.price, p.uid, p.price, ...payParams) as unknown as Stmt,
     );
   }
@@ -231,9 +235,10 @@ export async function chargePoints(core: Core, p: ChargeArgs): Promise<ChargeRes
         }),
       );
     } else {
+      const creditExpr = col === 'golds' ? `ROUND(${col} + ?, 1)` : `${col} + ?`;
       stmts.push(
         core.db
-          .prepare(`UPDATE bbs_user SET ${col} = ${col} + ? WHERE uid = ?`)
+          .prepare(`UPDATE bbs_user SET ${col} = ${creditExpr} WHERE uid = ?`)
           .bind(p.price, incomeTo) as unknown as Stmt,
       );
     }
@@ -312,8 +317,9 @@ export async function loadCreditsRules(cache: Cache, db: D1b): Promise<CreditsRu
       return out;
     }
     for (const k of CREDIT_RULE_KEYS) {
-      // 经验列允许一位小数（0.2/0.5）；金币/狗币保持整数
-      out[k] = k.endsWith('_exp') ? decOr(raw[k], 0) : intOr(raw[k], 0);
+      // 经验列与回帖金币（post_gold）允许一位小数（0.2/0.5）；其余金币/狗币保持整数
+      const decimalRule = k.endsWith('_exp') || k === 'post_gold';
+      out[k] = decimalRule ? decOr(raw[k], 0) : intOr(raw[k], 0);
     }
     out.limit = intOr(raw.limit, 3);
     out.min = intOr(raw.min, 1000);
@@ -384,7 +390,8 @@ export async function grantForPost(
   const rules = await loadCreditsRules(core.cache, core.db);
   const key = opts.isfirst === 1 ? 'thread' : 'post';
   const exp = roundExp(Number(rules[`${key}_exp`] ?? 0));
-  const gold = Number(rules[`${key}_gold`] ?? 0);
+  // 回帖金币（post_gold）允许一位小数（0.2/0.5）；发帖金币（thread_gold）后台仍为整数，round 不改变整数值
+  const gold = roundExp(Number(rules[`${key}_gold`] ?? 0));
   const rmb = Number(rules[`${key}_rmb`] ?? 0);
   let allowPositive = true;
   if ((exp > 0 || gold > 0 || rmb > 0) && Number(rules.limit) > 0) {
@@ -392,14 +399,14 @@ export async function grantForPost(
   }
   const take = (v: number): boolean => v !== 0 && (v < 0 || allowPositive);
   const reason: PointReason = opts.isfirst === 1 ? 'thread' : 'reply';
-  const applied: { label: string; value: number; exp?: boolean }[] = [];
+  const applied: { label: string; value: number; exp?: boolean; dec?: boolean }[] = [];
   if (take(exp)) {
     await applyCreditDelta(core, { uid: opts.uid, creditType: 1, change: exp, reason, bizKey: `post:${opts.pid}`, ts: opts.ts });
-    applied.push({ label: t('credit.exp'), value: exp, exp: true });
+    applied.push({ label: t('credit.exp'), value: exp, exp: true, dec: true });
   }
   if (take(gold)) {
     await applyCreditDelta(core, { uid: opts.uid, creditType: 2, change: gold, reason, bizKey: `post:${opts.pid}:gold`, ts: opts.ts });
-    applied.push({ label: t('credit.gold'), value: gold });
+    applied.push({ label: t('credit.gold'), value: gold, dec: true });
   }
   if (take(rmb)) {
     await applyCreditDelta(core, { uid: opts.uid, creditType: 3, change: rmb, reason, bizKey: `post:${opts.pid}:rmb`, ts: opts.ts });
@@ -417,7 +424,7 @@ export async function grantForPost(
     });
   }
   return applied
-    .map(({ label, value, exp: isExp }) => `${label}${value > 0 ? '+' : ''}${isExp ? fmtExp(value) : String(value)}`)
+    .map(({ label, value, dec }) => `${label}${value > 0 ? '+' : ''}${dec ? fmtExp(value) : String(value)}`)
     .join(' ');
 }
 

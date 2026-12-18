@@ -1519,14 +1519,15 @@
     "vip_gold_price_label": "ゴールド価格（ゴールド）",
     "vip_gold_price_hint": "0＝ゴールド購入不可。0より大きいと引換センターでゴールド購入できます。",
     "vip_gold_price_invalid": "ゴールド価格は0〜1,000,000の整数（0＝購入不可）。",
-    "point_reply_guard_title": "返信報酬の不正防止",
-    "point_reply_guard_hint": "報酬の付与のみをスキップし、通常の返信は可能です。0 で無効。",
+    "point_reply_guard_title": "返信報酬の不正防止（経験値/ゴールド/ドッグコイン）",
+    "point_reply_guard_hint": "該当すると、その返信の通常の経験値・ゴールド・ドッグコイン報酬をスキップします（返信自体は投稿されます）。0 で無効。",
     "point_reply_daily_limit": "1日の報酬付き返信回数上限",
-    "point_reply_daily_limit_hint": "1ユーザーあたり1日の先頭 N 件の返信のみ報酬を付与し、それ以降は付与しません。0 = 無制限",
+    "point_reply_daily_limit_hint": "1ユーザーあたり1日の先頭 N 件の返信のみ経験値/ゴールド/ドッグコイン報酬を付与し、それ以降は付与しません。0 = 無制限",
     "point_reply_first_per_thread": "スレッドごとに最初の返信のみ",
-    "point_reply_first_per_thread_hint": "同一ユーザーが同一スレッドで最初に返信したときのみ報酬を付与",
+    "point_reply_first_per_thread_hint": "同一ユーザーが同一スレッドで最初に返信したときのみ経験値/ゴールド/ドッグコイン報酬を付与",
     "point_reply_min_chars": "最小有効文字数",
-    "point_reply_min_chars_hint": "空白を除いた文字数がこれ未満の返信には報酬を付与しません。0 = フィルタなし",
-    "point_reward_invalid_decimal": "{label}は非負の数値（小数第1位まで）で入力してください"
+    "point_reply_min_chars_hint": "空白を除いた文字数がこれ未満の返信には経験値/ゴールド/ドッグコイン報酬を付与しません。0 = フィルタなし",
+    "point_reward_invalid_decimal": "{label}は非負の数値（小数第1位まで）で入力してください",
+    "point_rules_gold_decimal_hint": "返信ゴールドは小数第1位まで対応（例 0.2/0.5、5回の返信で約1ゴールド）。投稿・精選・ダウンロードなど他のゴールド報酬は整数のままです。"
   }
 }
