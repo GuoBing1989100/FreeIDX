@@ -145,6 +145,60 @@ describe('只读接口集成（T1-4 DoD）', () => {
     expect(calls.some((c) => /bbs_thread_top/.test(c.sql))).toBe(false);
   });
 
+  describe('列表排序：置顶固定最前；精华与普通统一按回复时间（精华可被超过）', () => {
+    it('默认列表（digest=0）按最后回复 lastpid 排序，精华不做分组前置', async () => {
+      const { env, calls } = envFor(baseRules());
+      await app.request('/api/threads?page=1', {}, env as never);
+      const q = calls.find((c) => /FROM bbs_thread WHERE fid IN/.test(c.sql))!;
+      expect(q.sql).toMatch(/ORDER BY lastpid DESC/);
+      expect(q.sql).not.toContain('(digest > 0) DESC');
+    });
+
+    it('显式 orderby=tid 按发帖时间排序，同样不叠加精华分组', async () => {
+      const { env, calls } = envFor(baseRules());
+      await app.request('/api/threads?orderby=tid', {}, env as never);
+      const q = calls.find((c) => /FROM bbs_thread WHERE fid IN/.test(c.sql))!;
+      expect(q.sql).toMatch(/ORDER BY tid DESC/);
+      expect(q.sql).not.toContain('(digest > 0) DESC');
+    });
+
+    it('digest=1 精华视图仅过滤精华并按回复时间排序', async () => {
+      const { env, calls } = envFor(baseRules());
+      await app.request('/api/threads?digest=1', {}, env as never);
+      const q = calls.find((c) => /FROM bbs_thread WHERE fid IN/.test(c.sql))!;
+      expect(q.sql).toContain('digest > 0');
+      expect(q.sql).toMatch(/ORDER BY lastpid DESC/);
+      expect(q.sql).not.toContain('(digest > 0) DESC');
+    });
+
+    it('版块页默认列表同样按 lastpid、精华不分组', async () => {
+      const { env, calls } = envFor(baseRules());
+      await app.request('/api/forums/1/threads', {}, env as never);
+      const q = calls.find((c) => /FROM bbs_thread WHERE fid IN/.test(c.sql))!;
+      expect(q.sql).toMatch(/ORDER BY lastpid DESC/);
+      expect(q.sql).not.toContain('(digest > 0) DESC');
+    });
+
+    it('before 游标深翻保持单键 keyset（lastpid < ? + ORDER BY lastpid DESC）', async () => {
+      const { env, calls } = envFor(baseRules());
+      await app.request('/api/threads?before_lastpid=5', {}, env as never);
+      const q = calls.find((c) => /FROM bbs_thread WHERE fid IN/.test(c.sql))!;
+      expect(q.sql).toContain('lastpid < ?');
+      expect(q.sql).toMatch(/ORDER BY lastpid DESC/);
+    });
+
+    it('置顶帖合并到列表最前，不被回复时间排序挤下（置顶不可超过）', async () => {
+      const rules = baseRules();
+      const topRule = rules.find((r) => r.test.source === 'bbs_thread_top')!;
+      topRule.rows = [{ ...T2, tid: 99, top: 3, subject: '全站置顶', lastpid: 1, last_date: 1 }];
+      const { env } = envFor(rules);
+      const body = await json(await app.request('/api/threads?page=1', {}, env as never));
+      const list = (body.data as { list: { tid: number; top: number }[] }).list;
+      expect(list[0]!.tid).toBe(99);
+      expect(list[0]!.top).toBe(3);
+    });
+  });
+
   it('编号分页：page=1 走首页窗口（无 OFFSET），page>1 走浅层 OFFSET 移动窗口', async () => {
     const p1 = envFor(baseRules());
     expect((await json(await app.request('/api/threads?page=1', {}, p1.env as never))).code).toBe(Code.OK);

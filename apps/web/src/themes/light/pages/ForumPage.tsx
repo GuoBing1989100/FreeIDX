@@ -66,7 +66,8 @@ export function ForumPage() {
   const fid = idParam(params.fid) ?? 0;
   const page = posInt(search.get('page'));
   const digest = search.get('digest') === '1' ? 1 : 0;
-  const orderby = search.get('orderby') === 'lastpid' ? 'lastpid' : 'tid';
+  /* 默认按最后回复时间（回复即顶、新帖靠前）；仅显式 orderby=tid 才回到发帖时间 */
+  const orderby = search.get('orderby') === 'tid' ? 'tid' : 'lastpid';
   const curTag = (search.get('tag') ?? '').trim();
   const forumlist = useAuth((s) => s.forumlist);
   const me = useAuth((s) => s.me);
@@ -503,7 +504,7 @@ function SortPills({ orderby, nav }: { orderby: string; nav: (patch: Record<stri
         return (
           <Link
             key={k}
-            to={nav({ orderby: k === 'tid' ? null : k })}
+            to={nav({ orderby: k === 'tid' ? 'tid' : null })}
             aria-current={active ? 'true' : undefined}
             className={cx(
               'inline-flex h-[31px] items-center justify-center whitespace-nowrap border border-input-line px-2.5 text-[14px] transition-colors outline-none',

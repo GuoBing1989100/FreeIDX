@@ -1,6 +1,6 @@
 /**
  * 跨页共用查询描述符。
- * 动机：首页与发现页请求的是同一个 URL（/api/threads?page=1&orderby=tid），
+ * 动机：首页与发现页的主题列表共用同一套 URL/queryKey 描述（首页默认 orderby=lastpid），
  * 但此前各自写了不同的 queryKey（['threads',0,1,0,'tid'] vs ['discovery','latest']），
  * React Query 按 key 去重 → 同一份数据被请求两次，切页时白跑一次列表接口。
  * 统一到此处后，key 与 URL 由同一函数产出，不会再漂移。

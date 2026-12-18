@@ -41,7 +41,8 @@ export function HomePage() {
   /* digest/orderby 走 URL 参数（筛选入口 = 左侧导航，切筛选回第 1 页） */
   const [search] = useSearchParams();
   const digest: 0 | 1 = search.get('digest') === '1' ? 1 : 0;
-  const orderby = search.get('orderby') === 'lastpid' ? 'lastpid' : 'tid';
+  /* 默认按最后回复时间（回复即顶、新帖靠前）；仅显式 orderby=tid 才回到发帖时间 */
+  const orderby = search.get('orderby') === 'tid' ? 'tid' : 'lastpid';
   const forumlist = useAuth((s) => s.forumlist);
   const grouplist = useAuth((s) => s.grouplist);
   const me = useAuth((s) => s.me);
@@ -127,9 +128,9 @@ export function HomePage() {
           header={
             <CardTabs
               items={[
-                { k: 'new', text: t('new_thread'), icon: 'clock', active: digest === 0 && orderby === 'tid', to: nav({ digest: null, orderby: null }) },
+                { k: 'new', text: t('new_thread'), icon: 'clock', active: digest === 0 && orderby === 'tid', to: nav({ digest: null, orderby: 'tid' }) },
                 { k: 'digest', text: t('digest_label'), icon: 'star', active: digest === 1, to: nav({ digest: '1', orderby: null }) },
-                { k: 'recent', text: t('recent_thread'), icon: 'chat_bubbles', active: orderby === 'lastpid', to: nav({ digest: null, orderby: 'lastpid' }) },
+                { k: 'recent', text: t('recent_thread'), icon: 'chat_bubbles', active: digest === 0 && orderby === 'lastpid', to: nav({ digest: null, orderby: null }) },
               ]}
             />
           }
