@@ -753,6 +753,73 @@ export interface GoldCardGenResult {
 }
 
 /* ------------------------------------------------------------------ *
+ * 抽奖轮盘（v16，0048）：配置 / 奖品 / 中奖记录
+ * ------------------------------------------------------------------ */
+
+/** 活动配置单行（bbs_lottery_config id=1） */
+export interface AdminLotteryConfig {
+  id: number;
+  enabled: number;
+  /** 0 永久 / 1 每日时段 / 2 限时起止 */
+  mode: number;
+  daily_limit: number;
+  /** 消耗币种：2 金币 / 3 狗币(分) */
+  cost_credit_type: number;
+  cost_amount: number;
+  /** 每日时段（北京时间秒，0-86400，支持跨零点） */
+  daily_start: number;
+  daily_end: number;
+  /** 限时起止（unix 秒，mode=2） */
+  start_at: number;
+  end_at: number;
+  title: string;
+  subtitle: string;
+  updated_at: number;
+}
+
+/** 奖品行（bbs_lottery_prize）；reward_type 0 谢谢参与 / 1 金币 / 2 经验 / 3 狗币(分) / 4 金币卡密 */
+export interface AdminLotteryPrize {
+  id: number;
+  name: string;
+  reward_type: number;
+  amount: number;
+  weight: number;
+  icon: string;
+  sort: number;
+  enabled: number;
+  /** -1 无限库存 */
+  stock: number;
+  win_count: number;
+  create_date: number;
+}
+
+/** 中奖流水（bbs_lottery_record，prize_name 为快照） */
+export interface AdminLotteryRecord {
+  id: number;
+  uid: number;
+  prize_id: number;
+  prize_name: string;
+  reward_type: number;
+  reward_amount: number;
+  card_code: string;
+  cost: number;
+  biz_key: string;
+  create_date: number;
+}
+
+/** 奖品新增/编辑入参（服务端 validatePrizeInput 二次校验） */
+export interface AdminLotteryPrizeInput {
+  name: string;
+  reward_type: number;
+  amount: number;
+  weight: number;
+  icon?: string;
+  sort?: number;
+  enabled?: number;
+  stock?: number;
+}
+
+/* ------------------------------------------------------------------ *
  * 加V认证（后台）
  * ------------------------------------------------------------------ */
 

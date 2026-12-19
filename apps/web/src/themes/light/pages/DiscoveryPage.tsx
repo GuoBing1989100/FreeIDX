@@ -29,6 +29,7 @@ import { RankNo } from '../../../components/rank';
 import { siteThreadsQuery } from '../../../lib/queries';
 import { useContentLangFilter } from '../../../store/contentLang';
 import { NotFoundPage } from './NotFoundPage';
+import { LotteryWheel } from './LotteryWheel';
 
 /** 聚合卡（卡头背景图 + .discovery-rank-list 滚动区；行渲染交由调用方） */
 function AggCard({ title, bg, children }: { title: string; bg: string; children: React.ReactNode }) {
@@ -249,6 +250,9 @@ export function DiscoveryPage() {
               })}
             </div>
           </section>
+
+          {/* 抽奖轮盘（v16）：挂在全部版块网格下方空白区；后台停用后组件自身不渲染，零残留 */}
+          <LotteryWheel />
         </div>
 
         {/* 右栏：站点统计 + 热门版块 + 三榜（discovery_forum_right） */}

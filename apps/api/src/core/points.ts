@@ -40,7 +40,9 @@ type PointReason =
   | 'v_apply'
   /* 金币卡兑换入账 / 金币购买 VIP 扣款（golds 无 point_log 账本，reason 仅作类型语义） */
   | 'gold_card'
-  | 'vip_buy_gold';
+  | 'vip_buy_gold'
+  /* 抽奖轮盘中奖发放（v16）：经验走 point_log，金币/狗币仅余额变动 */
+  | 'lottery';
 
 /** UTC 日序号（每日首帖/每日加分上限幂等键用） */
 export function dayNo(ts: number): number {

@@ -54,6 +54,10 @@ import type {
   VipPlanRow,
   VFeeSetting,
   AdminNoticeRow,
+  AdminLotteryConfig,
+  AdminLotteryPrize,
+  AdminLotteryRecord,
+  AdminLotteryPrizeInput,
 } from './types';
 
 const qs = (input: Record<string, string | number | undefined>): string => {
@@ -371,6 +375,21 @@ export const generateGoldCards = (input: { amount: number; count: number; expire
 export const voidGoldCards = (ids: number[]) => apiSend<{ voided: number }>('POST', '/api/admin/gold-cards/void', { ids });
 /** 批量删除金币卡（仅未使用/已作废卡生效，已使用卡保留账目）：返回实际删除张数 */
 export const deleteGoldCards = (ids: number[]) => apiSend<{ deleted: number }>('POST', '/api/admin/gold-cards/delete', { ids });
+
+/* ---------------- 抽奖轮盘（v16，0048）：配置 / 奖品 CRUD / 中奖记录 ---------------- */
+export const getAdminLotteryConfig = () => apiGet<AdminLotteryConfig>('/api/admin/lottery/config');
+export const saveAdminLotteryConfig = (input: Partial<AdminLotteryConfig>) =>
+  apiSend<AdminLotteryConfig>('PUT', '/api/admin/lottery/config', input);
+export const getAdminLotteryPrizes = () => apiGet<{ list: AdminLotteryPrize[] }>('/api/admin/lottery/prizes');
+export const createAdminLotteryPrize = (input: AdminLotteryPrizeInput) =>
+  apiSend<AdminLotteryPrize>('POST', '/api/admin/lottery/prizes', input);
+export const updateAdminLotteryPrize = (id: number, input: AdminLotteryPrizeInput) =>
+  apiSend<{ id: number }>('PUT', `/api/admin/lottery/prizes/${id}`, input);
+export const deleteAdminLotteryPrize = (id: number) =>
+  apiSend<{ deleted: number }>('DELETE', `/api/admin/lottery/prizes/${id}`);
+/** 全部中奖记录：uid/prize_id 筛选 + 页码分页（size 默认 50、上限 200） */
+export const getAdminLotteryRecords = (q: { uid?: number; prize_id?: number; page?: number; size?: number }) =>
+  apiGet<{ list: AdminLotteryRecord[]; page: number; size: number }>(`/api/admin/lottery/records${qs(q)}`);
 
 /* ------------------------------------------------------------------ *
  * 消息管理：全部消息 / 发送系统通知

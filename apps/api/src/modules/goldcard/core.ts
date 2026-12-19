@@ -27,9 +27,10 @@ export interface GoldCardOut {
   create_date: number;
 }
 
-/** 卡密码生成：G 前缀区别于 VIP 卡（C 前缀），大写去歧义字符集（去除 I/O/0/1） */
+/** 卡密码生成：G 前缀区别于 VIP 卡（C 前缀），大写去歧义字符集（去除 I/O/0/1）。
+ *  导出供抽奖轮盘（v16）中奖即生成金币卡密复用，保证全站卡密格式与去歧义字符集一致。 */
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-function genGoldCardCode(): string {
+export function genGoldCardCode(): string {
   let body = '';
   try {
     const a = new Uint8Array(12);

@@ -51,6 +51,8 @@ const VipPlanPage = lazyPage(() => import('./admin/pages/VipPlanPage'), 'VipPlan
 const OrderAdminPage = lazyPage(() => import('./admin/pages/OrderAdminPage'), 'OrderAdminPage');
 const CardAdminPage = lazyPage(() => import('./admin/pages/CardAdminPage'), 'CardAdminPage');
 const GoldCardAdminPage = lazyPage(() => import('./admin/pages/GoldCardAdminPage'), 'GoldCardAdminPage');
+/* 抽奖轮盘管理（v16，0048）：活动配置 / 奖品 CRUD / 中奖记录 */
+const LotteryAdminPage = lazyPage(() => import('./admin/pages/LotteryAdminPage'), 'LotteryAdminPage');
 const PointsPage = lazyPage(() => import('./admin/pages/PointsPage'), 'PointsPage');
 const BadgeAdminPage = lazyPage(() => import('./admin/pages/BadgeAdminPage'), 'BadgeAdminPage');
 const PayIncomePage = lazyPage(() => import('./admin/pages/PayIncomePage'), 'PayIncomePage');
@@ -110,6 +112,8 @@ function AdminRoutes() {
           <Route path="cards" element={<CardAdminPage />} />
           {/* v8 金币卡管理（10/20/50/100 面额批量生成/作废/删除） */}
           <Route path="gold-cards" element={<GoldCardAdminPage />} />
+          {/* v16 抽奖轮盘（配置/奖品/记录，PAY_TABS 第 5 档） */}
+          <Route path="lottery" element={<LotteryAdminPage />} />
           {/* 积分管理三档（本项目新增）：设置 / 用户积分 / 流水，同页按子路径切换 */}
           <Route path="points/*" element={<PointsPage />} />
           {/* 徽章管理（0042）：定义 CRUD；用户派发在用户编辑页 */}
