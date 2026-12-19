@@ -269,6 +269,15 @@ export function rewardThread(req: { tid: number; amount: number; note?: string }
   return apiSend('POST', '/api/mod/threads/reward', req);
 }
 
+/** 普通用户金币打赏（v20）：nonce 由前端一次点击生成，服务端按 biz_key 幂等 */
+export function tipThread(
+  tid: number,
+  amount: number,
+  nonce: string,
+): Promise<{ duplicated: boolean; tid: number; amount: number; fee: number; authorGold: number; balance: number }> {
+  return apiSend('POST', `/api/threads/${tid}/tip`, { amount, nonce });
+}
+
 /** 附件上传走 multipart：File → FormData，返回 aid + 预览 URL（图片插入正文用 /api/attachments/:aid/preview） */
 export function uploadAttachment(
   file: File,

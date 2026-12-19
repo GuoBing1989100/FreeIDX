@@ -36,6 +36,7 @@ import {
 } from '../../core/points';
 import { USER_ADMIN_LIST_COLS } from '../../core/db/columns';
 import { core, intParam, totalPageOf, type ReadEnv } from '../shared';
+import { loadTipConfig, normalizeTipConfig, saveTipConfig } from '../../modules/thread/tip';
 
 type Ctx = Context<ReadEnv>;
 const now = () => Math.floor(Date.now() / 1000);
@@ -417,6 +418,24 @@ export function adminPointRoutes(): Hono<ReadEnv> {
       }
     }
     return ok(c, 'ok', { data: { days, since, sales: sales.results, top: top.results, thread } });
+  });
+
+  // ---------------- 金币打赏配置（v20；kv 'tip_config'，前台详情接口脱敏下发） ----------------
+  app.get('/api/admin/points/tip-config', async (c: Ctx) => {
+    const { db, cache } = core(c);
+    return ok(c, 'ok', { data: await loadTipConfig(cache, db) });
+  });
+
+  app.put('/api/admin/points/tip-config', async (c: Ctx) => {
+    const { db, cache } = core(c);
+    const t = c.get('t');
+    const b = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!b) throw new AppError(Code.VALIDATION_ERROR, t('common.invalidJson'));
+    const cfg = normalizeTipConfig(b);
+    // 范围 clamp 只兜底越界值；min>max 属矛盾配置，后端强校验拒绝（前端另有即时提示）
+    if (cfg.min > cfg.max) throw new AppError(Code.VALIDATION_ERROR, t('admin.tipConfigMinMax'));
+    await saveTipConfig(db, cache, cfg);
+    return ok(c, t('common.setDone'), { data: cfg });
   });
 
   return app;

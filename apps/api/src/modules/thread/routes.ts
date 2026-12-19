@@ -39,7 +39,9 @@ import { hasPayBlock, needsPurchase } from './paid';
 import { loadExtConfig } from '../../core/ext-store';
 import { isEnabled, loadExtensionsState } from '../../core/extensions/registry';
 import { IDX_EXT_ID, IDX_MANIFEST } from '../../extensions/legacy-extensions';
-import { applyHideVisibility, core, highlight, intParam, orderCol, totalPageOf, avatarAutoOf, redactHideBlocks, redactPaidBlocks, redactPaidPlain, type ReadEnv } from '../shared';
+import { applyHideVisibility, core, highlight, intParam, orderCol, totalPageOf, avatarAutoOf, redactHideBlocks, redactPaidBlocks, redactPaidPlain, readJson, type ReadEnv } from '../shared';
+import { escapeHtml } from '../../core/notice';
+import { createTipCore, loadTipConfig } from './tip';
 
 interface ThreadRow {
   tid: number;
@@ -876,12 +878,12 @@ export function threadRoutes(): Hono<ReadEnv> {
     /* 管理员金币奖励公开记录（按 tid 倒序，JOIN 发放人资料；旧库未迁移时 best-effort 降级为空） */
     let rewardRows: Array<{
       reward_id: number; tid: number; uid: number; gold: number; note: string; create_date: number;
-      username: string; avatar: number; avatar_auto: number;
+      username: string; avatar: number; avatar_auto: number; biz_key: string; fee: number;
     }> = [];
     try {
       const rewardRes = await db
         .prepare(
-          `SELECT r.reward_id, r.tid, r.uid, r.gold, r.note, r.create_date,
+          `SELECT r.reward_id, r.tid, r.uid, r.gold, r.note, r.create_date, r.biz_key, r.fee,
                   u.username, u.avatar, u.avatar_auto
              FROM bbs_thread_reward r
              LEFT JOIN bbs_user u ON u.uid = r.uid
@@ -904,6 +906,9 @@ export function threadRoutes(): Hono<ReadEnv> {
       gold: Number(r.gold ?? 0),
       note: String(r.note ?? ''),
       createDate: Number(r.create_date ?? 0),
+      // 普通用户打赏记录带 bizKey（管理员奖励为空串）；fee 为平台抽成（仅后台/审计用，前台可不展示）
+      bizKey: String(r.biz_key ?? ''),
+      fee: Number(r.fee ?? 0),
     }));
     const postsOut = posts.map((p) => {
       const author = usersMap.get(p.uid);
@@ -992,6 +997,8 @@ export function threadRoutes(): Hono<ReadEnv> {
       if (!deferred) void p;
     }
 
+    // 金币打赏公开配置（脱敏：仅开关/限额/抽成比例，供前台渲染打赏入口与弹窗）
+    const tipCfg = await loadTipConfig(cache, db);
     const detail: ThreadDetail = {
       // 主题作者 V 头衔 + 预设头像随行下发（同 usersMap 一次 IN 查询的结果）
       thread: (() => {
@@ -1022,6 +1029,7 @@ export function threadRoutes(): Hono<ReadEnv> {
       prev: prevRow ? { tid: prevRow.tid, subject: prevRow.subject } : null,
       next: nextRow ? { tid: nextRow.tid, subject: nextRow.subject } : null,
       rewards,
+      tip: { enabled: tipCfg.enabled, min: tipCfg.min, max: tipCfg.max, feeRate: tipCfg.feeRate },
     };
     return ok(c, 'ok', { data: detail });
   });
@@ -1155,6 +1163,50 @@ export function threadRoutes(): Hono<ReadEnv> {
   });
 
   /** POST /api/threads/:tid/like：点赞/取消赞 toggle（登录态，bbs_like 唯一键防重） */
+  /**
+   * POST /api/threads/:tid/tip —— 普通用户金币打赏（v20）
+   * body: { amount: number; nonce: string }；幂等由 bbs_thread_reward.biz_key 部分唯一索引兜底。
+   * 权限：登录 + 版块 allowread + 主题审核可见（与点赞同口径）；不能打赏自己（core 内校验）。
+   */
+  app.post('/api/threads/:tid/tip', async (c) => {
+    const t = c.get('t');
+    const { db, cache } = core(c);
+    const viewer = await loadViewer(cache, db, c);
+    if (viewer.uid <= 0) throw new AppError(Code.NOT_LOGIN, t('common.pleaseLogin'));
+    const tid = intParam(c.req.param('tid'));
+    const b = await readJson<{ amount?: unknown; nonce?: unknown }>(c);
+    const amount = Math.trunc(Number(b.amount));
+    const nonce = String(b.nonce ?? '').trim();
+
+    const [forumlist, grouplist] = await Promise.all([loadForumlist(cache, db), loadGrouplist(cache, db)]);
+    const ctx = makeAccessCtx(viewer, forumlist, grouplist);
+    const th = await db
+      .prepare<{ fid: number; ok: number; uid: number; subject: string }>(
+        `SELECT fid,ok,uid,subject FROM ${T} WHERE tid = ?`,
+      )
+      .bind(tid)
+      .first<{ fid: number; ok: number; uid: number; subject: string }>();
+    if (!th) throw new AppError(Code.NOT_FOUND, t('common.threadNotFoundOrDeleted'));
+    if (!forumAccessUser(ctx, Number(th.fid), 'allowread')) {
+      throw new AppError(Code.NO_PERMISSION, t('common.groupPermDenied'));
+    }
+    const seeCheck = hasSeeCheck(grouplist[viewer.gid]);
+    if (!canSeeUnapproved(Number(th.ok), { seeCheck, isAuthor: Number(th.uid) === viewer.uid })) {
+      throw new AppError(Code.NOT_FOUND, t('common.threadNotFoundOrDeleted'));
+    }
+
+    // 作者通知 HTML：用户输入一律 escapeHtml，主题链接为站内相对路径
+    const topic = `<a href="/thread/${tid}">${escapeHtml(String(th.subject ?? ''))}</a>`;
+    const noticeHtml = t('tip.noticeToAuthor', {
+      name: escapeHtml(viewer.username),
+      amount: String(amount),
+      topic,
+    });
+
+    const result = await createTipCore({ db, cache, t, viewer, tid, amount, nonce, noticeHtml });
+    return ok(c, result.duplicated ? t('tip.duplicated') : t('tip.done'), { data: result });
+  });
+
   app.post('/api/threads/:tid/like', async (c) => {
     const t = c.get('t');
     const { db, cache } = core(c);

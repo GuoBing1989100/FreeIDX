@@ -19,9 +19,11 @@ import {
   getPointRank,
   getPointRules,
   getPointSellGroups,
+  getTipConfig,
   putPointBalance,
   putPointRules,
   putPointSellGroups,
+  putTipConfig,
   simulatePurchase,
 
 } from '../api';
@@ -497,5 +499,109 @@ export function IncomeCard() {
         </Card>
       )}
     </div>
+  );
+}
+
+/* ---------------- 金币打赏配置（v20；GET/PUT /api/admin/points/tip-config） ---------------- */
+
+export function TipConfigCard() {
+  const t = useAdminT();
+  const q = useQuery({ queryKey: ['tip-config'], queryFn: getTipConfig });
+  const [enabled, setEnabled] = useState('1');
+  const [min, setMin] = useState('1');
+  const [max, setMax] = useState('10000');
+  const [feeRate, setFeeRate] = useState('0');
+  const [dailyLimit, setDailyLimit] = useState('50');
+  const [dailyAmount, setDailyAmount] = useState('5000');
+
+  useHydrateOnce(q.data, (d) => {
+    setEnabled(String(Number(d.enabled ?? 1)));
+    setMin(String(Number(d.min ?? 1)));
+    setMax(String(Number(d.max ?? 10000)));
+    setFeeRate(String(Number(d.feeRate ?? 0)));
+    setDailyLimit(String(Number(d.dailyLimit ?? 50)));
+    setDailyAmount(String(Number(d.dailyAmount ?? 5000)));
+  });
+
+  const save = useAdminAction(
+    () =>
+      putTipConfig({
+        enabled: Number(enabled) === 1 ? 1 : 0,
+        min: Number(min),
+        max: Number(max),
+        feeRate: Number(feeRate),
+        dailyLimit: Number(dailyLimit),
+        dailyAmount: Number(dailyAmount),
+      }),
+    { ok: t('tip_config_saved', '打赏设置已保存'), invalidate: [['tip-config']] },
+  );
+
+  const submit = () => {
+    const checks = [
+      ['tip_config_min', min, 1, 1_000_000],
+      ['tip_config_max', max, 1, 100_000_000],
+      ['tip_config_fee_rate', feeRate, 0, 50],
+      ['tip_config_daily_limit', dailyLimit, 0, 10_000],
+      ['tip_config_daily_amount', dailyAmount, 0, 100_000_000],
+    ] as const;
+    for (const [labelKey, v, lo, hi] of checks) {
+      const n = asInt(v);
+      if (n === null || n < lo || n > hi) {
+        save.setFlash({
+          tone: 'warn',
+          text: t('tip_config_invalid', '{label}需为 {lo}-{hi} 的整数', { label: t(labelKey), lo, hi }),
+        });
+        return;
+      }
+    }
+    if (Number(min) > Number(max)) {
+      save.setFlash({ tone: 'warn', text: t('tip_config_min_max', '单笔最小金币不能大于最大金币') });
+      return;
+    }
+    save.mutate();
+  };
+
+  return (
+    <Card title={t('tip_config_card', '金币打赏设置')}>
+      <p className="mb-3 text-xs leading-relaxed text-muted">
+        {t('tip_config_desc', '普通用户可在帖子详情页对作者打赏金币；保存后前台即时生效。打赏仅使用站内金币，不涉及人民币。')}
+      </p>
+      {q.isError && <ErrorState error={q.error} />}
+      {save.flash && <Alert tone={save.flash.tone}>{save.flash.text}</Alert>}
+      {q.isLoading ? (
+        <p className="py-6 text-center text-sm text-muted">{t('loading')}</p>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-3">
+            <Field label={t('tip_config_enabled', '开启金币打赏')}>
+              <Select value={enabled} onChange={(e) => setEnabled(e.target.value)} className="w-[140px]">
+                <option value="1">{t('yes_label', '是')}</option>
+                <option value="0">{t('no_label', '否')}</option>
+              </Select>
+            </Field>
+            <Field label={t('tip_config_min', '单笔最小金币')}>
+              <Input type="number" min={1} step={1} value={min} onChange={(e) => setMin(e.target.value)} className="w-[130px]" />
+            </Field>
+            <Field label={t('tip_config_max', '单笔最大金币')}>
+              <Input type="number" min={1} step={1} value={max} onChange={(e) => setMax(e.target.value)} className="w-[130px]" />
+            </Field>
+            <Field label={t('tip_config_fee_rate', '平台抽成比例（%，0-50）')} hint={t('tip_config_fee_hint', '抽成进入平台账户（uid=1），作者实得=总额−抽成；0=全额给作者')}>
+              <Input type="number" min={0} max={50} step={1} value={feeRate} onChange={(e) => setFeeRate(e.target.value)} className="w-[130px]" />
+            </Field>
+            <Field label={t('tip_config_daily_limit', '每日笔数上限（0=不限）')}>
+              <Input type="number" min={0} step={1} value={dailyLimit} onChange={(e) => setDailyLimit(e.target.value)} className="w-[130px]" />
+            </Field>
+            <Field label={t('tip_config_daily_amount', '每日总额上限（0=不限）')}>
+              <Input type="number" min={0} step={1} value={dailyAmount} onChange={(e) => setDailyAmount(e.target.value)} className="w-[130px]" />
+            </Field>
+          </div>
+          <div className="mt-3">
+            <Button onClick={submit} loading={save.pending}>
+              {t('tip_config_save', '保存打赏设置')}
+            </Button>
+          </div>
+        </>
+      )}
+    </Card>
   );
 }

@@ -291,20 +291,42 @@ export interface ModForumData {
   perms: { allowmod: boolean; allowdelete: boolean; allowmove: boolean };
 }
 
-/** 帖子金币奖励公开记录（管理员发奖，进帖全员可见） */
+/** 帖子金币奖励公开记录（管理员发奖 / 普通用户打赏，进帖全员可见） */
 export interface ThreadRewardView {
   rewardId: number;
   tid: number;
-  /** 发放管理员 */
+  /** 发放人（管理员发奖或打赏者） */
   uid: number;
   username: string;
   avatar: number;
   avatarAuto?: number;
-  /** 奖励金币数 */
+  /** 奖励/打赏金币总额 */
   gold: number;
-  /** 管理员备注（可空） */
+  /** 管理员备注（可空；普通用户打赏为空串，前端按 bizKey 识别为打赏） */
   note: string;
   createDate: number;
+  /** 普通用户打赏幂等键（管理员发奖为空串）；非空即打赏记录 */
+  bizKey?: string;
+  /** 平台抽成金币数（审计/后台用，前台可不展示） */
+  fee?: number;
+}
+
+/** 打赏公开配置（详情接口脱敏下发，供前台渲染入口与弹窗） */
+export interface TipConfigPublic {
+  enabled: number;
+  min: number;
+  max: number;
+  feeRate: number;
+}
+
+/** POST /api/threads/:tid/tip 响应 */
+export interface TipResult {
+  duplicated: boolean;
+  tid: number;
+  amount: number;
+  fee: number;
+  authorGold: number;
+  balance: number;
 }
 
 export interface ThreadDetail {
@@ -335,8 +357,10 @@ export interface ThreadDetail {
   prev?: { tid: number; subject: string } | null;
   /** 同版块下一篇（tid 更大者；无则 null 或不下发） */
   next?: { tid: number; subject: string } | null;
-  /** 管理员金币奖励公开记录（发放人/金额/备注/时间，全员可见；无奖励为空数组） */
+  /** 管理员金币奖励 / 普通用户打赏公开记录（发放人/金额/备注/时间，全员可见；无记录为空数组） */
   rewards: ThreadRewardView[];
+  /** 金币打赏公开配置（v20；enabled=0 时前台不渲染打赏入口） */
+  tip: TipConfigPublic;
 }
 
 /** 收藏者：GET /api/threads/:tid/favoriters */

@@ -2,7 +2,7 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClie
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { Code, PageSize, type FavoriterItem, type FrontKey, type HotPostsData, type PostItem, type ThreadDetail } from '@freeidx/shared';
-import { ApiError, apiGet, checkAudit, createReply, deletePost, fetchPostReplies, fetchQuickReplyMessage, fmtDate, getThreadPaylist, modThreads, payThread, recycleThread, rewardThread, toggleFavorite, toggleLike, togglePostLike, updatePost } from '../../../lib/api';
+import { ApiError, apiGet, checkAudit, createReply, deletePost, fetchPostReplies, fetchQuickReplyMessage, fmtDate, getThreadPaylist, modThreads, payThread, recycleThread, rewardThread, tipThread, toggleFavorite, toggleLike, togglePostLike, updatePost } from '../../../lib/api';
 import { apiErrorMessage } from '../../../lib/errors';
 import { clearComposeDraft, editScope, readComposeDraft, writeComposeDraft, type ComposeDraft } from '../../../lib/compose-draft';
 import { idParam, posInt } from '../../../lib/params';
@@ -278,6 +278,11 @@ export function ThreadPage() {
   const [rewardNote, setRewardNote] = useState('');
   const [rewardBusy, setRewardBusy] = useState(false);
   const [rewardErr, setRewardErr] = useState('');
+  /* 普通用户金币打赏（v20） */
+  const [tipDlg, setTipDlg] = useState(false);
+  const [tipAmount, setTipAmount] = useState('');
+  const [tipBusy, setTipBusy] = useState(false);
+  const [tipErr, setTipErr] = useState('');
   /* 现场审核：主题提示条与回收站按钮共用 busy/错误位 */
   const [chkBusy, setChkBusy] = useState(false);
   const [chkErr, setChkErr] = useState('');
@@ -398,6 +403,40 @@ export function ThreadPage() {
     } finally {
       setRewardBusy(false);
     }
+  };
+
+  /** 普通用户打赏：前端正整数 + 限额预校验，服务端事务强校验与 biz_key 幂等兜底 */
+  const doTip = async () => {
+    setTipErr('');
+    const cfg = d?.tip;
+    const amount = Number(tipAmount);
+    if (!Number.isInteger(amount) || amount <= 0) {
+      setTipErr(t('tip_amount_invalid'));
+      return;
+    }
+    if (cfg && (amount < cfg.min || amount > cfg.max)) {
+      setTipErr(t('tip_amount_range', { min: cfg.min, max: cfg.max }));
+      return;
+    }
+    setTipBusy(true);
+    try {
+      const nonce = `tip-${tid}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+      await tipThread(tid, amount, nonce);
+      setTipDlg(false);
+      setTipAmount('');
+      await refreshMe();
+      void qc.invalidateQueries({ queryKey: ['thread', tid] });
+    } catch (e) {
+      setTipErr(e instanceof Error ? e.message : t('operation_failed'));
+    } finally {
+      setTipBusy(false);
+    }
+  };
+
+  const openTip = () => {
+    setTipErr('');
+    setTipAmount('');
+    setTipDlg(true);
   };
 
   /** 现场审核主题（统一 confirm；opt -2 真删后回版块页） */
@@ -976,6 +1015,20 @@ export function ThreadPage() {
                 </button>
                 <span className={barBadge}>{d.favorites}</span>
               </div>
+              {me && d?.tip?.enabled === 1 && Number(me.uid) !== Number(th.uid) && (
+                <div className="flex flex-col items-center gap-1.5">
+                  <button
+                    type="button"
+                    className="flex h-11 w-11 flex-col items-center justify-center gap-0.5 rounded-full border border-[#e8a317]/40 bg-gradient-to-b from-[#f5c451]/25 to-[#e8a317]/10 text-[#b8860b] shadow-sm transition hover:from-[#f5c451]/40 hover:to-[#e8a317]/20"
+                    title={t('tip_title')}
+                    aria-label={t('tip_title')}
+                    onClick={openTip}
+                  >
+                    <Icon name="coins" className="size-[20px]" />
+                    <span className="text-[10px] font-bold leading-none">{t('tip_button')}</span>
+                  </button>
+                </div>
+              )}
               {perms?.allowmod && (
                 <div className="flex flex-col items-center gap-2">
                   <button type="button" className={barBtnSm} title={th.top > 0 ? t('mod_untop') : t('mod_top')} aria-label={th.top > 0 ? t('mod_untop') : t('mod_top')} onClick={() => { setModVal(th.top); setModErr(''); setModDlg('top'); }}>
@@ -1950,6 +2003,79 @@ export function ThreadPage() {
             </label>
           </div>
           {rewardErr && <p className="mt-3 text-xs text-destructive">{rewardErr}</p>}
+        </Modal>
+      )}
+
+      {/* ============ 金币打赏弹窗（普通用户，v20）============ */}
+      {th && tipDlg && d?.tip && (
+        <Modal
+          title={t('tip_dialog_title')}
+          onClose={() => setTipDlg(false)}
+          footer={
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" size="sm" onClick={() => setTipDlg(false)}>
+                {t('cancel_label')}
+              </Button>
+              <Button size="sm" loading={tipBusy} onClick={() => void doTip()}>
+                {t('tip_confirm')}
+              </Button>
+            </div>
+          }
+        >
+          <div className="grid gap-3">
+            <div className="flex items-center justify-between rounded-lg bg-card px-3 py-2 text-sm">
+              <span className="text-lt-grey">{t('tip_balance', { n: me?.golds ?? 0 })}</span>
+              {d.tip.feeRate > 0 && Number(tipAmount) > 0 && (
+                <span className="text-xs text-lt-grey">
+                  {t('tip_fee_hint', {
+                    feeRate: d.tip.feeRate,
+                    authorGold: Math.max(0, Number(tipAmount) - Math.floor((Number(tipAmount) * d.tip.feeRate) / 100)),
+                  })}
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {[1, 5, 10, 50]
+                .filter((v) => v >= d.tip.min && v <= d.tip.max)
+                .map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => setTipAmount(String(v))}
+                    className={cx(
+                      'rounded-full border px-3 py-1 text-sm font-semibold transition',
+                      Number(tipAmount) === v
+                        ? 'border-[#e8a317] bg-[#e8a317]/15 text-[#b8860b]'
+                        : 'border-zh-line text-ink-soft hover:border-[#e8a317]/50',
+                    )}
+                  >
+                    {v}
+                  </button>
+                ))}
+            </div>
+            <label className="grid gap-1 text-sm">
+              <span className="text-foreground">{t('tip_amount_label')}</span>
+              <input
+                type="number"
+                min={d.tip.min}
+                max={d.tip.max}
+                inputMode="numeric"
+                className={inputCls}
+                value={tipAmount}
+                placeholder={String(d.tip.min)}
+                onChange={(e) => setTipAmount(e.target.value)}
+              />
+              <span className="text-xs text-lt-grey">{t('tip_amount_hint', { min: d.tip.min, max: d.tip.max })}</span>
+            </label>
+            {Number(tipAmount) > 0 && d.tip.feeRate > 0 && (
+              <p className="text-xs text-lt-grey">
+                {t('tip_author_gets', {
+                  n: Math.max(0, Number(tipAmount) - Math.floor((Number(tipAmount) * d.tip.feeRate) / 100)),
+                })}
+              </p>
+            )}
+          </div>
+          {tipErr && <p className="mt-3 text-xs text-destructive">{tipErr}</p>}
         </Modal>
       )}
 

@@ -264,11 +264,12 @@ describe('只读接口集成（T1-4 DoD）', () => {
     expect(r).not.toHaveProperty('message');
     // 详情页 SELECT 仍投影 message（供编辑初值），只是按权限门控输出
     expect(calls.some((c) => /SELECT[\s\S]*\bmessage,\s*message_fmt\b[\s\S]*FROM/.test(c.sql))).toBe(true);
-    // 21 = 原 15 + 上一篇/下一篇（UNION ALL 单语句）+ 楼层点赞计数
+    // 24 = 原 15 + 上一篇/下一篇（UNION ALL 单语句）+ 楼层点赞计数
     //      + 2（forumlist 从 L1 KV 移到 L2：冷读 1 次 SELECT bbs_cache + 回填 1 次 REPLACE）
     //      + 1（0043 金币奖励公开记录 SELECT bbs_thread_reward）
+    //      + 3（v20 打赏配置 tip_config 冷读：L2 SELECT bbs_cache + bbs_kv 回源 + L2 回填 REPLACE；L0 命中时为 0）
     // 换来的收益：forumlist 失效不再消耗 KV 写额度（免费层 1,000/天 → 每次发帖 1 次即打满）
-    expect(calls.length).toBeLessThanOrEqual(21);
+    expect(calls.length).toBeLessThanOrEqual(24);
     await Promise.all(waited); // waitUntil 旁路落库
     expect(calls.some((c) => /UPDATE bbs_thread SET views/.test(c.sql))).toBe(true);
   });

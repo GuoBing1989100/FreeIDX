@@ -478,7 +478,9 @@ CREATE TABLE bbs_thread_reward (
   author_uid INTEGER NOT NULL,
   gold INTEGER NOT NULL DEFAULT 0,
   note TEXT NOT NULL DEFAULT '',
-  create_date INTEGER NOT NULL DEFAULT 0
+  create_date INTEGER NOT NULL DEFAULT 0,
+  biz_key TEXT NOT NULL DEFAULT '',
+  fee INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE bbs_thread_top (
@@ -766,5 +768,7 @@ CREATE INDEX idx_lottery_record_uid ON bbs_lottery_record(uid, create_date);
 CREATE INDEX idx_thread_reward_tid ON bbs_thread_reward (tid);
 
 CREATE INDEX idx_thread_reward_uid ON bbs_thread_reward (uid);
+
+CREATE UNIQUE INDEX uq_thread_reward_biz ON bbs_thread_reward (tid, uid, biz_key) WHERE biz_key <> '';
 
 CREATE UNIQUE INDEX uq_lottery_record_biz ON bbs_lottery_record(uid, biz_key);

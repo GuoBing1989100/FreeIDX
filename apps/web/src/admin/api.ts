@@ -138,6 +138,17 @@ export const putRegisterCredits = (input: { credits: number; golds: number; rmbs
 export type PointRulesData = Record<string, number> & { defaults?: Record<string, number> };
 export const getPointRules = () => apiGet<PointRulesData>('/api/admin/points/rules');
 export const putPointRules = (input: Record<string, number>) => apiSend<never>('PUT', '/api/admin/points/rules', input);
+/** 金币打赏配置（v20；kv tip_config） */
+export type TipConfigData = {
+  enabled: number;
+  min: number;
+  max: number;
+  feeRate: number;
+  dailyLimit: number;
+  dailyAmount: number;
+};
+export const getTipConfig = () => apiGet<TipConfigData>('/api/admin/points/tip-config');
+export const putTipConfig = (input: TipConfigData) => apiSend<never>('PUT', '/api/admin/points/tip-config', input);
 /** 按用户名查三币余额（绝对口径） */
 export const getPointBalance = (username: string) =>
   apiGet<{ uid: number; username: string; exp: number; golds: number; rmbs: number }>(
