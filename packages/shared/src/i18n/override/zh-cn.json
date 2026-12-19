@@ -1568,7 +1568,7 @@
     "point_reply_min_chars_hint": "回复去空白后少于该字数不发放经验/金币/狗币奖励；0 = 不过滤",
     "point_reward_invalid_decimal": "{label}需为非负数字（最多一位小数）",
     "point_rules_gold_decimal_hint": "回帖金币支持一位小数（如 0.2 / 0.5，回 5 次约得 1 金币）；发帖、精华、下载等其余金币仍为整数。",
-    "admin_lottery": "抽奖轮盘",
+    "admin_lottery": "抽奖管理",
     "lottery_config_title": "活动配置",
     "lottery_enabled": "启用活动",
     "lottery_enabled_on": "已开启",

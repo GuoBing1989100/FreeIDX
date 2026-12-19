@@ -48,8 +48,7 @@ export const PAY_TABS: TabItem[] = [
   { k: 'order', to: '/admin/orders', textKey: 'admin_orders', fallback: 'Orders' },
   { k: 'card', to: '/admin/cards', textKey: 'admin_cards', fallback: 'Cards' },
   { k: 'goldcard', to: '/admin/gold-cards', textKey: 'admin_gold_cards', fallback: 'Gold Cards' },
-  /* 抽奖轮盘（v16，0048）：活动配置 / 奖品 CRUD / 中奖记录同页切换 */
-  { k: 'lottery', to: '/admin/lottery', textKey: 'admin_lottery', fallback: 'Lottery' },
+  /* 抽奖轮盘（v16，0048）已提升为独立侧栏菜单 /admin/lottery（AdminLayout MENU），不再占会员组二级 Tab */
 ];
 
 /** 积分管理（本项目新增）：设置 / 用户积分 / 流水三档 */

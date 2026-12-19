@@ -1,5 +1,5 @@
 /**
- * 抽奖轮盘管理（v16，0048，支付分组第 5 个 Tab）。
+ * 抽奖轮盘管理（v16，0048，独立侧栏菜单 /admin/lottery）。
  * 三块：活动配置（开关 / 开放模式 / 每日次数 / 消耗 / 时间窗 / 文案）、
  *       奖品 CRUD（权重概率 / 库存 / 金币卡面额白名单）、全部中奖记录（筛选 + 分页）。
  * 概率仅服务端按 weight 归一随机；金币卡中奖即生成 status=0 卡密，用户自行到 /redeem 兑换。
@@ -18,7 +18,6 @@ import {
 import type { AdminLotteryConfig, AdminLotteryPrize, AdminLotteryRecord } from '../types';
 import { useAdminT } from '../t';
 import { useAdminAction } from '../use-action';
-import { PAY_TABS } from '../tabs';
 import { fmtDate } from '../../lib/api';
 import { apiErrorMessage } from '../../lib/errors';
 import { Icon } from '../../components/icons';
@@ -36,7 +35,6 @@ import {
   Select,
   SubmitRow,
   Switch,
-  TabBar,
   Table,
   Toast as ToastView,
   useToast,
@@ -237,8 +235,7 @@ export function LotteryAdminPage() {
 
   return (
     <div className="space-y-3">
-      <PageTitle>{t('admin_lottery', '抽奖轮盘')}</PageTitle>
-      <TabBar active="lottery" items={PAY_TABS.map((x) => ({ k: x.k, to: x.to, text: t(x.textKey, x.fallback) }))} />
+      <PageTitle>{t('admin_lottery', '抽奖管理')}</PageTitle>
       {toast && <ToastView text={toast.text} tone={toast.tone} onDone={close} />}
 
       {/* 活动配置 */}

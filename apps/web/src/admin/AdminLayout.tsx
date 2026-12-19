@@ -67,10 +67,13 @@ const MENU: MenuGroup[] = [
          icon 取 star（加V/认证徽章语义，shield 已被「内容审核」占用） */
       { key: 'v', to: '/admin/v', label: { textKey: 'admin_menu_v_verify', fallback: 'V Verification' }, icon: 'star', prefixes: ['/admin/v'] },
       /* 「会员」= 原独立「支付」分组（VIP 计划/订单/VIP 卡密，§15.4）+ v8 金币卡合并后的单入口：落 /admin/vip，
-         各路由共用页内 PAY_TABS 切换，选中态由 prefixes 覆盖全部路径 */
-      { key: 'vip', to: '/admin/vip', label: { textKey: 'admin_menu_vip_open', fallback: 'Membership' }, icon: 'crown', prefixes: ['/admin/vip', '/admin/orders', '/admin/cards', '/admin/gold-cards', '/admin/lottery'] },
+         各路由共用页内 PAY_TABS 切换，选中态由 prefixes 覆盖全部路径；抽奖已独立成侧栏菜单，不在此列 */
+      { key: 'vip', to: '/admin/vip', label: { textKey: 'admin_menu_vip_open', fallback: 'Membership' }, icon: 'crown', prefixes: ['/admin/vip', '/admin/orders', '/admin/cards', '/admin/gold-cards'] },
       /* 「积分」= 本项目新增：设置/用户积分/流水三档同页切换，选中态覆盖三条子路径 */
       { key: 'points', to: '/admin/points', label: { textKey: 'admin_menu_points', fallback: 'Credit Settings' }, icon: 'database', prefixes: ['/admin/points'] },
+      /* 「抽奖管理」（v16，0048）：活动配置 / 奖品 CRUD / 中奖记录，独立侧栏入口（原藏于会员页 PAY_TABS，站长不易找到）；
+         icon 用 ticket（奖券），与 crown(会员)/medal(徽章)/wallet(收入) 区分 */
+      { key: 'lottery', to: '/admin/lottery', label: { textKey: 'admin_lottery', fallback: 'Lottery' }, icon: 'ticket', prefixes: ['/admin/lottery'] },
       /* 「徽章管理」（0042）：徽章定义 CRUD + 经验链/手动类型，用户派发在用户编辑页；icon 用 medal */
       { key: 'badge', to: '/admin/badges', label: { textKey: 'admin_menu_badge', fallback: 'Badges' }, icon: 'medal', prefixes: ['/admin/badges'] },
       /* 「付费收入」独立菜单：本贴收入 / 本周 Top，数据源 bbs_paylist（不再需要先进积分设置找标签） */

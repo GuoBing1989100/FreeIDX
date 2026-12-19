@@ -112,7 +112,7 @@ function AdminRoutes() {
           <Route path="cards" element={<CardAdminPage />} />
           {/* v8 金币卡管理（10/20/50/100 面额批量生成/作废/删除） */}
           <Route path="gold-cards" element={<GoldCardAdminPage />} />
-          {/* v16 抽奖轮盘（配置/奖品/记录，PAY_TABS 第 5 档） */}
+          {/* v16 抽奖轮盘（配置/奖品/记录，独立侧栏菜单） */}
           <Route path="lottery" element={<LotteryAdminPage />} />
           {/* 积分管理三档（本项目新增）：设置 / 用户积分 / 流水，同页按子路径切换 */}
           <Route path="points/*" element={<PointsPage />} />
