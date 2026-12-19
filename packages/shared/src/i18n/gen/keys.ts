@@ -376,6 +376,7 @@ export type FrontKey =
   | 'lottery_next_page'
   | 'lottery_no_prize'
   | 'lottery_prev_page'
+  | 'lottery_prize_pool'
   | 'lottery_records_empty'
   | 'lottery_remain_today'
   | 'lottery_result_title'

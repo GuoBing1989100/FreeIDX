@@ -205,8 +205,9 @@ export function App() {
             <Route path="/new" element={<ThemeRoute name="compose" />} />
             <Route path="/forum/:fid/new" element={<ThemeRoute name="compose" />} />
             <Route path="/search" element={<ThemeRoute name="search" />} />
-            {/* 发现页（聚合页）+ 排行榜页 */}
+            {/* 发现页（聚合页）+ 抽奖独立专页（v19）+ 排行榜页 */}
             <Route path="/discovery" element={<ThemeRoute name="discovery" />} />
+            <Route path="/lottery" element={<ThemeRoute name="lottery" />} />
             <Route path="/rank" element={<ThemeRoute name="rank" />} />
             <Route path="/mod/:fid" element={<ThemeRoute name="mod" />} />
             {/* VIP 收银台（§15）：套餐页公开可浏览；订单页需登录（收银台/卡密/轮询） */}

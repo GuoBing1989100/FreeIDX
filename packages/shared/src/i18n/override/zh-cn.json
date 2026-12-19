@@ -697,7 +697,8 @@
     "lottery.closedWindow": "当前不在开放时段",
     "lottery.notStarted": "活动尚未开始",
     "lottery.ended": "活动已结束",
-    "lottery_subtitle_default": "每日免费抽奖，好运连连"
+    "lottery_subtitle_default": "每日免费抽奖，好运连连",
+    "lottery_prize_pool": "奖品池"
   },
   "admin": {
     "site_text_i18n_title": "{field}多语言",

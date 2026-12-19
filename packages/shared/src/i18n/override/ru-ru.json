@@ -698,7 +698,8 @@
     "lottery.closedWindow": "Outside the open window",
     "lottery.notStarted": "The lottery has not started",
     "lottery.ended": "The lottery has ended",
-    "lottery_subtitle_default": "Spin daily for free and try your luck"
+    "lottery_subtitle_default": "Spin daily for free and try your luck",
+    "lottery_prize_pool": "Призы"
   },
   "admin": {
     "site_text_i18n_title": "«{field}» на других языках",

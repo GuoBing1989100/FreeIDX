@@ -40,6 +40,7 @@ const NAV_ICON_TINT: Partial<Record<IconName, string>> = {
   home: 'text-brand',
   trending_up: 'text-[#ff7a2f]',
   trophy: 'text-[#e8a020]',
+  ticket: 'text-[#e8a020]',
 };
 
 /** 导航项（.navbar-nav>.nav-item>.nav-link：px-4 常规 #6c757d，激活主色） */
@@ -331,6 +332,7 @@ function UserMenu() {
     [t('my_favorites'), '/me?s=favorites'],
     ...(light.headerGoldCount ? ([[t('my_credits'), '/me?s=credits']] as [string, string][]) : []),
     [t('redeem_entry'), '/redeem'],
+    [t('lottery_title'), '/lottery'],
     [t('ranking_short'), '/rank'],
     [t('my_main_page'), `/user/${me.uid}`],
     ...(me.gid === GroupId.ADMIN ? ([[t('admin_backend'), '/admin']] as [string, string][]) : []),
@@ -545,6 +547,7 @@ export function Layout({ children }: { children?: ReactNode }) {
 
   const homeActive = pathname === '/' || pathname.startsWith('/page');
   const discActive = pathname.startsWith('/discovery');
+  const lotteryActive = pathname.startsWith('/lottery');
   const rankActive = pathname.startsWith('/rank');
   /* 自定义导航项：label 是默认名称，命中当前语言的 labels 则覆盖（后台「导航栏设置」可配）；
      icon 同样来自后台配置，渲染前按图标集白名单校验（历史数据/改名后的无效名 = 只显示名称） */
@@ -640,6 +643,7 @@ export function Layout({ children }: { children?: ReactNode }) {
                     external={/^https?:\/\//i.test(f.url)}
                   />
                 ))}
+                <NavItem to="/lottery" label={t('lottery_title')} active={lotteryActive} icon="ticket" />
                 <NavItem to="/rank" label={t('ranking_short')} active={rankActive} icon="trophy" />
                 {light.links.map((l) => (
                   <NavItem
@@ -782,6 +786,7 @@ export function Layout({ children }: { children?: ReactNode }) {
                     external={/^https?:\/\//i.test(f.url)}
                   />
                 ))}
+                <NavItem to="/lottery" label={t('lottery_title')} active={lotteryActive} compact icon="ticket" />
                 <NavItem to="/rank" label={t('ranking_short')} active={rankActive} compact icon="trophy" />
               </nav>
               {light.darkMode && light.themeMode === 0 && <ThemeSwitch />}
@@ -872,6 +877,7 @@ export function Layout({ children }: { children?: ReactNode }) {
                       ...(light.discPage
                         ? ([['atom', discLabel, '/discovery']] as [IconName, string, string][])
                         : []),
+                      ['ticket', t('lottery_title'), '/lottery'],
                       ['medal', t('ranking_short'), '/rank'],
                       ['star', t('my_favorites'), '/me?s=favorites'],
                       ['bell', t('my_messages'), '/me?s=notices'],
@@ -1029,6 +1035,11 @@ export function Layout({ children }: { children?: ReactNode }) {
                   </Link>
                 </li>
               )}
+              <li>
+                <Link to="/lottery" className="block py-1 transition-colors hover:text-brand">
+                  {t('lottery_title')}
+                </Link>
+              </li>
               <li>
                 <Link to="/rank" className="block py-1 transition-colors hover:text-brand">
                   {t('ranking_short')}

@@ -1,6 +1,7 @@
 /**
- * 发现页抽奖轮盘（v16，迁移 0048）。
- * 挂载于 DiscoveryPage 左列「全部版块」网格下方；config.enabled=0 时整体不渲染（停用零残留）。
+ * 发现页抽奖轮盘（v16 逻辑 / v18 视觉强化）。
+ * 挂载于 DiscoveryPage 三列资讯卡之后的全宽通栏；config.enabled=0 时整体不渲染（停用零残留）。
+ * v18：深色霓虹横幅 + 左转盘 / 右信息紧凑布局 + 奖品预览 + 发光 CTA + 呼吸光环，解决原版块网格下方过深、过散、不醒目。
  * 概率只在服务端按 weight 归一随机，前端仅负责转盘动画与结果展示；中奖即入账，金币卡发实体卡密（去 /redeem 兑换）。
  */
 import { useMemo, useRef, useState } from 'react';
@@ -12,13 +13,14 @@ import {
   getMyLotteryRecords,
   type LotteryDrawResult,
   type LotteryMyDTO,
+  type LotteryPrizeDTO,
   type LotteryRecordDTO,
 } from '../../../lib/lottery';
 import { useAuth } from '../../../store/auth';
 import { useT } from '../../../lib/i18n';
 import type { FrontKey } from '@freeidx/shared';
 import { Button, Modal } from '../../../components/ui';
-import { Icon } from '../../../components/icons';
+import { Icon, type IconName } from '../../../components/icons';
 import { fmtDate } from '../../../lib/api';
 
 /** 转盘扇区配色（循环取色，协调的品牌/金/紫/青/粉） */
@@ -31,26 +33,70 @@ function fmtNum(v: number): string {
   return Number.isInteger(n) ? String(n) : n.toFixed(1).replace(/\.0$/, '');
 }
 
+/** 奖品类型色点（0 谢谢 / 1 金币 / 2 经验 / 3 狗币 / 4 金币卡） */
+function prizeDot(ty: number): string {
+  switch (ty) {
+    case 1:
+      return '#fbbf24';
+    case 2:
+      return '#60a5fa';
+    case 3:
+      return '#34d399';
+    case 4:
+      return '#c084fc';
+    default:
+      return '#94a3b8';
+  }
+}
+
+/** 奖品类型图标（0 谢谢 / 1 金币 / 2 经验 / 3 狗币 / 4 金币卡） */
+function prizeIcon(ty: number): IconName {
+  switch (ty) {
+    case 1:
+      return 'coins';
+    case 2:
+      return 'flask';
+    case 3:
+      return 'wallet';
+    case 4:
+      return 'ticket';
+    default:
+      return 'coffee';
+  }
+}
+
+/** 奖品类型 i18n key（reward_type 0-4 对应 谢谢/金币/经验/狗币/金币卡） */
+const PRIZE_TYPE_KEY = [
+  'lottery_type_none',
+  'lottery_type_gold',
+  'lottery_type_exp',
+  'lottery_type_rmb',
+  'lottery_type_card',
+] as const;
+
+/** 奖励摘要（type=3 狗币后端按分存储，展示 ÷100）；转盘与奖品池共用 */
+export function lotteryRewardText(t: ReturnType<typeof useT>, p: { reward_type: number; amount: number }): string {
+  switch (p.reward_type) {
+    case 1:
+      return `+${fmtNum(p.amount)} ${t('lottery_type_gold')}`;
+    case 2:
+      return `+${fmtNum(p.amount)} ${t('lottery_type_exp')}`;
+    case 3:
+      return `+${(p.amount / 100).toFixed(2)} ${t('lottery_type_rmb')}`;
+    case 4:
+      return `+${fmtNum(p.amount)} ${t('lottery_type_card')}`;
+    default:
+      return t('lottery_type_none');
+  }
+}
+
 export function LotteryWheel() {
   const t = useT();
   const me = useAuth((s) => s.me);
   const navigate = useNavigate();
 
   /** 奖励摘要（type=3 狗币后端按分存储，展示 ÷100） */
-  const rewardText = (p: { reward_type: number; amount: number }): string => {
-    switch (p.reward_type) {
-      case 1:
-        return `+${fmtNum(p.amount)} ${t('lottery_type_gold')}`;
-      case 2:
-        return `+${fmtNum(p.amount)} ${t('lottery_type_exp')}`;
-      case 3:
-        return `+${(p.amount / 100).toFixed(2)} ${t('lottery_type_rmb')}`;
-      case 4:
-        return `+${fmtNum(p.amount)} ${t('lottery_type_card')}`;
-      default:
-        return t('lottery_type_none');
-    }
-  };
+  const rewardText = (p: { reward_type: number; amount: number }): string => lotteryRewardText(t, p);
 
   const { data } = useQuery({ queryKey: ['lottery-state'], queryFn: getLotteryState, staleTime: 30_000 });
 
@@ -133,45 +179,45 @@ export function LotteryWheel() {
     }
   };
 
-  return (
-    <section className="zh-card mb-4 overflow-hidden">
-      {/* 渐变标题头 */}
-      <div className="relative overflow-hidden bg-gradient-to-r from-[#4f7cff] via-[#6a5cff] to-[#8b5cf6] px-5 py-4 text-white">
-        <div className="flex items-center gap-2">
-          <Icon name="star" className="size-5 shrink-0 text-amber-300" />
-          <h3 className="truncate text-base font-semibold">{config.title || t('lottery_title')}</h3>
-        </div>
-        <p className="mt-1 text-xs leading-5 text-white/85">{config.subtitle || t('lottery_subtitle_default')}</p>
-        <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
-          {me && remainText && <span className="rounded-full bg-white/15 px-2 py-0.5">{remainText}</span>}
-          <span className="rounded-full bg-white/15 px-2 py-0.5">{costText}</span>
-          {config.mode === 1 && <span className="rounded-full bg-white/15 px-2 py-0.5">{t('lottery_mode_daily')}</span>}
-          {config.mode === 2 && <span className="rounded-full bg-white/15 px-2 py-0.5">{t('lottery_mode_timed')}</span>}
-        </div>
-      </div>
+  const closed = !config.open || prizes.length === 0;
 
-      <div className="flex flex-col items-center px-5 py-6">
-        {!config.open ? (
-          /* 未开放（游客/登录均可见） */
-          <div className="flex flex-col items-center py-6 text-center">
-            <span className="grid size-16 place-items-center rounded-full bg-lt-soft">
-              <Icon name="clock" className="size-7 text-zh-grey" />
-            </span>
-            <p className="mt-3 text-sm font-medium text-foreground">{t('lottery_closed')}</p>
-            <p className="mt-1 text-xs text-lt-grey">{config.reason ? t(config.reason as FrontKey) : t('lottery_closed_hint')}</p>
-          </div>
-        ) : prizes.length === 0 ? (
-          <p className="py-8 text-sm text-lt-grey">{t('lottery_no_prize')}</p>
-        ) : (
-          <>
-            {/* 转盘 */}
+  return (
+    <section className="lottery-banner relative mb-4 overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-[#1c1142] via-[#2b1658] to-[#451970] text-white shadow-[0_20px_55px_-14px_rgba(124,58,237,.6)]">
+      {/* 氛围光斑 */}
+      <div aria-hidden className="pointer-events-none absolute -left-24 -top-28 size-72 rounded-full bg-fuchsia-500/25 blur-3xl" />
+      <div aria-hidden className="pointer-events-none absolute -bottom-32 -right-16 size-80 rounded-full bg-amber-400/20 blur-3xl" />
+      <div aria-hidden className="pointer-events-none absolute right-1/3 -top-10 size-40 rounded-full bg-sky-400/20 blur-3xl" />
+
+      {closed ? (
+        /* 未开放 / 无奖品：横幅内居中状态（游客/登录均可见） */
+        <div className="relative flex flex-col items-center gap-3 px-6 py-14 text-center">
+          <span className="grid size-16 place-items-center rounded-full bg-white/10 ring-1 ring-white/15">
+            <Icon name="clock" className="size-7 text-amber-200" />
+          </span>
+          <p className="text-base font-bold">{!config.open ? t('lottery_closed') : t('lottery_no_prize')}</p>
+          <p className="max-w-md text-xs leading-5 text-white/65">
+            {!config.open
+              ? config.reason
+                ? t(config.reason as FrontKey)
+                : t('lottery_closed_hint')
+              : t('lottery_no_prize')}
+          </p>
+        </div>
+      ) : (
+        <div className="relative flex flex-col items-center gap-6 p-5 sm:p-7 lg:flex-row lg:gap-9">
+          {/* 左：转盘（呼吸光环 + 金圈 + 指针 + 中心按钮） */}
+          <div className="relative shrink-0">
+            <div
+              aria-hidden
+              className="absolute -inset-3 rounded-full bg-[conic-gradient(from_0deg,#fbbf24,#f472b6,#818cf8,#22d3ee,#fbbf24)] opacity-60 blur-md animate-[spin_12s_linear_infinite]"
+            />
             <div className="relative h-[300px] w-[300px] max-w-full select-none">
               {/* 顶部指针 */}
               <div className="absolute -top-0.5 left-1/2 z-20 -translate-x-1/2">
                 <div style={{ width: 0, height: 0, borderLeft: '11px solid transparent', borderRight: '11px solid transparent', borderTop: '18px solid #e74c3c', filter: 'drop-shadow(0 2px 2px rgba(0,0,0,.25))' }} />
               </div>
               {/* 金色外圈 */}
-              <div className="absolute inset-0 rounded-full bg-gradient-to-br from-amber-300 via-yellow-400 to-amber-600 p-[7px] shadow-[0_12px_32px_rgba(245,158,11,.35)]">
+              <div className="absolute inset-0 rounded-full bg-gradient-to-br from-amber-300 via-yellow-400 to-amber-600 p-[7px] shadow-[0_12px_32px_rgba(245,158,11,.45)]">
                 <div
                   className="relative h-full w-full rounded-full"
                   style={{
@@ -201,7 +247,7 @@ export function LotteryWheel() {
                 type="button"
                 onClick={spin}
                 disabled={spinning}
-                className="absolute left-1/2 top-1/2 z-10 flex h-20 w-20 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full bg-gradient-to-br from-amber-300 to-orange-500 text-[13px] font-bold leading-tight text-white shadow-[0_6px_18px_rgba(234,88,12,.5)] ring-4 ring-white/80 transition-transform hover:scale-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-80"
+                className="absolute left-1/2 top-1/2 z-10 flex h-20 w-20 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full bg-gradient-to-br from-amber-300 to-orange-500 text-[13px] font-bold leading-tight text-white shadow-[0_6px_18px_rgba(234,88,12,.55)] ring-4 ring-white/80 transition-transform hover:scale-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-80"
               >
                 {spinning ? (
                   <>
@@ -213,34 +259,93 @@ export function LotteryWheel() {
                 )}
               </button>
             </div>
+          </div>
 
-            {!me ? (
-              <div className="mt-4 flex flex-col items-center gap-2">
-                <p className="text-center text-xs text-lt-grey">{t('lottery_login_hint')}</p>
-                <Link to="/login">
-                  <Button size="sm">
-                    <Icon name="star" className="size-3.5" />
-                    {t('lottery_login_btn')}
-                  </Button>
+          {/* 右：标题 / 状态 / 奖品预览 / 主 CTA */}
+          <div className="min-w-0 flex-1 text-center lg:text-left">
+            <div className="flex flex-wrap items-center justify-center gap-2 lg:justify-start">
+              {me && remainText && (
+                <span className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-medium ring-1 ring-white/15">{remainText}</span>
+              )}
+              <span className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-medium ring-1 ring-white/15">{costText}</span>
+              {config.mode === 1 && (
+                <span className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-medium ring-1 ring-white/15">{t('lottery_mode_daily')}</span>
+              )}
+              {config.mode === 2 && (
+                <span className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-medium ring-1 ring-white/15">{t('lottery_mode_timed')}</span>
+              )}
+            </div>
+
+            <h3 className="mt-3 flex items-center justify-center gap-2 text-2xl font-black tracking-wide md:text-[28px] lg:justify-start">
+              <Icon name="flame" className="size-6 shrink-0 text-amber-300" />
+              <span className="bg-gradient-to-r from-amber-200 via-yellow-100 to-amber-300 bg-clip-text text-transparent">
+                {config.title || t('lottery_title')}
+              </span>
+            </h3>
+            <p className="mt-1.5 text-sm leading-6 text-white/70">{config.subtitle || t('lottery_subtitle_default')}</p>
+
+            {/* 奖品预览（类型色点 + 名称，一眼看到奖池） */}
+            <div className="mt-4 flex flex-wrap justify-center gap-1.5 lg:justify-start">
+              {prizes.map((p) => (
+                <span
+                  key={p.id}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-white/[.08] px-2.5 py-1 text-[11px] font-medium text-white/90 ring-1 ring-white/10"
+                >
+                  <span className="size-1.5 shrink-0 rounded-full" style={{ background: prizeDot(p.reward_type) }} />
+                  {p.name}
+                </span>
+              ))}
+            </div>
+
+            {/* 主操作区 */}
+            <div className="mt-6 flex flex-col items-center gap-3 sm:flex-row lg:justify-start">
+              {!me ? (
+                <Link
+                  to="/login"
+                  className="inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-amber-300 via-yellow-400 to-orange-500 px-8 py-3 text-base font-extrabold text-[#3a1d00] shadow-[0_12px_32px_-8px_rgba(251,191,36,.75)] transition hover:scale-[1.03] hover:brightness-105 active:scale-95"
+                >
+                  <Icon name="star" className="size-4" />
+                  {t('lottery_login_btn')}
                 </Link>
-              </div>
-            ) : (
-              <>
-                <p className="mt-4 text-center text-xs text-lt-grey">{t('lottery_spin_hint')}</p>
-                {err && <p className="mt-2 text-center text-xs text-destructive">{err}</p>}
-              </>
-            )}
-          </>
-        )}
-
-        {/* 我的中奖记录入口 */}
-        {me && (
-          <Button variant="outline" size="sm" className="mt-4" onClick={() => { setRecordsPage(1); setRecordsOpen(true); }}>
-            <Icon name="clock" className="size-3.5" />
-            {t('lottery_my_records')}
-          </Button>
-        )}
-      </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={spin}
+                  disabled={spinning || my?.remain === 0}
+                  className="inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-amber-300 via-yellow-400 to-orange-500 px-8 py-3 text-base font-extrabold text-[#3a1d00] shadow-[0_12px_32px_-8px_rgba(251,191,36,.75)] transition hover:scale-[1.03] hover:brightness-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:scale-100"
+                >
+                  {spinning ? (
+                    <>
+                      <Icon name="refresh" className="size-4 animate-spin" />
+                      {t('lottery_drawing')}
+                    </>
+                  ) : (
+                    <>
+                      <Icon name="ticket" className="size-4" />
+                      {t('lottery_draw_btn')}
+                    </>
+                  )}
+                </button>
+              )}
+              {me && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRecordsPage(1);
+                    setRecordsOpen(true);
+                  }}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-full border border-white/25 bg-white/5 px-4 py-2.5 text-xs font-medium text-white/85 transition hover:bg-white/10"
+                >
+                  <Icon name="clock" className="size-3.5" />
+                  {t('lottery_my_records')}
+                </button>
+              )}
+            </div>
+            <p className="mt-3 text-xs text-white/55">{me ? t('lottery_spin_hint') : t('lottery_login_hint')}</p>
+            {err && <p className="mt-1.5 text-xs font-medium text-rose-300">{err}</p>}
+          </div>
+        </div>
+      )}
 
       {/* 中奖结果弹窗（条件挂载，避免空遮罩常驻） */}
       {result && (
@@ -297,14 +402,14 @@ export function LotteryWheel() {
 
       {/* 我的中奖记录弹窗（条件挂载） */}
       {recordsOpen && (
-        <RecordsModal page={recordsPage} onPage={setRecordsPage} onClose={() => setRecordsOpen(false)} />
+        <LotteryRecordsModal page={recordsPage} onPage={setRecordsPage} onClose={() => setRecordsOpen(false)} />
       )}
     </section>
   );
 }
 
-/** 我的中奖记录（分页，每页 20；无 total，靠返回条数判断是否还有下一页） */
-function RecordsModal({ page, onPage, onClose }: { page: number; onPage: (p: number) => void; onClose: () => void }) {
+/** 我的中奖记录（分页，每页 20；无 total，靠返回条数判断是否还有下一页）。v19 导出供抽奖专页右栏复用 */
+export function LotteryRecordsModal({ page, onPage, onClose }: { page: number; onPage: (p: number) => void; onClose: () => void }) {
   const t = useT();
   const q = useQuery({
     queryKey: ['lottery-my-records', page],
@@ -345,5 +450,60 @@ function RecordsModal({ page, onPage, onClose }: { page: number; onPage: (p: num
         </div>
       )}
     </Modal>
+  );
+}
+
+/** 奖品池网格（抽奖专页左栏；概率权重不下发，仅展示名称/类型/数额/库存） */
+export function LotteryPrizePool({ prizes }: { prizes: LotteryPrizeDTO[] }) {
+  const t = useT();
+  if (prizes.length === 0) return null;
+  return (
+    <section className="zh-card mb-4">
+      <div className="zh-card-header flex items-center px-4 py-3 text-sm font-medium">
+        <Icon name="ticket" className="mr-2 size-4 text-brand" />
+        {t('lottery_prize_pool')}
+        <span className="ml-auto text-xs font-normal text-lt-grey">{prizes.length}</span>
+      </div>
+      <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 xl:grid-cols-4">
+        {prizes.map((p) => {
+          const soldOut = p.stock === 0;
+          const typeLabel = t(PRIZE_TYPE_KEY[p.reward_type] ?? 'lottery_type_none');
+          return (
+            <div
+              key={p.id}
+              className={`rounded-xl border border-zh-line bg-card p-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-300/70 hover:shadow-[0_12px_26px_-14px_rgba(245,158,11,0.55)] ${soldOut ? 'opacity-55' : ''}`}
+            >
+              <div className="flex items-center gap-2.5">
+                <span
+                  className="grid size-9 shrink-0 place-items-center rounded-full"
+                  style={{ backgroundColor: `${prizeDot(p.reward_type)}1f`, color: prizeDot(p.reward_type) }}
+                >
+                  <Icon name={prizeIcon(p.reward_type)} className="size-5" />
+                </span>
+                <span className="min-w-0 flex-1 truncate text-[13px] font-bold text-foreground" title={p.name}>
+                  {p.name}
+                </span>
+              </div>
+              <p
+                className="mt-2 truncate text-[15px] font-black"
+                style={{ color: prizeDot(p.reward_type) }}
+                title={lotteryRewardText(t, p)}
+              >
+                {lotteryRewardText(t, p)}
+              </p>
+              <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-lt-grey">
+                <span className="shrink-0">{typeLabel}</span>
+                {p.stock >= 0 && (
+                  <span className="inline-flex shrink-0 items-center gap-1 tabular-nums">
+                    <Icon name="database" className="size-3" />
+                    {p.stock}
+                  </span>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }

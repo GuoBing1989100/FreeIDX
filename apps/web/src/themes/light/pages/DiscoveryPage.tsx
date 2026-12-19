@@ -26,10 +26,10 @@ import { Avatar } from '../../../components/Avatar';
 import { Icon, type IconName } from '../../../components/icons';
 import { CardTitle, SidePanel } from '../../../components/ui';
 import { RankNo } from '../../../components/rank';
+import { PageLoading } from '../../../components/PageLoading';
 import { siteThreadsQuery } from '../../../lib/queries';
 import { useContentLangFilter } from '../../../store/contentLang';
 import { NotFoundPage } from './NotFoundPage';
-import { LotteryWheel } from './LotteryWheel';
 
 /** 聚合卡（卡头背景图 + .discovery-rank-list 滚动区；行渲染交由调用方） */
 function AggCard({ title, bg, children }: { title: string; bg: string; children: React.ReactNode }) {
@@ -83,8 +83,8 @@ function AggCommentRow({ it }: { it: LatestComment }) {
   );
 }
 
-/** 右栏榜单卡（活跃榜/贡献榜/财富榜，头像 + 名次） */
-function UserRankCard({ type, title, icon }: { type: 'active' | 'posts' | 'wealth'; title: string; icon: IconName }) {
+/** 右栏榜单卡（活跃榜/贡献榜/财富榜，头像 + 名次）；v19 导出供抽奖专页右栏复用 */
+export function UserRankCard({ type, title, icon }: { type: 'active' | 'posts' | 'wealth'; title: string; icon: IconName }) {
   const t = useT();
   const q = useQuery({ queryKey: ['rank-users', type, 10], queryFn: () => getRankUsers(type, 10) });
   const list: RankUserItem[] = q.data?.list ?? [];
@@ -118,6 +118,9 @@ export function DiscoveryPage() {
   const light = useLight();
   const forumlist = useAuth((s) => s.forumlist);
   const runtime = useAuth((s) => s.runtime);
+  /* bootstrap 未就绪时 useLight() 回落 LIGHT_OFF（discPage=false），不能据此判 404；
+     刷新慢网/登录态下先显示加载态，等 ext.light 到位再决定渲染或 NotFound（修复刷新闪「回到主页」）。 */
+  const loaded = useAuth((s) => s.loaded);
 
   const discOn = light.enabled && light.discPage;
   /* 发现页与首页共用同一筛选偏好：切换语言后两边口径一致，不出现「首页英文、发现页全部」 */
@@ -148,7 +151,9 @@ export function DiscoveryPage() {
   /** 在线人数：随 bootstrap 下发（原先是一次独立的 GET /api/online?summary=1） */
   const onlineCount = useAuth((s) => s.online);
 
-  /* 发现页关闭（light.disc_page=0）→ 直接 404，避免空壳页 */
+  /* bootstrap 未完成：先给统一加载态，避免 ext.light 未到时误判「发现页关闭」而闪 404 */
+  if (!loaded) return <PageLoading />;
+  /* 发现页明确关闭（light.disc_page=0）→ 直接 404，避免空壳页 */
   if (!discOn) return <NotFoundPage />;
 
   const latestList = (latest.data?.list ?? []).slice(0, 10);
@@ -179,6 +184,8 @@ export function DiscoveryPage() {
           {commentList.length === 0 ? <AggEmpty text={t('no_content')} /> : commentList.map((it) => <AggCommentRow key={it.pid} it={it} />)}
         </AggCard>
       </div>
+
+      {/* v19：抽奖已迁出发现页，独立到 /lottery 专页（顶栏/移动导航/抽屉/用户菜单均有入口） */}
 
       <div className="flex flex-col gap-4 lg:flex-row">
         {/* 全部版块聚合（.discovery_forum 卡片网格） */}
@@ -250,9 +257,6 @@ export function DiscoveryPage() {
               })}
             </div>
           </section>
-
-          {/* 抽奖轮盘（v16）：挂在全部版块网格下方空白区；后台停用后组件自身不渲染，零残留 */}
-          <LotteryWheel />
         </div>
 
         {/* 右栏：站点统计 + 热门版块 + 三榜（discovery_forum_right） */}

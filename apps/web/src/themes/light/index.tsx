@@ -29,6 +29,8 @@ const theme: ThemeModule = {
     compose: lazyPage(() => import('./pages/ComposePage').then((m) => ({ default: m.ComposePage }))),
     search: lazyPage(() => import('./pages/SearchPage').then((m) => ({ default: m.SearchPage }))),
     discovery: lazyPage(() => import('./pages/DiscoveryPage').then((m) => ({ default: m.DiscoveryPage }))),
+    /* v19 抽奖独立专页（原发现页横幅迁出，/lottery） */
+    lottery: lazyPage(() => import('./pages/LotteryPage').then((m) => ({ default: m.LotteryPage }))),
     rank: lazyPage(() => import('./pages/RankListPage').then((m) => ({ default: m.RankListPage }))),
     mod: lazyPage(() => import('./pages/ModPage').then((m) => ({ default: m.ModPage }))),
     vip: lazyPage(() => import('./pages/VipPage').then((m) => ({ default: m.VipPage }))),

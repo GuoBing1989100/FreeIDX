@@ -30,6 +30,7 @@ export type ThemePageName =
   | 'compose'
   | 'search'
   | 'discovery'
+  | 'lottery'
   | 'rank'
   | 'mod'
   | 'paylist'
