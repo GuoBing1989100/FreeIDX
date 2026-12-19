@@ -11,9 +11,9 @@
 --   pnpm --filter @freeidx/api db:apply && pnpm --filter @freeidx/api db:schema:dump
 -- 并把 migrations/ 与 schema.sql 一起提交。
 --
--- 对象统计：42 表 / 88 索引
+-- 对象统计：45 表 / 92 索引
 
--- ===== 表（42）=====
+-- ===== 表（45）=====
 CREATE TABLE bbs_ad_slot (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   position TEXT NOT NULL DEFAULT '',
@@ -190,7 +190,6 @@ CREATE TABLE bbs_gold_card (
   expire_date INTEGER NOT NULL DEFAULT 0,
   create_date INTEGER NOT NULL DEFAULT 0
 );
-DELETE FROM sqlite_sequence;
 
 CREATE TABLE bbs_group (
   gid INTEGER PRIMARY KEY,
@@ -227,6 +226,50 @@ CREATE TABLE bbs_like (
   tid INTEGER NOT NULL DEFAULT 0,
   create_date INTEGER NOT NULL DEFAULT 0
 );
+
+CREATE TABLE bbs_lottery_config (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  enabled INTEGER NOT NULL DEFAULT 0,
+  mode INTEGER NOT NULL DEFAULT 0,
+  daily_limit INTEGER NOT NULL DEFAULT 1,
+  cost_credit_type INTEGER NOT NULL DEFAULT 2,
+  cost_amount INTEGER NOT NULL DEFAULT 0,
+  daily_start INTEGER NOT NULL DEFAULT 0,
+  daily_end INTEGER NOT NULL DEFAULT 86400,
+  start_at INTEGER NOT NULL DEFAULT 0,
+  end_at INTEGER NOT NULL DEFAULT 0,
+  title TEXT NOT NULL DEFAULT '',
+  subtitle TEXT NOT NULL DEFAULT '',
+  updated_at INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE bbs_lottery_prize (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL DEFAULT '',
+  reward_type INTEGER NOT NULL DEFAULT 1,
+  amount REAL NOT NULL DEFAULT 0,
+  weight INTEGER NOT NULL DEFAULT 1,
+  icon TEXT NOT NULL DEFAULT '',
+  sort INTEGER NOT NULL DEFAULT 0,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  stock INTEGER NOT NULL DEFAULT -1,
+  win_count INTEGER NOT NULL DEFAULT 0,
+  create_date INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE bbs_lottery_record (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  uid INTEGER NOT NULL DEFAULT 0,
+  prize_id INTEGER NOT NULL DEFAULT 0,
+  prize_name TEXT NOT NULL DEFAULT '',
+  reward_type INTEGER NOT NULL DEFAULT 1,
+  reward_amount REAL NOT NULL DEFAULT 0,
+  card_code TEXT NOT NULL DEFAULT '',
+  cost INTEGER NOT NULL DEFAULT 0,
+  biz_key TEXT NOT NULL DEFAULT '',
+  create_date INTEGER NOT NULL DEFAULT 0
+);
+DELETE FROM sqlite_sequence;
 
 CREATE TABLE bbs_mcp_audit (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -541,7 +584,7 @@ CREATE TABLE bbs_vip_plan (
   gold_price INTEGER NOT NULL DEFAULT 0
 );
 
--- ===== 索引（88）=====
+-- ===== 索引（92）=====
 CREATE INDEX bbs_ad_slot_position ON bbs_ad_slot (position, enabled, sort);
 
 CREATE INDEX bbs_announcement_isshow ON bbs_announcement (isshow, aid);
@@ -714,6 +757,14 @@ CREATE INDEX idx_gold_card_redeemed ON bbs_gold_card(redeemed_uid);
 
 CREATE INDEX idx_gold_card_status ON bbs_gold_card(status);
 
+CREATE INDEX idx_lottery_prize_enabled ON bbs_lottery_prize(enabled, sort);
+
+CREATE INDEX idx_lottery_record_prize ON bbs_lottery_record(prize_id);
+
+CREATE INDEX idx_lottery_record_uid ON bbs_lottery_record(uid, create_date);
+
 CREATE INDEX idx_thread_reward_tid ON bbs_thread_reward (tid);
 
 CREATE INDEX idx_thread_reward_uid ON bbs_thread_reward (uid);
+
+CREATE UNIQUE INDEX uq_lottery_record_biz ON bbs_lottery_record(uid, biz_key);
