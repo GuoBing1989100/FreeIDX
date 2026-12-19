@@ -483,6 +483,24 @@ CREATE TABLE bbs_thread_reward (
   fee INTEGER NOT NULL DEFAULT 0
 );
 
+-- 悬赏帖（v21）：发帖冻结金币，采纳结算 / 取消或过期退款；status 0进行中 1已采纳 2过期退款 3取消
+CREATE TABLE bbs_thread_bounty (
+  tid INTEGER PRIMARY KEY,
+  uid INTEGER NOT NULL DEFAULT 0,
+  amount INTEGER NOT NULL DEFAULT 0,
+  fee INTEGER NOT NULL DEFAULT 0,
+  status INTEGER NOT NULL DEFAULT 0,
+  accepted_pid INTEGER NOT NULL DEFAULT 0,
+  accepted_uid INTEGER NOT NULL DEFAULT 0,
+  operator_uid INTEGER NOT NULL DEFAULT 0,
+  create_date INTEGER NOT NULL DEFAULT 0,
+  expire_date INTEGER NOT NULL DEFAULT 0,
+  settle_date INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX idx_bounty_uid ON bbs_thread_bounty (uid);
+CREATE INDEX idx_bounty_status_expire ON bbs_thread_bounty (status, expire_date);
+CREATE INDEX idx_bounty_accepted_uid ON bbs_thread_bounty (accepted_uid);
+
 CREATE TABLE bbs_thread_top (
   tid INTEGER PRIMARY KEY,
   fid INTEGER NOT NULL DEFAULT 0,

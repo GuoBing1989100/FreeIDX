@@ -720,7 +720,21 @@
     "tip_author_gets": "作者實得 {n} 金幣",
     "tip_fee_hint": "平台抽成 {feeRate}%，作者實得 {authorGold} 金幣",
     "tip_reward_badge": "打賞",
-    "tip_reward_record": "打賞記錄"
+    "tip_reward_record": "打賞記錄",
+    "bounty_label": "懸賞金幣",
+    "bounty_hint": "發帖時凍結 {min}-{max} 金幣，採納最佳回覆後發放；未採納可取消退款，{days} 天到期自動退款",
+    "bounty_active": "懸賞 {amount} 金幣 · 等待最佳答案",
+    "bounty_deadline": "截止 {date}",
+    "bounty_no_expire": "長期有效",
+    "bounty_expired": "已到期，系統將自動退款",
+    "bounty_cancel": "取消懸賞",
+    "bounty_cancelling": "取消中…",
+    "bounty_accepted": "已採納 {name} 的回答 · 賞金 {amount} 金幣",
+    "bounty_refunded": "懸賞已結束，凍結的 {amount} 金幣已退回",
+    "bounty_accept": "採納為最佳答案",
+    "bounty_best_answer": "最佳答案",
+    "bounty_accept_confirm": "確認採納該回覆為最佳答案？賞金 {amount} 金幣將發放給答主，操作不可撤銷。",
+    "bounty_cancel_confirm": "確認取消懸賞？凍結的 {amount} 金幣將全額退回你的帳戶。"
   },
   "admin": {
     "site_text_i18n_title": "{field}多語言",
@@ -1681,6 +1695,21 @@
     "tip_config_saved": "打賞設定已儲存",
     "tip_config_fee_hint": "抽成進入平台帳戶（uid=1），作者實得 = 打賞總額 − 抽成；抽成 0 時全額給作者",
     "tip_config_invalid": "{label}需為 {lo}-{hi} 的整數",
-    "tip_config_min_max": "單筆最小金幣不能大於最大金幣"
+    "tip_config_min_max": "單筆最小金幣不能大於最大金幣",
+    "bounty_config_card": "懸賞帖設定",
+    "bounty_config_desc": "使用者發帖時可凍結金幣作為懸賞，採納最佳回覆後結算給答主；取消或過期自動全額退款。懸賞僅使用站內金幣。",
+    "bounty_config_enabled": "開啟懸賞帖",
+    "bounty_config_min": "單筆最小懸賞金幣",
+    "bounty_config_max": "單筆最大懸賞金幣",
+    "bounty_config_fee_rate": "平台抽成比例（%，0-50）",
+    "bounty_config_expire_days": "懸賞有效期（天，1-30）",
+    "bounty_config_staff_accept": "允許版主代採納",
+    "bounty_config_save": "儲存懸賞設定",
+    "bounty_config_saved": "懸賞設定已儲存",
+    "bounty_config_fee_hint": "採納時從賞金中扣除並進入平台帳戶（uid=1）；0=全額給答主",
+    "bounty_config_expire_hint": "到期未採納由系統自動全額退款給樓主",
+    "bounty_config_staff_hint": "版主可代樓主採納他人回覆；樓主本人始終不能採納自己的回覆",
+    "bounty_config_invalid": "{label}需為 {lo}-{hi} 的整數",
+    "bounty_config_min_max": "懸賞最小金幣不能大於最大金幣"
   }
 }

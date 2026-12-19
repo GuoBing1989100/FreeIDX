@@ -149,6 +149,17 @@ export type TipConfigData = {
 };
 export const getTipConfig = () => apiGet<TipConfigData>('/api/admin/points/tip-config');
 export const putTipConfig = (input: TipConfigData) => apiSend<never>('PUT', '/api/admin/points/tip-config', input);
+/** 悬赏配置（v21；kv bounty_config） */
+export type BountyConfigData = {
+  enabled: number;
+  min: number;
+  max: number;
+  feeRate: number;
+  expireDays: number;
+  allowStaffAccept: number;
+};
+export const getBountyConfig = () => apiGet<BountyConfigData>('/api/admin/points/bounty-config');
+export const putBountyConfig = (input: BountyConfigData) => apiSend<never>('PUT', '/api/admin/points/bounty-config', input);
 /** 按用户名查三币余额（绝对口径） */
 export const getPointBalance = (username: string) =>
   apiGet<{ uid: number; username: string; exp: number; golds: number; rmbs: number }>(

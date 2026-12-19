@@ -720,7 +720,21 @@
     "tip_author_gets": "Autor erhält {n} Münzen",
     "tip_fee_hint": "Plattformgebühr {feeRate}%; Autor erhält {authorGold} Münzen",
     "tip_reward_badge": "Tipp",
-    "tip_reward_record": "Tipp-Verlauf"
+    "tip_reward_record": "Tipp-Verlauf",
+    "bounty_label": "Belohnungsmünzen",
+    "bounty_hint": "Beim Posten werden {min}-{max} Münzen eingefroren und nach Annahme der besten Antwort ausgezahlt; Stornierung erstattet, nach {days} Tagen automatische Rückerstattung.",
+    "bounty_active": "Belohnung {amount} Münzen · beste Antwort gesucht",
+    "bounty_deadline": "Frist {date}",
+    "bounty_no_expire": "Keine Frist",
+    "bounty_expired": "Abgelaufen; das System erstattet automatisch",
+    "bounty_cancel": "Belohnung stornieren",
+    "bounty_cancelling": "Wird storniert…",
+    "bounty_accepted": "Antwort von {name} akzeptiert · {amount} Münzen gezahlt",
+    "bounty_refunded": "Belohnung beendet; die eingefrorenen {amount} Münzen wurden erstattet",
+    "bounty_accept": "Als beste Antwort akzeptieren",
+    "bounty_best_answer": "Beste Antwort",
+    "bounty_accept_confirm": "Diese Antwort als beste Lösung akzeptieren? Die {amount} Münzen werden an den Autor gezahlt; dies ist nicht rückgängig zu machen.",
+    "bounty_cancel_confirm": "Diese Belohnung stornieren? Die eingefrorenen {amount} Münzen werden vollständig erstattet."
   },
   "admin": {
     "site_text_i18n_title": "{field} in mehreren Sprachen",
@@ -1681,6 +1695,21 @@
     "tip_config_saved": "Tipp-Einstellungen gespeichert",
     "tip_config_fee_hint": "Die Gebühr geht an das Plattformkonto (uid=1); der Autor erhält Gesamtbetrag minus Gebühr. Bei 0% erhält der Autor den vollen Betrag.",
     "tip_config_invalid": "{label} muss eine ganze Zahl zwischen {lo} und {hi} sein",
-    "tip_config_min_max": "Die Mindestmünzen pro Tipp dürfen die Höchstgrenze nicht überschreiten"
+    "tip_config_min_max": "Die Mindestmünzen pro Tipp dürfen die Höchstgrenze nicht überschreiten",
+    "bounty_config_card": "Belohnungsbeitrag-Einstellungen",
+    "bounty_config_desc": "Nutzer können beim Posten Münzen als Belohnung einfrieren; die beste Antwort wird bei Annahme ausgezahlt, Stornierung/Ablauf erstattet automatisch. Es werden nur Site-Münzen verwendet.",
+    "bounty_config_enabled": "Belohnungsbeiträge aktivieren",
+    "bounty_config_min": "Mindest-Belohnungsmünzen pro Beitrag",
+    "bounty_config_max": "Maximal-Belohnungsmünzen pro Beitrag",
+    "bounty_config_fee_rate": "Plattformgebühr (%, 0-50)",
+    "bounty_config_expire_days": "Belohnungsgültigkeit (Tage, 1-30)",
+    "bounty_config_staff_accept": "Stellvertretende Annahme durch Moderatoren erlauben",
+    "bounty_config_save": "Belohnungseinstellungen speichern",
+    "bounty_config_saved": "Belohnungseinstellungen gespeichert",
+    "bounty_config_fee_hint": "Wird bei Annahme von der Belohnung abgezogen und dem Plattformkonto (uid=1) gutgeschrieben; 0 = voller Betrag an den Antwortautor",
+    "bounty_config_expire_hint": "Nicht angenommene Belohnungen werden nach Ablauf automatisch vollständig an den Ersteller erstattet",
+    "bounty_config_staff_hint": "Moderatoren können fremde Antworten stellvertretend akzeptieren; der Ersteller kann seine eigene Antwort nie akzeptieren",
+    "bounty_config_invalid": "{label} muss eine ganze Zahl zwischen {lo} und {hi} sein",
+    "bounty_config_min_max": "Die Mindest-Belohnung darf die Höchstgrenze nicht überschreiten"
   }
 }

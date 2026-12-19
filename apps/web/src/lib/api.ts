@@ -9,6 +9,8 @@ import type {
   PostRepliesData,
   RegisterReq,
   ThreadListItem,
+  BountyConfigPublic,
+  BountySettleResult,
 } from '@freeidx/shared';
 import { Code, createFrontTranslator, DEFAULT_LOCALE, type FrontKey } from '@freeidx/shared';
 import { getLoadedBundle } from '@freeidx/shared/i18n/bundles';
@@ -276,6 +278,21 @@ export function tipThread(
   nonce: string,
 ): Promise<{ duplicated: boolean; tid: number; amount: number; fee: number; authorGold: number; balance: number }> {
   return apiSend('POST', `/api/threads/${tid}/tip`, { amount, nonce });
+}
+
+/** 悬赏公开配置（v21；发帖表单渲染金额输入与有效期提示） */
+export function getBountyConfig(): Promise<BountyConfigPublic> {
+  return apiGet<BountyConfigPublic>('/api/bounty/config');
+}
+
+/** 采纳悬赏最佳回复（楼主本人或版主；pid 为被采纳楼层） */
+export function acceptBounty(tid: number, pid: number): Promise<BountySettleResult> {
+  return apiSend('POST', `/api/threads/${tid}/bounty/accept`, { pid });
+}
+
+/** 取消进行中的悬赏（楼主或版主；全额退回冻结金币） */
+export function cancelBounty(tid: number): Promise<BountySettleResult> {
+  return apiSend('POST', `/api/threads/${tid}/bounty/cancel`, {});
 }
 
 /** 附件上传走 multipart：File → FormData，返回 aid + 预览 URL（图片插入正文用 /api/attachments/:aid/preview） */

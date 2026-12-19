@@ -47,11 +47,14 @@ export function PostCard(props: {
   attachLocked?: boolean;
   /** 点击附件锁定条的「购买」按钮（由详情页打开付费弹窗） */
   onPay?: () => void;
+  /** 悬赏采纳（v21）：canAccept 时操作区显示「采纳为最佳答案」；isAccepted 时楼层高亮 + 最佳答案徽章 */
+  bounty?: { canAccept: boolean; isAccepted: boolean; busy: boolean; onAccept: (pid: number) => void };
 }) {
   const p = props.post;
   const hiddenVisible = props.hiddenVisible === true;
   const attachLocked = props.attachLocked === true;
   const onPay = props.onPay;
+  const bounty = props.bounty;
   const t = useT();
   const light = useLight();
   const [editing, setEditing] = useState(false);
@@ -133,6 +136,17 @@ export function PostCard(props: {
           <Icon name="reply" className="size-3.5" />
         </button>
       )}
+      {bounty?.canAccept && !bounty.isAccepted && (
+        <button
+          type="button"
+          className="inline-flex h-7 items-center gap-1 rounded-[4px] border border-amber-400 px-2 text-xs font-semibold text-amber-600 transition-colors hover:bg-amber-400 hover:text-white disabled:opacity-50"
+          title={t('bounty_accept')}
+          disabled={bounty.busy}
+          onClick={() => bounty.onAccept(p.pid)}
+        >
+          <Icon name="star" className="size-3.5" /> {t('bounty_accept')}
+        </button>
+      )}
       {p.allowupdate && !editing && (
         <button className={action} title={t('edit')} disabled={busy} onClick={() => setEditing(true)}>
           <Icon name="edit" className="size-3.5" />
@@ -149,7 +163,9 @@ export function PostCard(props: {
   return (
     <li
       id={`pid-${p.pid}`}
-      className="flex scroll-mt-20 items-start gap-2.5 border-b border-zh-line px-5 py-[0.7rem] last:border-b-0 sm:scroll-mt-24"
+      className={`flex scroll-mt-20 items-start gap-2.5 border-b border-zh-line px-5 py-[0.7rem] last:border-b-0 sm:scroll-mt-24 ${
+        bounty?.isAccepted ? 'bg-amber-50/80 ring-1 ring-inset ring-amber-300' : ''
+      }`}
     >
       <div className="w-10 shrink-0 text-center">
         <Link to={`/user/${p.uid}`} aria-label={p.username} className="inline-block">
@@ -174,6 +190,11 @@ export function PostCard(props: {
               <span className="rounded-[3px] bg-[#909399] px-1.5 py-0.5 text-[12px] leading-none text-white tabular-nums">
                 {props.floor}
                 {t('floor')}
+              </span>
+            )}
+            {bounty?.isAccepted && (
+              <span className="inline-flex items-center gap-0.5 rounded-[3px] bg-gradient-to-r from-amber-400 to-yellow-500 px-1.5 py-0.5 text-[12px] font-bold leading-none text-white">
+                <Icon name="star" className="size-3" /> {t('bounty_best_answer')}
               </span>
             )}
           </div>

@@ -51,6 +51,8 @@ function seoRules(): SqlRule[] {
     { test: /SELECT uid, COUNT\(\*\) AS c FROM bbs_post/, rows: [] },
     // 删除回扣楼层列表（tt_credits threadRevokeEntries：级联删前读取）
     { test: /SELECT pid,uid FROM bbs_post WHERE tid = \? AND isfirst = 0/, rows: [] },
+    // v21 悬赏：真删主题前查询托管状态（测试默认无悬赏 → 不触发退款）
+    { test: /SELECT status FROM bbs_thread_bounty WHERE tid = \?/, first: null },
     { test: /INSERT INTO bbs_post/, first: { pid: 100 }, rows: [{ pid: 100 }] },
     { test: /INSERT INTO bbs_thread/, first: { tid: 500 }, rows: [{ tid: 500 }] },
     { test: /INSERT INTO bbs_mythread|INSERT INTO bbs_mypost/, rows: [] },

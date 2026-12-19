@@ -720,7 +720,21 @@
     "tip_author_gets": "Author receives {n} coins",
     "tip_fee_hint": "Platform fee {feeRate}%; author receives {authorGold} coins",
     "tip_reward_badge": "Tip",
-    "tip_reward_record": "Tip records"
+    "tip_reward_record": "Tip records",
+    "bounty_label": "Bounty coins",
+    "bounty_hint": "{min}-{max} coins are frozen when posting and paid to the best answer; cancel for a refund, or auto-refund after {days} days.",
+    "bounty_active": "Bounty {amount} coins · awaiting the best answer",
+    "bounty_deadline": "Deadline {date}",
+    "bounty_no_expire": "No expiry",
+    "bounty_expired": "Expired; the system will auto-refund",
+    "bounty_cancel": "Cancel bounty",
+    "bounty_cancelling": "Cancelling…",
+    "bounty_accepted": "Accepted {name}'s answer · {amount} coins paid",
+    "bounty_refunded": "Bounty closed; the frozen {amount} coins were refunded",
+    "bounty_accept": "Accept as best answer",
+    "bounty_best_answer": "Best answer",
+    "bounty_accept_confirm": "Accept this reply as the best answer? The {amount} coins will be paid to the author and this cannot be undone.",
+    "bounty_cancel_confirm": "Cancel this bounty? The frozen {amount} coins will be fully refunded to your account."
   },
   "admin": {
     "site_text_i18n_title": "{field} translations",
@@ -1681,6 +1695,21 @@
     "tip_config_saved": "Tip settings saved",
     "tip_config_fee_hint": "The fee goes to the platform account (uid=1); the author receives total tips minus the fee. At 0% the author receives the full amount.",
     "tip_config_invalid": "{label} must be an integer between {lo} and {hi}",
-    "tip_config_min_max": "Minimum coins per tip cannot exceed the maximum"
+    "tip_config_min_max": "Minimum coins per tip cannot exceed the maximum",
+    "bounty_config_card": "Bounty thread settings",
+    "bounty_config_desc": "Users can freeze coins as a bounty when posting; the best answer is paid on acceptance, and cancellation or expiry auto-refunds. Only site coins are used.",
+    "bounty_config_enabled": "Enable bounty threads",
+    "bounty_config_min": "Minimum bounty coins per post",
+    "bounty_config_max": "Maximum bounty coins per post",
+    "bounty_config_fee_rate": "Platform fee rate (%, 0-50)",
+    "bounty_config_expire_days": "Bounty validity (days, 1-30)",
+    "bounty_config_staff_accept": "Allow moderators to accept on behalf",
+    "bounty_config_save": "Save bounty settings",
+    "bounty_config_saved": "Bounty settings saved",
+    "bounty_config_fee_hint": "Deducted from the bounty on acceptance and credited to the platform account (uid=1); 0 = full amount to the answer author",
+    "bounty_config_expire_hint": "Unaccepted bounties are fully auto-refunded to the owner after expiry",
+    "bounty_config_staff_hint": "Moderators may accept others' replies on behalf of the owner; the owner can never accept their own reply",
+    "bounty_config_invalid": "{label} must be an integer between {lo} and {hi}",
+    "bounty_config_min_max": "Minimum bounty coins cannot exceed the maximum"
   }
 }

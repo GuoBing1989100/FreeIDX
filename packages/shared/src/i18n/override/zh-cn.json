@@ -720,7 +720,21 @@
     "lottery.notStarted": "活动尚未开始",
     "lottery.ended": "活动已结束",
     "lottery_subtitle_default": "每日免费抽奖，好运连连",
-    "lottery_prize_pool": "奖品池"
+    "lottery_prize_pool": "奖品池",
+    "bounty_label": "悬赏金币",
+    "bounty_hint": "发帖时冻结 {min}-{max} 金币，采纳最佳回复后发放；未采纳可取消退款，{days} 天到期自动退款",
+    "bounty_active": "悬赏 {amount} 金币 · 等待最佳答案",
+    "bounty_deadline": "截止 {date}",
+    "bounty_no_expire": "长期有效",
+    "bounty_expired": "已到期，系统将自动退款",
+    "bounty_cancel": "取消悬赏",
+    "bounty_cancelling": "取消中…",
+    "bounty_accepted": "已采纳 {name} 的回答 · 赏金 {amount} 金币",
+    "bounty_refunded": "悬赏已结束，冻结的 {amount} 金币已退回",
+    "bounty_accept": "采纳为最佳答案",
+    "bounty_best_answer": "最佳答案",
+    "bounty_accept_confirm": "确认采纳该回复为最佳答案？赏金 {amount} 金币将发放给答主，操作不可撤销。",
+    "bounty_cancel_confirm": "确认取消悬赏？冻结的 {amount} 金币将全额退回你的账户。"
   },
   "admin": {
     "site_text_i18n_title": "{field}多语言",
@@ -1681,6 +1695,21 @@
     "lottery_prize_type_1": "金币",
     "lottery_prize_type_2": "经验",
     "lottery_prize_type_3": "狗币（分）",
-    "lottery_prize_type_4": "金币卡密"
+    "lottery_prize_type_4": "金币卡密",
+    "bounty_config_card": "悬赏帖设置",
+    "bounty_config_desc": "用户发帖时可冻结金币作为悬赏，采纳最佳回复后结算给答主；取消或过期自动全额退款。悬赏仅使用站内金币。",
+    "bounty_config_enabled": "开启悬赏帖",
+    "bounty_config_min": "单笔最小悬赏金币",
+    "bounty_config_max": "单笔最大悬赏金币",
+    "bounty_config_fee_rate": "平台抽成比例（%，0-50）",
+    "bounty_config_expire_days": "悬赏有效期（天，1-30）",
+    "bounty_config_staff_accept": "允许版主代采纳",
+    "bounty_config_save": "保存悬赏设置",
+    "bounty_config_saved": "悬赏设置已保存",
+    "bounty_config_fee_hint": "采纳时从赏金中扣除并进入平台账户（uid=1）；0=全额给答主",
+    "bounty_config_expire_hint": "到期未采纳由系统自动全额退款给楼主",
+    "bounty_config_staff_hint": "版主可代楼主采纳他人回复；楼主本人始终不能采纳自己的回复",
+    "bounty_config_invalid": "{label}需为 {lo}-{hi} 的整数",
+    "bounty_config_min_max": "悬赏最小金币不能大于最大金币"
   }
 }

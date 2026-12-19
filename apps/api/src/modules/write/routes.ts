@@ -20,6 +20,7 @@ import { canDeletePost, canUpdatePost, forumAccessMod, forumAccessUser } from '.
 import { forumLangOf, loadSetting, loadViewer, reqIp } from '../../core/loaders';
 import { CheckStatus, checkOrNot, hasSeeCheck } from '../../core/check';
 import { attachKeysByPid, attachKeysByTid, postPurgeStmts, purgeR2Objects, threadPurgeStmts } from '../../core/purge';
+import { refundBountyForThreadDelete } from '../thread/bounty';
 import { ipToLong } from '../../core/auth/session';
 import { verifyTurnstile } from '../../core/turnstile';
 import { guardFlood } from './flood';
@@ -108,6 +109,7 @@ async function createThread(c: Ctx): Promise<Response> {
       tags: (b as { tags?: unknown }).tags,
       lang: (b as { lang?: unknown }).lang,
       replyGold: Number((b as { replyGold?: number }).replyGold ?? 0),
+      bountyAmount: Number((b as { bountyAmount?: number }).bountyAmount ?? 0),
       attachAids: b.attachAids ?? [],
       replyHideAids: b.replyHideAids ?? [],
     },
@@ -372,6 +374,8 @@ async function deletePost(c: Ctx): Promise<Response> {
     }
     // 主题级联删（复用 core/purge.threadPurgeStmts：按作者聚合回退 user.posts + 社交/购买孤儿清理 + 当日计数回退）。
     // `isfirst = 0`：首帖不计入 user.posts（发帖只 threads+1），否则作者计数会每删一贴多减 1 并漂成负数。
+    // 悬赏帖真删：进行中（未采纳）的悬赏先全额退款给楼主；已采纳（status=1）赏金已结算，不退款。
+    await refundBountyForThreadDelete(core.db, core.cache, tid, viewer.uid, Math.floor(Date.now() / 1000));
     const stmts: Stmt[] = [];
     const counted = await threadPurgeStmts(core.db, { tid, fid, uid: Number(thread.uid) }, stmts);
     // 积分回扣条目与附件 key 须在删除前读取楼层/附件

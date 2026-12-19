@@ -7,9 +7,10 @@ import {
   detectContentLang,
   type ContentLang,
   type ForumNode,
+  type BountyConfigPublic,
 } from '@freeidx/shared';
 import { BanScope, effectiveBanScope } from '@freeidx/shared';
-import { createThread, fmtDate } from '../../../lib/api';
+import { createThread, fmtDate, getBountyConfig } from '../../../lib/api';
 import { nonNegInt } from '../../../lib/params';
 import { clearComposeDraft, newScope, readComposeDraft, writeComposeDraft, type ComposeDraft } from '../../../lib/compose-draft';
 import { Composer, type ComposerSubmit } from '../../../components/Composer';
@@ -116,6 +117,15 @@ export function ComposePage() {
   const isStaff = Boolean(me && (me.gid === 1 || me.gid === 2));
   const [replyGoldOn, setReplyGoldOn] = useState(false);
   const [replyGoldNum, setReplyGoldNum] = useState('');
+  /* 悬赏帖（v21）：所有登录用户可发，开关/限额/有效期来自公开配置接口 */
+  const [bountyCfg, setBountyCfg] = useState<BountyConfigPublic | null>(null);
+  const [bountyOn, setBountyOn] = useState(false);
+  const [bountyNum, setBountyNum] = useState('');
+  useEffect(() => {
+    getBountyConfig()
+      .then(setBountyCfg)
+      .catch(() => undefined);
+  }, []);
   /* 标签（idx_tag）：多选 ≤4，随 createThread 提交 */
   const [selTags, setSelTags] = useState<string[]>([]);
   /* 内容语言：'' = 自动识别（按标题+正文），用户可手动覆盖；正文由 Composer onChange 回传 */
@@ -182,6 +192,8 @@ export function ComposePage() {
         contentBuyType: sellType,
         // 回复奖励金币（仅管理组生效，普通用户服务端静默忽略）
         replyGold: replyGoldOn ? Number(replyGoldNum || 0) : 0,
+        // 悬赏金币（v21）：发帖冻结托管，采纳后结算；关闭时传 0
+        bountyAmount: bountyOn ? Number(bountyNum || 0) : 0,
         turnstileToken: change.turnstileToken,
         tags: selTags,
         // 内容语言：版块绑定优先（服务端强制），否则手动选择，最后用前端预判结果（与服务端检测同源同实现）
@@ -550,6 +562,39 @@ export function ComposePage() {
                     }}
                   />
                   <span className="text-ink-soft">{t('credits_gold')}</span>
+                </>
+              )}
+            </div>
+          )}
+
+          {/* 悬赏帖设置（v21，所有登录用户；发帖即冻结金币，采纳最佳回复后发放，取消/过期自动退款） */}
+          {bountyCfg?.enabled === 1 && (
+            <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-zh-line pt-3 text-sm">
+              <span className="text-ink-soft">{t('bounty_label')}</span>
+              <label className="flex cursor-pointer items-center gap-1">
+                <input type="radio" name="bounty" checked={!bountyOn} onChange={() => setBountyOn(false)} />
+                {t('no')}
+              </label>
+              <label className="flex cursor-pointer items-center gap-1">
+                <input type="radio" name="bounty" checked={bountyOn} onChange={() => setBountyOn(true)} />
+                {t('yes_label')}
+              </label>
+              {bountyOn && (
+                <>
+                  <input
+                    className={cx(selectCls, 'h-[33px] w-[5.5rem] px-2')}
+                    placeholder={String(bountyCfg.min)}
+                    inputMode="numeric"
+                    value={bountyNum}
+                    onChange={(e) => {
+                      const v = e.target.value.replace(/\D/g, '').slice(0, 7);
+                      setBountyNum(v);
+                    }}
+                  />
+                  <span className="text-ink-soft">{t('credits_gold')}</span>
+                  <span className="text-xs text-lt-grey">
+                    {t('bounty_hint', { min: bountyCfg.min, max: bountyCfg.max, days: bountyCfg.expireDays })}
+                  </span>
                 </>
               )}
             </div>

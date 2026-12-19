@@ -720,7 +720,21 @@
     "tip_author_gets": "El autor recibe {n} monedas",
     "tip_fee_hint": "Comisión de plataforma {feeRate}%; el autor recibe {authorGold} monedas",
     "tip_reward_badge": "Propina",
-    "tip_reward_record": "Historial de propinas"
+    "tip_reward_record": "Historial de propinas",
+    "bounty_label": "Monedas de recompensa",
+    "bounty_hint": "Al publicar se congelan {min}-{max} monedas y se pagan a la mejor respuesta; cancela para reembolsar o se reembolsan automáticamente tras {days} días.",
+    "bounty_active": "Recompensa {amount} monedas · esperando la mejor respuesta",
+    "bounty_deadline": "Plazo {date}",
+    "bounty_no_expire": "Sin caducidad",
+    "bounty_expired": "Caducada; el sistema reembolsará automáticamente",
+    "bounty_cancel": "Cancelar recompensa",
+    "bounty_cancelling": "Cancelando…",
+    "bounty_accepted": "Respuesta de {name} aceptada · {amount} monedas pagadas",
+    "bounty_refunded": "Recompensa cerrada; las {amount} monedas congeladas fueron reembolsadas",
+    "bounty_accept": "Aceptar como mejor respuesta",
+    "bounty_best_answer": "Mejor respuesta",
+    "bounty_accept_confirm": "¿Aceptar esta respuesta como la mejor? Las {amount} monedas se pagarán al autor y no se puede deshacer.",
+    "bounty_cancel_confirm": "¿Cancelar esta recompensa? Las {amount} monedas congeladas se reembolsarán por completo a tu cuenta."
   },
   "admin": {
     "site_text_i18n_title": "{field} en varios idiomas",
@@ -1681,6 +1695,21 @@
     "tip_config_saved": "Configuración de propinas guardada",
     "tip_config_fee_hint": "La comisión va a la cuenta de plataforma (uid=1); el autor recibe el total de propinas menos la comisión. Con 0% el autor recibe el total.",
     "tip_config_invalid": "{label} debe ser un entero entre {lo} y {hi}",
-    "tip_config_min_max": "El mínimo de monedas por propina no puede superar el máximo"
+    "tip_config_min_max": "El mínimo de monedas por propina no puede superar el máximo",
+    "bounty_config_card": "Ajustes de temas con recompensa",
+    "bounty_config_desc": "Los usuarios pueden congelar monedas como recompensa al publicar; la mejor respuesta se paga al aceptarla, y la cancelación o caducidad reembolsa automáticamente. Solo se usan monedas del sitio.",
+    "bounty_config_enabled": "Activar temas con recompensa",
+    "bounty_config_min": "Mínimo de monedas por tema",
+    "bounty_config_max": "Máximo de monedas por tema",
+    "bounty_config_fee_rate": "Comisión de plataforma (%, 0-50)",
+    "bounty_config_expire_days": "Validez de la recompensa (días, 1-30)",
+    "bounty_config_staff_accept": "Permitir aceptación por moderadores",
+    "bounty_config_save": "Guardar ajustes de recompensa",
+    "bounty_config_saved": "Ajustes de recompensa guardados",
+    "bounty_config_fee_hint": "Se deduce de la recompensa al aceptar y se acredita a la cuenta de plataforma (uid=1); 0 = importe completo al autor de la respuesta",
+    "bounty_config_expire_hint": "Las recompensas no aceptadas se reembolsan automáticamente al autor tras caducar",
+    "bounty_config_staff_hint": "Los moderadores pueden aceptar respuestas ajenas en nombre del autor; el autor nunca puede aceptar su propia respuesta",
+    "bounty_config_invalid": "{label} debe ser un entero entre {lo} y {hi}",
+    "bounty_config_min_max": "El mínimo de monedas de recompensa no puede superar el máximo"
   }
 }

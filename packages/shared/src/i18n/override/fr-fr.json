@@ -720,7 +720,21 @@
     "tip_author_gets": "L'auteur reçoit {n} pièces",
     "tip_fee_hint": "Frais de plateforme {feeRate}% ; l'auteur reçoit {authorGold} pièces",
     "tip_reward_badge": "Pourboire",
-    "tip_reward_record": "Historique des pourboires"
+    "tip_reward_record": "Historique des pourboires",
+    "bounty_label": "Pièces de récompense",
+    "bounty_hint": "À la publication, {min}-{max} pièces sont gelées et versées à la meilleure réponse ; annulation pour remboursement, ou remboursement auto après {days} jours.",
+    "bounty_active": "Récompense {amount} pièces · en attente de la meilleure réponse",
+    "bounty_deadline": "Échéance {date}",
+    "bounty_no_expire": "Aucune échéance",
+    "bounty_expired": "Expirée ; le système remboursera automatiquement",
+    "bounty_cancel": "Annuler la récompense",
+    "bounty_cancelling": "Annulation…",
+    "bounty_accepted": "Réponse de {name} acceptée · {amount} pièces versées",
+    "bounty_refunded": "Récompense clôturée ; les {amount} pièces gelées ont été remboursées",
+    "bounty_accept": "Accepter comme meilleure réponse",
+    "bounty_best_answer": "Meilleure réponse",
+    "bounty_accept_confirm": "Accepter cette réponse comme meilleure réponse ? Les {amount} pièces seront versées à l’auteur et l’opération est irréversible.",
+    "bounty_cancel_confirm": "Annuler cette récompense ? Les {amount} pièces gelées seront entièrement remboursées sur votre compte."
   },
   "admin": {
     "site_text_i18n_title": "{field} en plusieurs langues",
@@ -1681,6 +1695,21 @@
     "tip_config_saved": "Paramètres des pourboires enregistrés",
     "tip_config_fee_hint": "Les frais vont au compte de plateforme (uid=1) ; l'auteur reçoit le total des pourboires moins les frais. À 0%, l'auteur reçoit l'intégralité.",
     "tip_config_invalid": "{label} doit être un entier entre {lo} et {hi}",
-    "tip_config_min_max": "Le minimum de pièces par pourboire ne peut pas dépasser le maximum"
+    "tip_config_min_max": "Le minimum de pièces par pourboire ne peut pas dépasser le maximum",
+    "bounty_config_card": "Paramètres des sujets avec récompense",
+    "bounty_config_desc": "Les utilisateurs peuvent geler des pièces comme récompense à la publication ; la meilleure réponse est payée à l’acceptation, et l’annulation/l’expiration rembourse automatiquement. Uniquement des pièces du site.",
+    "bounty_config_enabled": "Activer les sujets avec récompense",
+    "bounty_config_min": "Minimum de pièces par sujet",
+    "bounty_config_max": "Maximum de pièces par sujet",
+    "bounty_config_fee_rate": "Frais de plateforme (%, 0-50)",
+    "bounty_config_expire_days": "Validité de la récompense (jours, 1-30)",
+    "bounty_config_staff_accept": "Autoriser l’acceptation par les modérateurs",
+    "bounty_config_save": "Enregistrer les paramètres de récompense",
+    "bounty_config_saved": "Paramètres de récompense enregistrés",
+    "bounty_config_fee_hint": "Déduit de la récompense à l’acceptation et crédité au compte plateforme (uid=1) ; 0 = montant intégral à l’auteur de la réponse",
+    "bounty_config_expire_hint": "Les récompenses non acceptées sont automatiquement remboursées à l’auteur après expiration",
+    "bounty_config_staff_hint": "Les modérateurs peuvent accepter d’autres réponses au nom de l’auteur ; l’auteur ne peut jamais accepter sa propre réponse",
+    "bounty_config_invalid": "{label} doit être un entier entre {lo} et {hi}",
+    "bounty_config_min_max": "Le minimum de pièces de récompense ne peut pas dépasser le maximum"
   }
 }

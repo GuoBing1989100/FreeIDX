@@ -2,7 +2,7 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClie
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { Code, PageSize, type FavoriterItem, type FrontKey, type HotPostsData, type PostItem, type ThreadDetail } from '@freeidx/shared';
-import { ApiError, apiGet, checkAudit, createReply, deletePost, fetchPostReplies, fetchQuickReplyMessage, fmtDate, getThreadPaylist, modThreads, payThread, recycleThread, rewardThread, tipThread, toggleFavorite, toggleLike, togglePostLike, updatePost } from '../../../lib/api';
+import { acceptBounty, cancelBounty, ApiError, apiGet, checkAudit, createReply, deletePost, fetchPostReplies, fetchQuickReplyMessage, fmtDate, getThreadPaylist, modThreads, payThread, recycleThread, rewardThread, tipThread, toggleFavorite, toggleLike, togglePostLike, updatePost } from '../../../lib/api';
 import { apiErrorMessage } from '../../../lib/errors';
 import { clearComposeDraft, editScope, readComposeDraft, writeComposeDraft, type ComposeDraft } from '../../../lib/compose-draft';
 import { idParam, posInt } from '../../../lib/params';
@@ -283,6 +283,9 @@ export function ThreadPage() {
   const [tipAmount, setTipAmount] = useState('');
   const [tipBusy, setTipBusy] = useState(false);
   const [tipErr, setTipErr] = useState('');
+  /* 悬赏采纳/取消（v21）：bountyBusy 记录正在操作的楼层 pid 或 'cancel'，bountyErr 横幅内提示 */
+  const [bountyBusy, setBountyBusy] = useState<number | 'cancel' | null>(null);
+  const [bountyErr, setBountyErr] = useState('');
   /* 现场审核：主题提示条与回收站按钮共用 busy/错误位 */
   const [chkBusy, setChkBusy] = useState(false);
   const [chkErr, setChkErr] = useState('');
@@ -437,6 +440,42 @@ export function ThreadPage() {
     setTipErr('');
     setTipAmount('');
     setTipDlg(true);
+  };
+
+  /** 悬赏采纳：楼主/版主确认后结算给答主，成功刷新详情与金币余额 */
+  const doAcceptBounty = async (pid: number) => {
+    const b = d?.bounty;
+    if (!b || b.status !== 0) return;
+    if (!window.confirm(t('bounty_accept_confirm', { amount: b.amount }))) return;
+    setBountyErr('');
+    setBountyBusy(pid);
+    try {
+      await acceptBounty(tid, pid);
+      await refreshMe();
+      void qc.invalidateQueries({ queryKey: ['thread', tid] });
+    } catch (e) {
+      setBountyErr(e instanceof Error ? e.message : t('operation_failed'));
+    } finally {
+      setBountyBusy(null);
+    }
+  };
+
+  /** 取消悬赏：进行中全额退回楼主 */
+  const doCancelBounty = async () => {
+    const b = d?.bounty;
+    if (!b || b.status !== 0) return;
+    if (!window.confirm(t('bounty_cancel_confirm', { amount: b.amount }))) return;
+    setBountyErr('');
+    setBountyBusy('cancel');
+    try {
+      await cancelBounty(tid);
+      await refreshMe();
+      void qc.invalidateQueries({ queryKey: ['thread', tid] });
+    } catch (e) {
+      setBountyErr(e instanceof Error ? e.message : t('operation_failed'));
+    } finally {
+      setBountyBusy(null);
+    }
   };
 
   /** 现场审核主题（统一 confirm；opt -2 真删后回版块页） */
@@ -943,6 +982,8 @@ export function ThreadPage() {
     composerRef.current?.querySelector('textarea')?.focus();
   };
   const op = d && page === 1 ? d.posts.list.find((p) => p.isfirst > 0) : undefined;
+  /** 悬赏视图（v21）：非悬赏帖为 null */
+  const bounty = d?.bounty ?? null;
 
   /** 从「我的草稿」点「继续写」带 ?edit=1 进来：首帖详情就绪后自动进入编辑态（草稿恢复提示照常弹出） */
   const autoEditRef = useRef(false);
@@ -1457,6 +1498,57 @@ export function ThreadPage() {
                   </div>
                 ) : (
                   <>
+                    {bounty && (
+                      <div
+                        className={`mb-3 rounded-lg border p-3.5 text-sm shadow-sm ${
+                          bounty.status === 1
+                            ? 'border-amber-300 bg-gradient-to-r from-amber-50 to-yellow-50'
+                            : bounty.status === 0
+                              ? 'border-amber-300 bg-gradient-to-r from-amber-50 via-yellow-50 to-orange-50'
+                              : 'border-zh-line bg-zh-notice'
+                        }`}
+                      >
+                        {bounty.status === 0 && (
+                          <>
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                              <span className="inline-flex items-center gap-1.5 text-base font-bold text-amber-600">
+                                <Icon name="star" className="size-5" />
+                                {t('bounty_active', { amount: bounty.amount })}
+                              </span>
+                              <span className="text-xs text-lt-grey">
+                                {bounty.expireDate > 0
+                                  ? t('bounty_deadline', { date: fmtDate(bounty.expireDate) })
+                                  : t('bounty_no_expire')}
+                                {bounty.expired ? ` · ${t('bounty_expired')}` : ''}
+                              </span>
+                              {bounty.canCancel && (
+                                <button
+                                  type="button"
+                                  className="ml-auto inline-flex h-8 items-center rounded-[4px] border border-amber-400 px-3 text-xs font-semibold text-amber-700 transition-colors hover:bg-amber-400 hover:text-white disabled:opacity-50"
+                                  disabled={bountyBusy !== null}
+                                  onClick={() => void doCancelBounty()}
+                                >
+                                  {bountyBusy === 'cancel' ? t('bounty_cancelling') : t('bounty_cancel')}
+                                </button>
+                              )}
+                            </div>
+                            {bountyErr && <p className="mt-2 text-xs text-destructive">{bountyErr}</p>}
+                          </>
+                        )}
+                        {bounty.status === 1 && (
+                          <div className="flex flex-wrap items-center gap-2 font-semibold text-amber-700">
+                            <Icon name="star" className="size-5" />
+                            {t('bounty_accepted', { name: bounty.acceptedUsername || '—', amount: bounty.amount })}
+                          </div>
+                        )}
+                        {(bounty.status === 2 || bounty.status === 3) && (
+                          <div className="flex items-center gap-2 text-lt-grey">
+                            <Icon name="star" className="size-4" />
+                            {t('bounty_refunded', { amount: bounty.amount })}
+                          </div>
+                        )}
+                      </div>
+                    )}
                     <ThreadRewards rewards={d?.rewards} />
                     <PostBody
                       id="thread-first-post"
@@ -1709,6 +1801,13 @@ export function ThreadPage() {
                         onLike={onLikePost}
                         likeBusy={postLike.isPending}
                         onQuickAt={light.threadQuickAt && !advanced ? onQuickAt : undefined}
+                        bounty={
+                          bounty && bounty.status === 0 && bounty.canAccept
+                            ? { canAccept: true, isAccepted: false, busy: bountyBusy === p.pid, onAccept: doAcceptBounty }
+                            : bounty && bounty.status === 1 && bounty.acceptedPid === p.pid
+                              ? { canAccept: false, isAccepted: true, busy: false, onAccept: doAcceptBounty }
+                              : undefined
+                        }
                       />
                     ),
                   )}

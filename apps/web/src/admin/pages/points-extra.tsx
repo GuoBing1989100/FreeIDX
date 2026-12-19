@@ -19,10 +19,12 @@ import {
   getPointRank,
   getPointRules,
   getPointSellGroups,
+  getBountyConfig,
   getTipConfig,
   putPointBalance,
   putPointRules,
   putPointSellGroups,
+  putBountyConfig,
   putTipConfig,
   simulatePurchase,
 
@@ -598,6 +600,121 @@ export function TipConfigCard() {
           <div className="mt-3">
             <Button onClick={submit} loading={save.pending}>
               {t('tip_config_save', '保存打赏设置')}
+            </Button>
+          </div>
+        </>
+      )}
+    </Card>
+  );
+}
+
+/* ---------------- 悬赏帖配置（v21；GET/PUT /api/admin/points/bounty-config） ---------------- */
+
+export function BountyConfigCard() {
+  const t = useAdminT();
+  const q = useQuery({ queryKey: ['bounty-config'], queryFn: getBountyConfig });
+  const [enabled, setEnabled] = useState('1');
+  const [min, setMin] = useState('1');
+  const [max, setMax] = useState('10000');
+  const [feeRate, setFeeRate] = useState('0');
+  const [expireDays, setExpireDays] = useState('7');
+  const [allowStaffAccept, setAllowStaffAccept] = useState('1');
+
+  useHydrateOnce(q.data, (d) => {
+    setEnabled(String(Number(d.enabled ?? 1)));
+    setMin(String(Number(d.min ?? 1)));
+    setMax(String(Number(d.max ?? 10000)));
+    setFeeRate(String(Number(d.feeRate ?? 0)));
+    setExpireDays(String(Number(d.expireDays ?? 7)));
+    setAllowStaffAccept(String(Number(d.allowStaffAccept ?? 1)));
+  });
+
+  const save = useAdminAction(
+    () =>
+      putBountyConfig({
+        enabled: Number(enabled) === 1 ? 1 : 0,
+        min: Number(min),
+        max: Number(max),
+        feeRate: Number(feeRate),
+        expireDays: Number(expireDays),
+        allowStaffAccept: Number(allowStaffAccept) === 1 ? 1 : 0,
+      }),
+    { ok: t('bounty_config_saved', '悬赏设置已保存'), invalidate: [['bounty-config']] },
+  );
+
+  const submit = () => {
+    const checks = [
+      ['bounty_config_min', min, 1, 1_000_000],
+      ['bounty_config_max', max, 1, 100_000_000],
+      ['bounty_config_fee_rate', feeRate, 0, 50],
+      ['bounty_config_expire_days', expireDays, 1, 30],
+    ] as const;
+    for (const [labelKey, v, lo, hi] of checks) {
+      const n = asInt(v);
+      if (n === null || n < lo || n > hi) {
+        save.setFlash({
+          tone: 'warn',
+          text: t('bounty_config_invalid', '{label}需为 {lo}-{hi} 的整数', { label: t(labelKey), lo, hi }),
+        });
+        return;
+      }
+    }
+    if (Number(min) > Number(max)) {
+      save.setFlash({ tone: 'warn', text: t('bounty_config_min_max', '悬赏最小金币不能大于最大金币') });
+      return;
+    }
+    save.mutate();
+  };
+
+  return (
+    <Card title={t('bounty_config_card', '悬赏帖设置')}>
+      <p className="mb-3 text-xs leading-relaxed text-muted">
+        {t('bounty_config_desc', '用户发帖时可冻结金币作为悬赏，采纳最佳回复后结算给答主；取消或过期自动全额退款。悬赏仅使用站内金币。')}
+      </p>
+      {q.isError && <ErrorState error={q.error} />}
+      {save.flash && <Alert tone={save.flash.tone}>{save.flash.text}</Alert>}
+      {q.isLoading ? (
+        <p className="py-6 text-center text-sm text-muted">{t('loading')}</p>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-3">
+            <Field label={t('bounty_config_enabled', '开启悬赏帖')}>
+              <Select value={enabled} onChange={(e) => setEnabled(e.target.value)} className="w-[140px]">
+                <option value="1">{t('yes_label', '是')}</option>
+                <option value="0">{t('no_label', '否')}</option>
+              </Select>
+            </Field>
+            <Field label={t('bounty_config_min', '单笔最小悬赏金币')}>
+              <Input type="number" min={1} step={1} value={min} onChange={(e) => setMin(e.target.value)} className="w-[130px]" />
+            </Field>
+            <Field label={t('bounty_config_max', '单笔最大悬赏金币')}>
+              <Input type="number" min={1} step={1} value={max} onChange={(e) => setMax(e.target.value)} className="w-[130px]" />
+            </Field>
+            <Field
+              label={t('bounty_config_fee_rate', '平台抽成比例（%，0-50）')}
+              hint={t('bounty_config_fee_hint', '采纳时从赏金中扣除并进入平台账户（uid=1）；0=全额给答主')}
+            >
+              <Input type="number" min={0} max={50} step={1} value={feeRate} onChange={(e) => setFeeRate(e.target.value)} className="w-[130px]" />
+            </Field>
+            <Field
+              label={t('bounty_config_expire_days', '悬赏有效期（天，1-30）')}
+              hint={t('bounty_config_expire_hint', '到期未采纳由系统自动全额退款给楼主')}
+            >
+              <Input type="number" min={1} max={30} step={1} value={expireDays} onChange={(e) => setExpireDays(e.target.value)} className="w-[130px]" />
+            </Field>
+            <Field
+              label={t('bounty_config_staff_accept', '允许版主代采纳')}
+              hint={t('bounty_config_staff_hint', '版主可代楼主采纳他人回复；楼主本人始终不能采纳自己的回复')}
+            >
+              <Select value={allowStaffAccept} onChange={(e) => setAllowStaffAccept(e.target.value)} className="w-[140px]">
+                <option value="1">{t('yes_label', '是')}</option>
+                <option value="0">{t('no_label', '否')}</option>
+              </Select>
+            </Field>
+          </div>
+          <div className="mt-3">
+            <Button onClick={submit} loading={save.pending}>
+              {t('bounty_config_save', '保存悬赏设置')}
             </Button>
           </div>
         </>

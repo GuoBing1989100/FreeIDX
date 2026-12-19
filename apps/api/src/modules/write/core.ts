@@ -42,6 +42,7 @@ import { NoticeType, noticeQuoteHtml, noticeReplyHtml, noticeSend } from '../../
 import { banMessage } from '../../core/ban';
 import { associateAttachments } from '../attach/routes';
 import { localizeRemoteImages } from '../attach/remote';
+import { buildFreezeStmts, validateBountyForCreate } from '../thread/bounty';
 import { deleteThreadSeoHtml, generateThreadSeoHtml } from '../seo/generate';
 import { markdownToHtml } from '@freeidx/shared';
 import { patchRuntime, redactHideBlocks, redactPaidBlocks, stripHideMarkers, stripPaidMarkers } from '../shared';
@@ -87,6 +88,8 @@ export interface ThreadDraft {
   lang: unknown;
   /** 回复奖励金币数（仅 gid∈{1,2} 可设，0=普通帖；0041） */
   replyGold: number;
+  /** 悬赏金币数（发帖冻结托管，采纳后结算给答主；0=普通帖；v21） */
+  bountyAmount: number;
   attachAids: number[];
   /** 本次随帖提交、需标记为「回复可见」的附件 aid（须为 attachAids 子集，associate 时按本 uid+status=0 校验） */
   replyHideAids: number[];
@@ -353,6 +356,15 @@ export async function createThreadCore(
   const canStaff = viewer.gid === GroupId.ADMIN || viewer.gid === GroupId.SUPER_MOD;
   const rawReplyGold = Math.trunc(Number(draft.replyGold ?? 0));
   const replyGold = canStaff && Number.isFinite(rawReplyGold) && rawReplyGold > 0 ? Math.min(rawReplyGold, 10000) : 0;
+  // 悬赏帖（v21）：登录用户均可发起，开关/金额/余额由 validateBountyForCreate 兜底；
+  // 需审核账号不支持悬赏（避免冻结后审核拒绝的退款链路），前置明确拒绝。
+  const threadPending = checkOrNot(ctx.grouplist[viewer.gid], forum, 'thread');
+  const rawBounty = Math.trunc(Number(draft.bountyAmount ?? 0));
+  let bountyFreeze: { amount: number; expireDate: number } = { amount: 0, expireDate: 0 };
+  if (rawBounty > 0) {
+    if (threadPending) throw new AppError(Code.NO_PERMISSION, t('bounty.pendingNotAllowed'));
+    bountyFreeze = await validateBountyForCreate(deps.db, deps.cache, viewer.uid, rawBounty);
+  }
   const subject = String(draft.subject ?? '');
   if (!subject.trim()) throw new AppError(Code.VALIDATION_ERROR, t('write.subjectRequired'));
   if (codeLen(subject) > 128) throw new AppError(Code.VALIDATION_ERROR, t('write.subjectTooLong'));
@@ -410,31 +422,60 @@ export async function createThreadCore(
     deps.db.prepare('UPDATE bbs_forum SET threads = threads + 1, todaythreads = todaythreads + 1 WHERE fid = ?').bind(fid) as unknown as Stmt,
     deps.db.prepare('UPDATE bbs_user SET threads = threads + 1 WHERE uid = ?').bind(viewer.uid) as unknown as Stmt,
   ];
-  // 审核置位（check_or_not(组, 板块, 'thread') → 主题与首帖 ok=0）
-  const threadPending = checkOrNot(ctx.grouplist[viewer.gid], forum, 'thread');
+  // 审核置位（check_or_not(组, 板块, 'thread') → 主题与首帖 ok=0）；threadPending 已在悬赏校验前提前计算
   if (threadPending) {
     batchStmts.push(
       deps.db.prepare('UPDATE bbs_thread SET ok = ? WHERE tid = ?').bind(CheckStatus.PENDING, tid) as unknown as Stmt,
       deps.db.prepare('UPDATE bbs_post SET ok = ? WHERE tid = ? AND isfirst = 1').bind(CheckStatus.PENDING, tid) as unknown as Stmt,
     );
   }
+  // 悬赏冻结（v21）：锚行(type17)+条件扣款+托管行，与主题/首帖同批；扣款为 buildFreezeStmts 第 2 条
+  const freezeStart = bountyFreeze.amount > 0 ? batchStmts.length : -1;
+  if (bountyFreeze.amount > 0) {
+    batchStmts.push(
+      ...buildFreezeStmts(deps.db, {
+        tid,
+        uid: viewer.uid,
+        amount: bountyFreeze.amount,
+        expireDate: bountyFreeze.expireDate,
+        ts,
+      }),
+    );
+  }
+  let batchRes: Array<{ meta?: { changes?: number } }> = [];
   try {
-    await deps.db.batch(batchStmts);
+    batchRes = await deps.db.batch(batchStmts);
   } catch (e) {
     // batch 具事务性，但前两步独立 INSERT 已提交 → 手动回滚，否则留下幽灵主题
     await deps.db
       .batch([
+        deps.db.prepare('DELETE FROM bbs_thread_bounty WHERE tid = ?').bind(tid) as unknown as Stmt,
         deps.db.prepare('DELETE FROM bbs_thread WHERE tid = ?').bind(tid) as unknown as Stmt,
         deps.db.prepare('DELETE FROM bbs_post WHERE pid = ?').bind(pid) as unknown as Stmt,
       ])
       .catch(() => undefined);
     throw e;
   }
+  // 冻结扣款守卫：前置余额 SELECT 后仍可能并发消耗，changes=0 说明余额不足，回滚主题/首帖/托管行
+  if (freezeStart >= 0) {
+    const deductChanges = Number(batchRes[freezeStart + 1]?.meta?.changes ?? 0);
+    if (deductChanges === 0) {
+      await deps.db
+        .batch([
+          deps.db.prepare('DELETE FROM bbs_thread_bounty WHERE tid = ?').bind(tid) as unknown as Stmt,
+          deps.db.prepare('DELETE FROM bbs_thread WHERE tid = ?').bind(tid) as unknown as Stmt,
+          deps.db.prepare('DELETE FROM bbs_post WHERE pid = ?').bind(pid) as unknown as Stmt,
+        ])
+        .catch(() => undefined);
+      throw new AppError(Code.FORM_INSUFFICIENT_CREDITS, t('credits.balanceInsufficient'));
+    }
+  }
 
   await patchRuntime(deps, { threads: 1, todaythreads: 1 });
   /* 列表代际：游客首页/版块列表立刻换键（否则要等 60s+120s 的边缘缓存窗口） */
   await bumpListEpoch(deps.cache);
   await deps.cache.del('forumlist');
+  if (bountyFreeze.amount > 0) await deps.cache.del(`user:${viewer.uid}`);
   await associateAttachments({ db: deps.db, env: deps.env, uid: viewer.uid, tid, pid, isfirst: true, aids: attachAids, replyHideAids: draft.replyHideAids });
   await emit(core, 'thread:created', { tid, fid, uid: viewer.uid });
   await emit(core, 'post:created', { pid, tid, uid: viewer.uid, isfirst: 1 });

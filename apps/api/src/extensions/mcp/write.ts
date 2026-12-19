@@ -85,6 +85,8 @@ async function threadCreate(args: Record<string, unknown>, ctx: McpCallCtx): Pro
       replyHideAids: [],
       // MCP 不支持回复奖励帖（仅管理组可发）
       replyGold: 0,
+      // MCP 不支持悬赏帖（金币托管/采纳结算走浏览器入口）
+      bountyAmount: 0,
     },
     ctx.ip,
     ctx.t,

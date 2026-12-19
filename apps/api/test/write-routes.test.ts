@@ -68,6 +68,8 @@ function baseRules(): SqlRule[] {
     { test: /INSERT INTO bbs_thread/, first: { tid: 500 }, rows: [{ tid: 500 }] },
     // 回帖/审核通知作者（0006_notice）
     { test: /INSERT INTO bbs_notice/, first: { nid: 1 } },
+    // v21 悬赏：真删主题前查询托管状态（测试默认无悬赏 → 不触发退款）
+    { test: /SELECT status FROM bbs_thread_bounty WHERE tid = \?/, first: null },
     // 写：其余语句（batch/单条），first 兜 null、rows 空
     { test: /UPDATE bbs_post|UPDATE bbs_thread|UPDATE bbs_forum|UPDATE bbs_user/, rows: [] },
     { test: /INSERT INTO bbs_mythread|INSERT INTO bbs_mypost/, rows: [] },

@@ -42,6 +42,7 @@ import { IDX_EXT_ID, IDX_MANIFEST } from '../../extensions/legacy-extensions';
 import { applyHideVisibility, core, highlight, intParam, orderCol, totalPageOf, avatarAutoOf, redactHideBlocks, redactPaidBlocks, redactPaidPlain, readJson, type ReadEnv } from '../shared';
 import { escapeHtml } from '../../core/notice';
 import { createTipCore, loadTipConfig } from './tip';
+import { acceptBountyCore, cancelBountyCore, loadBountyConfig, loadBountyView } from './bounty';
 
 interface ThreadRow {
   tid: number;
@@ -999,6 +1000,8 @@ export function threadRoutes(): Hono<ReadEnv> {
 
     // 金币打赏公开配置（脱敏：仅开关/限额/抽成比例，供前台渲染打赏入口与弹窗）
     const tipCfg = await loadTipConfig(cache, db);
+    // 悬赏帖视图（状态/金额/采纳楼层/当前访问者采纳与取消权限）；无悬赏为 null
+    const bounty = await loadBountyView(db, cache, tid, viewer, ctx, forum, Math.floor(Date.now() / 1000));
     const detail: ThreadDetail = {
       // 主题作者 V 头衔 + 预设头像随行下发（同 usersMap 一次 IN 查询的结果）
       thread: (() => {
@@ -1030,6 +1033,7 @@ export function threadRoutes(): Hono<ReadEnv> {
       next: nextRow ? { tid: nextRow.tid, subject: nextRow.subject } : null,
       rewards,
       tip: { enabled: tipCfg.enabled, min: tipCfg.min, max: tipCfg.max, feeRate: tipCfg.feeRate },
+      bounty,
     };
     return ok(c, 'ok', { data: detail });
   });
@@ -1205,6 +1209,92 @@ export function threadRoutes(): Hono<ReadEnv> {
 
     const result = await createTipCore({ db, cache, t, viewer, tid, amount, nonce, noticeHtml });
     return ok(c, result.duplicated ? t('tip.duplicated') : t('tip.done'), { data: result });
+  });
+
+  /**
+   * GET /api/bounty/config：悬赏公开配置（脱敏，供发帖表单渲染金额输入与有效期提示）。
+   * 仅下发开关/限额/有效期；抽成比例属于结算侧，不在发帖表单暴露。
+   */
+  app.get('/api/bounty/config', async (c) => {
+    const { db, cache } = core(c);
+    const cfg = await loadBountyConfig(cache, db);
+    return ok(c, 'ok', {
+      data: { enabled: cfg.enabled, min: cfg.min, max: cfg.max, expireDays: cfg.expireDays },
+    });
+  });
+
+  /**
+   * POST /api/threads/:tid/bounty/accept：楼主或版主采纳最佳回复（status 0→1 抢锁 + 资金结算）。
+   * body: { pid }。楼主本人永远不能采纳自己的回复；版主代采纳受后台开关约束。
+   */
+  app.post('/api/threads/:tid/bounty/accept', async (c) => {
+    const t = c.get('t');
+    const { db, cache } = core(c);
+    const viewer = await loadViewer(cache, db, c);
+    if (viewer.uid <= 0) throw new AppError(Code.NOT_LOGIN, t('common.pleaseLogin'));
+    const tid = intParam(c.req.param('tid'));
+    const b = await readJson<{ pid?: unknown }>(c);
+    const pid = intParam(String(b.pid ?? 0));
+    if (!pid) throw new AppError(Code.VALIDATION_ERROR, t('bounty.pidRequired'));
+
+    const [forumlist, grouplist] = await Promise.all([loadForumlist(cache, db), loadGrouplist(cache, db)]);
+    const ctx = makeAccessCtx(viewer, forumlist, grouplist);
+    const th = await db
+      .prepare<{ fid: number; ok: number; uid: number; subject: string }>(
+        `SELECT fid,ok,uid,subject FROM ${T} WHERE tid = ?`,
+      )
+      .bind(tid)
+      .first<{ fid: number; ok: number; uid: number; subject: string }>();
+    if (!th) throw new AppError(Code.NOT_FOUND, t('common.threadNotFoundOrDeleted'));
+    if (!forumAccessUser(ctx, Number(th.fid), 'allowread')) throw new AppError(Code.NO_PERMISSION, t('common.groupPermDenied'));
+    const seeCheck = hasSeeCheck(grouplist[viewer.gid]);
+    if (!canSeeUnapproved(Number(th.ok), { seeCheck, isAuthor: Number(th.uid) === viewer.uid })) {
+      throw new AppError(Code.NOT_FOUND, t('common.threadNotFoundOrDeleted'));
+    }
+    const isOwner = Number(viewer.uid) === Number(th.uid);
+    const isStaff = !isOwner && forumAccessMod(ctx, Number(th.fid), 'allowtop');
+    if (!isOwner && !isStaff) throw new AppError(Code.NO_PERMISSION, t('bounty.acceptForbidden'));
+
+    const result = await acceptBountyCore(db, cache, {
+      tid,
+      pid,
+      operator: { uid: viewer.uid, gid: viewer.gid },
+      isStaff,
+      subject: String(th.subject ?? ''),
+      t,
+    });
+    return ok(c, result.duplicated ? t('bounty.alreadySettled') : t('bounty.accepted'), { data: result });
+  });
+
+  /**
+   * POST /api/threads/:tid/bounty/cancel：楼主或版主取消进行中的悬赏（status 0→3，全额退款）。
+   * 已采纳/已退款的悬赏幂等返回，不重复放款。
+   */
+  app.post('/api/threads/:tid/bounty/cancel', async (c) => {
+    const t = c.get('t');
+    const { db, cache } = core(c);
+    const viewer = await loadViewer(cache, db, c);
+    if (viewer.uid <= 0) throw new AppError(Code.NOT_LOGIN, t('common.pleaseLogin'));
+    const tid = intParam(c.req.param('tid'));
+
+    const [forumlist, grouplist] = await Promise.all([loadForumlist(cache, db), loadGrouplist(cache, db)]);
+    const ctx = makeAccessCtx(viewer, forumlist, grouplist);
+    const th = await db
+      .prepare<{ fid: number; ok: number; uid: number }>(`SELECT fid,ok,uid FROM ${T} WHERE tid = ?`)
+      .bind(tid)
+      .first<{ fid: number; ok: number; uid: number }>();
+    if (!th) throw new AppError(Code.NOT_FOUND, t('common.threadNotFoundOrDeleted'));
+    if (!forumAccessUser(ctx, Number(th.fid), 'allowread')) throw new AppError(Code.NO_PERMISSION, t('common.groupPermDenied'));
+    const seeCheck = hasSeeCheck(grouplist[viewer.gid]);
+    if (!canSeeUnapproved(Number(th.ok), { seeCheck, isAuthor: Number(th.uid) === viewer.uid })) {
+      throw new AppError(Code.NOT_FOUND, t('common.threadNotFoundOrDeleted'));
+    }
+    const isOwner = Number(viewer.uid) === Number(th.uid);
+    const isStaff = !isOwner && forumAccessMod(ctx, Number(th.fid), 'allowtop');
+    if (!isOwner && !isStaff) throw new AppError(Code.NO_PERMISSION, t('bounty.cancelForbidden'));
+
+    const result = await cancelBountyCore(db, cache, { tid, operatorUid: viewer.uid, isStaff, t });
+    return ok(c, result.duplicated ? t('bounty.alreadySettled') : t('bounty.cancelled'), { data: result });
   });
 
   app.post('/api/threads/:tid/like', async (c) => {

@@ -720,7 +720,21 @@
     "tip_author_gets": "작성자 수령: {n} 코인",
     "tip_fee_hint": "플랫폼 수수료 {feeRate}%, 작성자 수령 {authorGold} 코인",
     "tip_reward_badge": "후원",
-    "tip_reward_record": "후원 기록"
+    "tip_reward_record": "후원 기록",
+    "bounty_label": "현상금 코인",
+    "bounty_hint": "게시 시 {min}-{max} 코인을 동결하고 최고 답변 채택 후 지급합니다. 미채택 시 취소 환불, {days}일 후 만료 자동 환불.",
+    "bounty_active": "현상금 {amount} 코인 · 최고 답변 대기 중",
+    "bounty_deadline": "마감 {date}",
+    "bounty_no_expire": "만료 없음",
+    "bounty_expired": "만료됨, 시스템이 자동 환불합니다",
+    "bounty_cancel": "현상금 취소",
+    "bounty_cancelling": "취소 중…",
+    "bounty_accepted": "{name} 님의 답변 채택 · {amount} 코인 지급",
+    "bounty_refunded": "현상금 종료, 동결된 {amount} 코인이 환불되었습니다",
+    "bounty_accept": "최고 답변으로 채택",
+    "bounty_best_answer": "최고 답변",
+    "bounty_accept_confirm": "이 답변을 최고 답변으로 채택할까요? {amount} 코인이 답변자에게 지급되며 되돌릴 수 없습니다.",
+    "bounty_cancel_confirm": "현상금을 취소할까요? 동결된 {amount} 코인이 전액 환불됩니다."
   },
   "admin": {
     "site_text_i18n_title": "{field} 다국어",
@@ -1681,6 +1695,21 @@
     "tip_config_saved": "후원 설정이 저장되었습니다",
     "tip_config_fee_hint": "수수료는 플랫폼 계정(uid=1)으로 들어가며, 작성자 수령액 = 후원 총액 - 수수료입니다. 0%이면 전액이 작성자에게 지급됩니다.",
     "tip_config_invalid": "{label}은(는) {lo}~{hi} 사이의 정수여야 합니다",
-    "tip_config_min_max": "건당 최소 코인은 최대 코인보다 클 수 없습니다"
+    "tip_config_min_max": "건당 최소 코인은 최대 코인보다 클 수 없습니다",
+    "bounty_config_card": "현상금 글 설정",
+    "bounty_config_desc": "사용자가 게시 시 코인을 동결해 현상금을 걸 수 있으며, 최고 답변 채택 시 답변자에게 지급되고 취소/만료 시 자동 전액 환불됩니다. 사이트 코인만 사용합니다.",
+    "bounty_config_enabled": "현상금 글 활성화",
+    "bounty_config_min": "건당 최소 현상금 코인",
+    "bounty_config_max": "건당 최대 현상금 코인",
+    "bounty_config_fee_rate": "플랫폼 수수료율(%, 0-50)",
+    "bounty_config_expire_days": "현상금 유효 기간(일, 1-30)",
+    "bounty_config_staff_accept": "관리자 대리 채택 허용",
+    "bounty_config_save": "현상금 설정 저장",
+    "bounty_config_saved": "현상금 설정이 저장되었습니다",
+    "bounty_config_fee_hint": "채택 시 현상금에서 차감되어 플랫폼 계정(uid=1)으로 들어갑니다. 0=전액 답변자에게",
+    "bounty_config_expire_hint": "만료 시 미채택 현상금은 작성자에게 자동 전액 환불",
+    "bounty_config_staff_hint": "관리자는 작성자를 대신해 타인 답변을 채택할 수 있으나, 작성자 본인은 자신의 답변을 채택할 수 없습니다",
+    "bounty_config_invalid": "{label}은(는) {lo}-{hi} 정수여야 합니다",
+    "bounty_config_min_max": "최소 현상금 코인은 최대보다 클 수 없습니다"
   }
 }

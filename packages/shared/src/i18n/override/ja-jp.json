@@ -721,7 +721,21 @@
     "tip_author_gets": "投稿者の受取額：{n} コイン",
     "tip_fee_hint": "プラットフォーム手数料 {feeRate}%、投稿者の受取額 {authorGold} コイン",
     "tip_reward_badge": "投げ銭",
-    "tip_reward_record": "投げ銭記録"
+    "tip_reward_record": "投げ銭記録",
+    "bounty_label": "懸賞コイン",
+    "bounty_hint": "投稿時に {min}～{max} コインを凍結し、ベストアンサー採用後に支払います。未採用ならキャンセル返金、{days} 日で期限切れ自動返金。",
+    "bounty_active": "懸賞 {amount} コイン · ベストアンサー待ち",
+    "bounty_deadline": "締切 {date}",
+    "bounty_no_expire": "有効期限なし",
+    "bounty_expired": "期限切れ、システムが自動返金します",
+    "bounty_cancel": "懸賞を取り消す",
+    "bounty_cancelling": "取り消し中…",
+    "bounty_accepted": "{name} さんの回答を採用 · {amount} コイン支払い済み",
+    "bounty_refunded": "懸賞終了、凍結中の {amount} コインを返金しました",
+    "bounty_accept": "ベストアンサーに採用",
+    "bounty_best_answer": "ベストアンサー",
+    "bounty_accept_confirm": "この返信をベストアンサーに採用しますか？{amount} コインが回答者に支払われ、取り消せません。",
+    "bounty_cancel_confirm": "懸賞を取り消しますか？凍結中の {amount} コインが全額返金されます。"
   },
   "admin": {
     "site_text_i18n_title": "{field}の多言語設定",
@@ -1682,6 +1696,21 @@
     "tip_config_saved": "投げ銭設定を保存しました",
     "tip_config_fee_hint": "手数料はプラットフォームアカウント（uid=1）に入り、投稿者の受取額 = 投げ銭合計 - 手数料です。手数料 0 の場合は全額が投稿者に渡ります。",
     "tip_config_invalid": "{label}は {lo}～{hi} の整数で入力してください",
-    "tip_config_min_max": "1回あたりの最小コインは最大コインを超えられません"
+    "tip_config_min_max": "1回あたりの最小コインは最大コインを超えられません",
+    "bounty_config_card": "懸賞スレッド設定",
+    "bounty_config_desc": "投稿時にコインを凍結して懸賞を設定できます。ベストアンサー採用で回答者へ支払い、キャンセル・期限切れは自動返金します。站内コインのみ使用。",
+    "bounty_config_enabled": "懸賞スレッドを有効化",
+    "bounty_config_min": "1件あたり最小懸賞コイン",
+    "bounty_config_max": "1件あたり最大懸賞コイン",
+    "bounty_config_fee_rate": "プラットフォーム手数料（%、0-50）",
+    "bounty_config_expire_days": "懸賞有効期間（日、1-30）",
+    "bounty_config_staff_accept": "モデレーターの代理採用を許可",
+    "bounty_config_save": "懸賞設定を保存",
+    "bounty_config_saved": "懸賞設定を保存しました",
+    "bounty_config_fee_hint": "採用時に懸賞額から差し引きプラットフォーム口座（uid=1）へ。0=全額を回答者へ",
+    "bounty_config_expire_hint": "期限切れ未採用の懸賞は投稿者へ全額自動返金",
+    "bounty_config_staff_hint": "モデレーターは投稿者に代わって他人の回答を採用可。投稿者本人は自分の回答を採用できません",
+    "bounty_config_invalid": "{label}は {lo}-{hi} の整数で入力してください",
+    "bounty_config_min_max": "最小懸賞コインは最大コインを超えられません"
   }
 }

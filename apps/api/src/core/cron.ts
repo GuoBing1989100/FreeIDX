@@ -19,6 +19,7 @@ import { seoRebuildRenamed } from '../modules/seo/generate';
 import { attachObjectKeys } from '../modules/attach/core';
 import { setRuntime } from '../modules/shared';
 import { bumpListEpoch } from './cache/edge';
+import { refundExpiredBounties } from '../modules/thread/bounty';
 
 export const ONLINE_HOLD_TIME_DEFAULT = 300;
 const DAY = 86400;
@@ -56,6 +57,8 @@ interface CronDailyResult {
   cacheGc: number;
   /** bbs_email_code 过期行（验证码/重置 token）物理 GC 删除的行数 */
   emailCodeGc?: number;
+  /** 悬赏过期自动退款的帖数（status 0→2，金币退回楼主） */
+  bountyRefund?: number;
 }
 
 async function onlineHoldTime(db: D1b): Promise<number> {
@@ -201,6 +204,13 @@ export async function cronDaily(deps: CronDeps): Promise<CronDailyResult> {
     res.emailCodeGc = Number(emailGcRes.meta?.changes ?? 0);
   } catch (err) {
     console.warn('[cron:daily] email-code-gc failed:', err instanceof Error ? err.message : err);
+  }
+
+  // 悬赏过期退款（v21）：进行中且 expire_date 到期的悬赏逐条全额退回楼主（status 0→2），单条失败隔离
+  try {
+    res.bountyRefund = await refundExpiredBounties(db, cache, now, 100);
+  } catch (err) {
+    console.warn('[cron:daily] bounty-refund failed:', err instanceof Error ? err.message : err);
   }
 
   return res;

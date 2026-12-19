@@ -329,6 +329,43 @@ export interface TipResult {
   balance: number;
 }
 
+/** 悬赏公开配置（GET /api/bounty/config，发帖表单用；脱敏，不含抽成比例） */
+export interface BountyConfigPublic {
+  enabled: number;
+  min: number;
+  max: number;
+  expireDays: number;
+}
+
+/** 详情接口下发的悬赏视图（无悬赏为 null；canAccept/canCancel 由服务端按权限裁定） */
+export interface ThreadBountyView {
+  tid: number;
+  uid: number;
+  amount: number;
+  fee: number;
+  /** 0=进行中 1=已采纳 2=过期退款 3=取消退款 */
+  status: number;
+  createDate: number;
+  expireDate: number;
+  settleDate: number;
+  acceptedPid: number;
+  acceptedUid: number;
+  acceptedUsername: string;
+  canAccept: boolean;
+  canCancel: boolean;
+  expired: boolean;
+}
+
+/** 采纳/取消悬赏响应（采纳含 fee/authorGold/acceptedUid；取消仅 duplicated/amount） */
+export interface BountySettleResult {
+  duplicated: boolean;
+  status: number;
+  amount: number;
+  fee?: number;
+  authorGold?: number;
+  acceptedUid?: number;
+}
+
 export interface ThreadDetail {
   thread: ThreadListItem;
   /** nameI18n：版块名多语言（0027），前台按当前界面语言取词 */
@@ -361,6 +398,8 @@ export interface ThreadDetail {
   rewards: ThreadRewardView[];
   /** 金币打赏公开配置（v20；enabled=0 时前台不渲染打赏入口） */
   tip: TipConfigPublic;
+  /** 悬赏帖视图（v21；非悬赏帖为 null） */
+  bounty: ThreadBountyView | null;
 }
 
 /** 收藏者：GET /api/threads/:tid/favoriters */
@@ -569,6 +608,8 @@ export interface CreateThreadReq {
   lang?: string;
   /** 回复奖励金币（奖励帖）：仅管理组 gid∈{1,2} 生效，>0 时回帖用户首次回复可得；上限 10000 */
   replyGold?: number;
+  /** 悬赏金币（v21）：发帖时冻结托管，采纳最佳回复后结算；0=普通帖 */
+  bountyAmount?: number;
 }
 
 export interface CreatePostReq {
