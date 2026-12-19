@@ -22,6 +22,11 @@ const common: SqlRule[] = [
   { test: /REPLACE INTO bbs_cache/, rows: [] },
   { test: /DELETE FROM bbs_cache/, rows: [] },
   { test: /DELETE FROM bbs_email_code WHERE expiry/, rows: [] },
+  // #123 通知超期 GC（cronDaily 每日档）：setting 缺省回落 30 天，DELETE 兜底 0 行
+  { test: /SELECT v FROM bbs_kv WHERE k = \?/, first: null },
+  { test: /DELETE FROM bbs_notice WHERE isread = 1/, rows: [], changes: 0 },
+  // v21 悬赏过期退款（cronDaily 每日档）：无到期行时 .all() 空结果，退款核心不触发
+  { test: /SELECT tid,uid,amount FROM bbs_thread_bounty/, rows: [] },
 ];
 
 describe('cron 每 5 分钟档（§11.1：sess_gc + 在线数刷新）', () => {
@@ -119,6 +124,10 @@ describe('cron 每日凌晨档（§11.1：计数校准 + today 清零 + queue GC
     // email_code 过期行 GC：验证码/重置 token 表此前只增不减，每日档按 expiry 物理清理
     const emailGc = d.calls.find((c) => /DELETE FROM bbs_email_code WHERE expiry > 0 AND expiry < \?/.test(c.sql));
     expect(emailGc?.params[0]).toBe(NOW - 86400);
+    // bbs_notice 已读超期 GC（#123）：仅删 isread=1 且超 30 天的通知，阈值下推；未读由 WHERE 保留
+    const noticeGc = d.calls.find((c) => /DELETE FROM bbs_notice WHERE isread = 1/.test(c.sql));
+    expect(noticeGc?.params[0]).toBe(NOW - 30 * 86400);
+    expect(r.noticeGc).toBe(0);
   });
 
   it('检出漂移 → driftRows 汇总各语句实际改写行数', async () => {

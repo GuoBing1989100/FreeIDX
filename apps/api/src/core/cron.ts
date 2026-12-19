@@ -20,6 +20,7 @@ import { attachObjectKeys } from '../modules/attach/core';
 import { setRuntime } from '../modules/shared';
 import { bumpListEpoch } from './cache/edge';
 import { refundExpiredBounties } from '../modules/thread/bounty';
+import { gcReadNotices, noticeRetentionDays } from '../modules/notice/gc';
 
 export const ONLINE_HOLD_TIME_DEFAULT = 300;
 const DAY = 86400;
@@ -59,6 +60,8 @@ interface CronDailyResult {
   emailCodeGc?: number;
   /** 悬赏过期自动退款的帖数（status 0→2，金币退回楼主） */
   bountyRefund?: number;
+  /** bbs_notice 已读超期通知物理 GC 删除行数（未读保留） */
+  noticeGc?: number;
 }
 
 async function onlineHoldTime(db: D1b): Promise<number> {
@@ -206,6 +209,15 @@ export async function cronDaily(deps: CronDeps): Promise<CronDailyResult> {
     console.warn('[cron:daily] email-code-gc failed:', err instanceof Error ? err.message : err);
   }
 
+  // bbs_notice 已读超期通知 GC（#123）：仅删 isread=1 且超过保留期（默认 30 天，setting.notice_retention_days 可配）
+  // 的通知，未读（isread=0）保留以免漏看；与其他每日子任务同口径块级错误隔离。
+  try {
+    const retention = await noticeRetentionDays(db);
+    res.noticeGc = await gcReadNotices(db, now, retention);
+  } catch (err) {
+    console.warn('[cron:daily] notice-gc failed:', err instanceof Error ? err.message : err);
+  }
+
   // 悬赏过期退款（v21）：进行中且 expire_date 到期的悬赏逐条全额退回楼主（status 0→2），单条失败隔离
   try {
     res.bountyRefund = await refundExpiredBounties(db, cache, now, 100);
@@ -313,7 +325,7 @@ export async function handleScheduled(
     case CRON_DAILY: {
       const r = await cronDaily(deps);
       console.log(
-        `[cron:daily] forum_reset=${r.forumReset} calibrated_threads=${r.calibrated.threads} calibrated_posts=${r.calibrated.posts} drift_rows=${r.driftRows} cache_gc=${r.cacheGc} email_code_gc=${r.emailCodeGc ?? 0}`,
+        `[cron:daily] forum_reset=${r.forumReset} calibrated_threads=${r.calibrated.threads} calibrated_posts=${r.calibrated.posts} drift_rows=${r.driftRows} cache_gc=${r.cacheGc} email_code_gc=${r.emailCodeGc ?? 0} notice_gc=${r.noticeGc ?? 0}`,
       );
       await dispatchPluginCrons(CRON_DAILY, deps, waitUntil);
       break;

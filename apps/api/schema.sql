@@ -665,6 +665,8 @@ CREATE INDEX bbs_notice_recvuid_nid ON bbs_notice (recvuid, nid DESC);
 
 CREATE INDEX bbs_notice_recvuid_type ON bbs_notice (recvuid, type);
 
+CREATE INDEX bbs_notice_gc ON bbs_notice (isread, create_date);
+
 CREATE UNIQUE INDEX bbs_order_no ON bbs_order (order_no);
 
 CREATE UNIQUE INDEX bbs_order_provider_ref ON bbs_order (provider_ref) WHERE provider_ref <> '';
