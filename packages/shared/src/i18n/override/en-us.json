@@ -631,6 +631,8 @@
     "seal_test_ok": "Tested OK",
     "seal_test_bad": "Test failed",
     "seal_reply_gold": "Reply for {n} coins",
+    "seal_bounty": "Bounty",
+    "seal_bounty_title": "Bounty of {n} coins, settled on the best reply",
     "thread_reward_title": "Coin rewards",
     "thread_reward_hint": "Awarded by admins",
     "thread_reward_note": "Note",

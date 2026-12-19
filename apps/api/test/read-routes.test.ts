@@ -102,6 +102,25 @@ describe('只读接口集成（T1-4 DoD）', () => {
     expect(calls.filter((c) => /FROM bbs_user/.test(c.sql))).toHaveLength(1); // 作者 V 头衔/预设头像随行批量补查恰 1 次
   });
 
+  it('GET /api/threads：悬赏帖列表批量下发 bounty 摘要，无悬赏帖不下发（v22）', async () => {
+    const rules = baseRules();
+    // 列表批量 IN 查询优先命中（详情单查 tid=? 仍落 baseRules 的 first:null，互不干扰）
+    rules.unshift({
+      test: /FROM bbs_thread_bounty WHERE tid IN/,
+      rows: [{ tid: 2, amount: 10, status: 0 }],
+    });
+    const { env, calls } = envFor(rules);
+    const body = await json(await app.request('/api/threads', {}, env as never));
+    expect(body.code).toBe(Code.OK);
+    const list = (body.data as { list: Record<string, unknown>[] }).list;
+    const t2 = list.find((x) => x.tid === 2)!;
+    expect(t2.bounty).toEqual({ amount: 10, status: 0 });
+    const t1 = list.find((x) => x.tid === 1)!;
+    expect(t1).not.toHaveProperty('bounty');
+    // 整页仅一次批量悬赏查询（无逐帖 N+1）
+    expect(calls.filter((c) => /FROM bbs_thread_bounty/.test(c.sql))).toHaveLength(1);
+  });
+
   it('置顶合并：同级按置顶时间倒序（top_at DESC，存量 0 回落 tid DESC）', async () => {
     const { env, calls } = envFor(baseRules());
     expect((await json(await app.request('/api/threads', {}, env as never))).code).toBe(Code.OK);

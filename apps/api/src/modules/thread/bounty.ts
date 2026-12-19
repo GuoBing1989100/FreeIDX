@@ -11,7 +11,7 @@
  * changes=1 才进入资金 batch；重复点击/并发只有一次翻转成功，其余幂等回查，绝不重复放款/退款。
  * 资金守恒：冻结时楼主 -amount；采纳时答主 +(amount-fee)、平台 +fee；退款时楼主 +amount。
  */
-import { Code } from '@freeidx/shared';
+import { Code, type ThreadListBounty } from '@freeidx/shared';
 import type { D1b, Stmt } from '../../core/db';
 import type { Cache } from '../../core/cache';
 import { AppError } from '../../middleware/envelope';
@@ -168,6 +168,20 @@ export async function loadBountyView(
     canCancel: active && (isOwner || forumAccessMod(ctx, Number(forum.fid), 'allowtop')),
     expired: active && Number(row.expire_date) > 0 && Number(row.expire_date) <= nowTs,
   };
+}
+
+/** 列表页批量取悬赏摘要（v22）：一次 IN 查询覆盖整页主题，避免逐帖 N+1；
+ *  bbs_thread_bounty 以 tid 为主键，每帖至多一行，Map 按 tid 索引。 */
+export async function fetchThreadBountyMap(db: D1b, tids: number[]): Promise<Map<number, ThreadListBounty>> {
+  const uniq = [...new Set(tids.map(Number).filter((t) => t > 0))];
+  if (!uniq.length) return new Map();
+  const r = await db
+    .prepare<{ tid: number; amount: number; status: number }>(
+      `SELECT tid,amount,status FROM bbs_thread_bounty WHERE tid IN (${uniq.map(() => '?').join(',')})`,
+    )
+    .bind(...uniq)
+    .all();
+  return new Map(r.results.map((b) => [Number(b.tid), { amount: Number(b.amount), status: Number(b.status) }]));
 }
 
 /* --------------------------------- 发帖冻结 --------------------------------- */

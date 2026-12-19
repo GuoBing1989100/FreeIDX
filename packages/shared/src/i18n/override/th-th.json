@@ -631,6 +631,8 @@
     "seal_test_ok": "ทดสอบแล้ว",
     "seal_test_bad": "ทดสอบไม่ผ่าน",
     "seal_reply_gold": "ตอบกลับรับ {n} เหรียญ",
+    "seal_bounty": "รางวัล",
+    "seal_bounty_title": "รางวัล {n} เหรียญเมื่อยอมรับคำตอบที่ดีที่สุด",
     "thread_reward_title": "บันทึกรางวัลเหรียญ",
     "thread_reward_hint": "ผู้ดูแลระบบมอบให้",
     "thread_reward_note": "หมายเหตุ",

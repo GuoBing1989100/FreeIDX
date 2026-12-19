@@ -631,6 +631,8 @@
     "seal_test_ok": "Testé OK",
     "seal_test_bad": "Test échoué",
     "seal_reply_gold": "Réponse pour {n} pièces",
+    "seal_bounty": "Récompense",
+    "seal_bounty_title": "Récompense de {n} pièces réglée à la meilleure réponse",
     "thread_reward_title": "Récompenses en pièces",
     "thread_reward_hint": "Attribué par les administrateurs",
     "thread_reward_note": "Remarque",

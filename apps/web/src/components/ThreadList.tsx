@@ -88,6 +88,14 @@ function TestBadge({ status }: { status?: number }) {
 /** 圆形印章水印：测试状态（已测可用/测试不可用）或回复奖励，盖在列表标题行右侧，醒目且全员可见 */
 function SealStamp({ th }: { th: ThreadListItem }) {
   const t = useT();
+  /* 悬赏印章优先级最高：资金悬赏是强标记；标题行 SubjectIcons 仍保留「已测可用」小徽章，信息不丢 */
+  if (th.bounty) {
+    return (
+      <span className="seal-stamp seal-bounty" title={t('seal_bounty_title', { n: th.bounty.amount })}>
+        <span className="seal-stamp-line">{t('seal_bounty')}</span>
+      </span>
+    );
+  }
   const test = Number(th.testStatus);
   const gold = Number(th.replyGold);
   if (test === 1) {

@@ -921,6 +921,12 @@ li[id^='pid-']:target {
   color: #d97706;
   background: rgba(217, 119, 6, 0.11);
 }
+/* 重金悬赏印章（v22）：品红紫，区别于绿（已测）/金（回复奖励）/红（不可用），带轻微紫色光晕 */
+.seal-bounty {
+  color: #c026d3;
+  background: rgba(192, 38, 211, 0.1);
+  box-shadow: inset 0 0 0 1.5px currentColor, 0 1px 6px rgba(192, 38, 211, 0.32);
+}
 
 /* 圆章作为标题行右侧水印：绝对定位、不占 flex 文档流，避免 52px 圆章把单行标题行撑高、
    在标题与作者行之间留出大块空白；:has 仅在确有印章的行预留右侧空间，无章帖子不浪费宽度。 */

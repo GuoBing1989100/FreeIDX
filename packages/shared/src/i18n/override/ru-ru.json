@@ -632,6 +632,8 @@
     "seal_test_ok": "Проверено OK",
     "seal_test_bad": "Тест не пройден",
     "seal_reply_gold": "Ответ за {n} монет",
+    "seal_bounty": "Награда",
+    "seal_bounty_title": "Награда {n} монет за лучший ответ",
     "thread_reward_title": "Награды монетами",
     "thread_reward_hint": "Выдано администраторами",
     "thread_reward_note": "Примечание",

@@ -632,6 +632,8 @@
     "seal_test_ok": "テスト済み",
     "seal_test_bad": "テスト不可",
     "seal_reply_gold": "返信で{n}コイン",
+    "seal_bounty": "懸賞",
+    "seal_bounty_title": "懸賞 {n} コイン（ベスト回答の採用で決済）",
     "thread_reward_title": "コイン報酬記録",
     "thread_reward_hint": "管理者が配布",
     "thread_reward_note": "備考",

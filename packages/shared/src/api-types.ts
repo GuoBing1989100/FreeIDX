@@ -137,6 +137,14 @@ export interface ForumBriefsPayload {
 }
 
 /** 列表行：thread 反规范化列 → 零 JOIN 零 user 查询（§5.2） */
+/** 列表悬赏摘要（v22）：仅用于列表圆形印章；完整可操作视图见 ThreadBountyView */
+export interface ThreadListBounty {
+  /** 悬赏金币（整数，发帖时冻结托管） */
+  amount: number;
+  /** 0=进行中 1=已采纳 2=过期退款 3=取消退款 */
+  status: number;
+}
+
 export interface ThreadListItem {
   tid: number;
   fid: number;
@@ -179,6 +187,8 @@ export interface ThreadListItem {
   testStatus?: number;
   /** 回复奖励金币：>0 表示「回复即得金币」奖励帖（仅管理组可发），每用户每帖仅首次回复可得 */
   replyGold?: number;
+  /** 悬赏摘要（v22）：存在即悬赏帖，列表据此显示「重金悬赏」印章；无悬赏不下发 */
+  bounty?: ThreadListBounty | null;
   /** 作者最高徽章（所有人可见；无徽章不下发） */
   badge?: BadgeView | null;
   /** 已读标记为纯前端 localStorage，不占 DTO */

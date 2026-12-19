@@ -682,6 +682,8 @@ export type FrontKey =
   | 'save'
   | 'save_failed'
   | 'save_successfully'
+  | 'seal_bounty'
+  | 'seal_bounty_title'
   | 'seal_reply_gold'
   | 'seal_test_bad'
   | 'seal_test_ok'

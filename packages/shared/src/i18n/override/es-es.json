@@ -631,6 +631,8 @@
     "seal_test_ok": "Probado OK",
     "seal_test_bad": "Prueba fallida",
     "seal_reply_gold": "Respuesta por {n} monedas",
+    "seal_bounty": "Recompensa",
+    "seal_bounty_title": "Recompensa de {n} monedas al aceptar la mejor respuesta",
     "thread_reward_title": "Recompensas de monedas",
     "thread_reward_hint": "Otorgado por administradores",
     "thread_reward_note": "Nota",

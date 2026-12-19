@@ -58,6 +58,8 @@ function rules(): SqlRule[] {
     { test: /FROM bbs_thread WHERE digest > 0/, rows: [{ tid: 2, subject: '你好世界' }] },
     /* 右栏用户榜（/api/rank/users）：公共只读，无 viewer 维度 */
     { test: /FROM bbs_user WHERE ok = 1 AND uid > 0 ORDER BY uid DESC/, rows: [{ uid: 1, username: 'admin', avatar: 0 }] },
+    // v22 列表悬赏摘要批量查询（edge-cache 列表用例默认无悬赏 → 空结果；详情 .first() 亦回落 null）
+    { test: /FROM bbs_thread_bounty/, rows: [] },
     { test: /bbs_cache/, first: null },
   ];
 }

@@ -42,7 +42,7 @@ import { IDX_EXT_ID, IDX_MANIFEST } from '../../extensions/legacy-extensions';
 import { applyHideVisibility, core, highlight, intParam, orderCol, totalPageOf, avatarAutoOf, redactHideBlocks, redactPaidBlocks, redactPaidPlain, readJson, type ReadEnv } from '../shared';
 import { escapeHtml } from '../../core/notice';
 import { createTipCore, loadTipConfig } from './tip';
-import { acceptBountyCore, cancelBountyCore, loadBountyConfig, loadBountyView } from './bounty';
+import { acceptBountyCore, cancelBountyCore, fetchThreadBountyMap, loadBountyConfig, loadBountyView } from './bounty';
 
 interface ThreadRow {
   tid: number;
@@ -360,12 +360,18 @@ async function threadListHandler(c: Context<ReadEnv>, fid: number) {
     const merged = [...tops, ...normal.filter((t) => !tops.some((x) => x.tid === t.tid))];
     // 作者 V 头衔 + 预设头像按页批量一次补查（随行下发，仅激活者带字段）
     const extras = await fetchUserExtrasMap(db, merged.map((t) => Number(t.uid)));
+    // 悬赏摘要按页批量一次补查（v22 列表印章；无悬赏的帖不挂 bounty 字段）
+    const bountyMap = await fetchThreadBountyMap(db, merged.map((t) => Number(t.tid)));
     // 兜底二次过滤（SQL 已下推 ok 条件；这里防 forumlist/权限判定与 SQL 口径漂移）
     const canSee = (t: ThreadRow) =>
       canSeeUnapproved(Number(t.ok), { seeCheck, isAuthor: Number(t.uid) === viewer.uid });
     const list = threadListAccessFilter(ctx, merged)
       .filter(canSee)
-      .map((t) => attachAuthorExtras(toThreadItem(t), extras.get(Number(t.uid))));
+      .map((t) => {
+        const item = attachAuthorExtras(toThreadItem(t), extras.get(Number(t.uid)));
+        const bounty = bountyMap.get(Number(t.tid));
+        return bounty ? { ...item, bounty } : item;
+      });
     // 游标必须取「本页最后一条可见的普通主题」：原实现取过滤前的 normal 末行，
     // 若该行是待审/回收内容，下一页会以它为 before 而重复/跳过。
     const normalVisible = threadListAccessFilter(ctx, normal).filter(canSee);
@@ -560,6 +566,8 @@ export function threadRoutes(): Hono<ReadEnv> {
 
     // 作者 V 头衔 + 预设头像按页批量一次补查（随行下发，仅激活者带字段）
     const extras = await fetchUserExtrasMap(db, r.results.map((t) => Number(t.uid)));
+    // 悬赏摘要按页批量一次补查（v22 搜索结果列表印章）
+    const bountyMap = await fetchThreadBountyMap(db, r.results.map((t) => Number(t.tid)));
     return ok(c, 'ok', {
       data: {
         keyword: q,
@@ -587,9 +595,11 @@ export function threadRoutes(): Hono<ReadEnv> {
           })
           .map((t) => {
             const item = attachAuthorExtras(toThreadItem(t), extras.get(Number(t.uid)));
+            const bounty = bountyMap.get(Number(t.tid));
+            const withBounty = bounty ? { ...item, bounty } : item;
             // 摘要可能命中付费段：搜索场景一律剥离段内正文（爬虫/游客均可读）
             const snippet = searchSnippet(redactHideBlocks(redactPaidBlocks((t as ThreadRow & { snippet_raw?: string | null }).snippet_raw ?? '')));
-            return snippet ? { ...item, snippet } : item;
+            return snippet ? { ...withBounty, snippet } : withBounty;
           }),
         users: [] as SearchUserHit[],
         page,

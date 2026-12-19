@@ -631,6 +631,8 @@
     "seal_test_ok": "已測可用",
     "seal_test_bad": "測試不可用",
     "seal_reply_gold": "回覆得{n}金幣",
+    "seal_bounty": "重金懸賞",
+    "seal_bounty_title": "重金懸賞 {n} 金幣，採納最佳回覆後結算",
     "thread_reward_title": "金幣獎勵記錄",
     "thread_reward_hint": "管理員發放",
     "thread_reward_note": "備註",

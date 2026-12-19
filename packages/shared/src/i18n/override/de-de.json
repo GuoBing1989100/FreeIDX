@@ -631,6 +631,8 @@
     "seal_test_ok": "Getestet OK",
     "seal_test_bad": "Test fehlgeschlagen",
     "seal_reply_gold": "Antwort für {n} Münzen",
+    "seal_bounty": "Kopfgeld",
+    "seal_bounty_title": "Kopfgeld von {n} Münzen, bei der besten Antwort abgerechnet",
     "thread_reward_title": "Münzbelohnungen",
     "thread_reward_hint": "Von Admins vergeben",
     "thread_reward_note": "Hinweis",
