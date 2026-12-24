@@ -1,0 +1,41 @@
+# 临时只读诊断：连 remote D1 排查生产全站 -2。排查完删除本文件。
+name: diag-d1
+on:
+  workflow_dispatch:
+    inputs:
+      sql:
+        description: "自定义只读 SQL（可选，覆盖默认诊断集）"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Remote D1 只读诊断
+        working-directory: apps/api
+        run: |
+          set -x
+          run() { echo "### $1"; npx wrangler d1 execute freeidx --remote --json --command "$2" 2>&1 | head -c 4000; echo; }
+          run "connectivity" "SELECT 1 AS ok"
+          run "tables" "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"
+          run "migrations" "SELECT name FROM d1_migrations ORDER BY name DESC LIMIT 10"
+          run "counts" "SELECT (SELECT COUNT(*) FROM bbs_thread) AS threads,(SELECT COUNT(*) FROM bbs_user) AS users,(SELECT COUNT(*) FROM bbs_lottery_record) AS lottery_records,(SELECT COUNT(*) FROM bbs_kv) AS kv"
+          run "cfg_cols" "PRAGMA table_info(bbs_lottery_config)"
+          run "record_cols" "PRAGMA table_info(bbs_lottery_record)"
+          run "user_cols" "PRAGMA table_info(bbs_user)"
+          run "thread_cols" "PRAGMA table_info(bbs_thread)"
+          if [ -n "${{ inputs.sql }}" ]; then run "custom" "${{ inputs.sql }}"; fi
