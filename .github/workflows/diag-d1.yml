@@ -29,6 +29,9 @@ jobs:
         working-directory: apps/api
         run: |
           set -x
+          DB=$(npx wrangler d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const h=JSON.parse(s).find(x=>x.name==="freeidx");process.stdout.write(h?h.uuid:"")})')
+          echo "resolved D1=$DB"
+          sed -i -E "s|^database_id = .*|database_id = \"$DB\"|" wrangler.toml
           run() { echo "### $1"; npx wrangler d1 execute freeidx --remote --json --command "$2" 2>&1 | head -c 4000; echo; }
           run "connectivity" "SELECT 1 AS ok"
           run "tables" "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"
