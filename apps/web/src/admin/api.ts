@@ -160,6 +160,10 @@ export type BountyConfigData = {
 };
 export const getBountyConfig = () => apiGet<BountyConfigData>('/api/admin/points/bounty-config');
 export const putBountyConfig = (input: BountyConfigData) => apiSend<never>('PUT', '/api/admin/points/bounty-config', input);
+/** 用户间转账开关（v25；kv transfer_config） */
+export type TransferConfigData = { enabled: number };
+export const getTransferConfig = () => apiGet<TransferConfigData>('/api/admin/points/transfer-config');
+export const putTransferConfig = (input: TransferConfigData) => apiSend<never>('PUT', '/api/admin/points/transfer-config', input);
 /** 按用户名查三币余额（绝对口径） */
 export const getPointBalance = (username: string) =>
   apiGet<{ uid: number; username: string; exp: number; golds: number; rmbs: number }>(

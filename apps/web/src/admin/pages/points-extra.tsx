@@ -21,11 +21,13 @@ import {
   getPointSellGroups,
   getBountyConfig,
   getTipConfig,
+  getTransferConfig,
   putPointBalance,
   putPointRules,
   putPointSellGroups,
   putBountyConfig,
   putTipConfig,
+  putTransferConfig,
   simulatePurchase,
 
 } from '../api';
@@ -715,6 +717,52 @@ export function BountyConfigCard() {
           <div className="mt-3">
             <Button onClick={submit} loading={save.pending}>
               {t('bounty_config_save', '保存悬赏设置')}
+            </Button>
+          </div>
+        </>
+      )}
+    </Card>
+  );
+}
+
+/* ---------------- 用户间转账开关（v25；GET/PUT /api/admin/points/transfer-config） ---------------- */
+
+export function TransferConfigCard() {
+  const t = useAdminT();
+  const q = useQuery({ queryKey: ['transfer-config'], queryFn: getTransferConfig });
+  const [enabled, setEnabled] = useState('1');
+
+  useHydrateOnce(q.data, (d) => {
+    setEnabled(String(Number(d.enabled ?? 1)));
+  });
+
+  const save = useAdminAction(
+    () => putTransferConfig({ enabled: Number(enabled) === 1 ? 1 : 0 }),
+    { ok: t('transfer_config_saved', '转账设置已保存'), invalidate: [['transfer-config']] },
+  );
+
+  return (
+    <Card title={t('transfer_config_card', '用户间转账设置')}>
+      <p className="mb-3 text-xs leading-relaxed text-muted">
+        {t('transfer_config_desc', '用户可在「我的」页面把经验、金币或狗币转给其他用户；关闭后前台隐藏转账入口，转账请求将被拒绝。保存后即时生效。')}
+      </p>
+      {q.isError && <ErrorState error={q.error} />}
+      {save.flash && <Alert tone={save.flash.tone}>{save.flash.text}</Alert>}
+      {q.isLoading ? (
+        <p className="py-6 text-center text-sm text-muted">{t('loading')}</p>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-3">
+            <Field label={t('transfer_config_enabled', '开启用户转账')}>
+              <Select value={enabled} onChange={(e) => setEnabled(e.target.value)} className="w-[140px]">
+                <option value="1">{t('yes_label', '是')}</option>
+                <option value="0">{t('no_label', '否')}</option>
+              </Select>
+            </Field>
+          </div>
+          <div className="mt-3">
+            <Button onClick={() => save.mutate()} loading={save.pending}>
+              {t('transfer_config_save', '保存转账设置')}
             </Button>
           </div>
         </>

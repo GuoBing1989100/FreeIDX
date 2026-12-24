@@ -181,6 +181,18 @@ describe('POST /api/me/credits/transfer（三币种转账）', () => {
     expect((await jsonOf(res)).code).toBe(Code.VALIDATION_ERROR);
   });
 
+  it('后台关闭转账（enabled=0）→ NO_PERMISSION，不落任何流水', async () => {
+    const r = makeEnv(rules({
+      '^SELECT v FROM bbs_kv WHERE k = \\?': {
+        first: (p: readonly unknown[]) =>
+          String(p[0]) === 'transfer_config' ? { v: JSON.stringify({ enabled: 0 }) } : String(p[0]) === 'tt_credits' ? { v: RULES } : { v: SETTING },
+      },
+    }));
+    const res = await app.request('/api/me/credits/transfer', { method: 'POST', headers: headers(), body: JSON.stringify({ username: 'seller', num: 10, creditType: 1 }) }, r.env);
+    expect((await jsonOf(res)).code).toBe(Code.NO_PERMISSION);
+    expect(r.calls.some((c) => /INSERT INTO bbs_user_pay/.test(c.sql))).toBe(false);
+  });
+
   it('收款人不存在 → NOT_FOUND；转给自己 → VALIDATION_ERROR', async () => {
     const r1 = makeEnv(rules());
     const res1 = await app.request('/api/me/credits/transfer', { method: 'POST', headers: headers(), body: JSON.stringify({ username: 'nobody', num: 10, creditType: 1 }) }, r1.env);
@@ -223,7 +235,7 @@ describe('读路径（②b：myCredits / record / purchased）', () => {
     const res = await app.request('/api/me/credits', { headers: headers() }, r.env);
     const body = await jsonOf(res);
     expect(body.code).toBe(Code.OK);
-    const d = body.data as { uid: number; credits: number; golds: number; rmbs: number; progress: number; trade: { exchangeN: number; min: number } };
+    const d = body.data as { uid: number; credits: number; golds: number; rmbs: number; progress: number; trade: { exchangeN: number; min: number; transferEnabled: boolean } };
     expect(d.uid).toBe(BUYER.uid);
     expect(d.credits).toBe(BUYER.credits);
     expect(d.golds).toBe(BUYER.golds);
@@ -231,6 +243,21 @@ describe('读路径（②b：myCredits / record / purchased）', () => {
     expect(d.progress).toBe(100); // gid=1 管理组不参与等级进度
     expect(d.trade.exchangeN).toBe(100); // tt_credits 规则装载
     expect(d.trade.min).toBe(1000);
+    expect(d.trade.transferEnabled).toBe(true); // 缺省配置 → 默认开启
+  });
+
+  it('GET /api/me/credits：后台关闭转账 → trade.transferEnabled=false', async () => {
+    const r = makeEnv(rules({
+      '^SELECT v FROM bbs_kv WHERE k = \\?': {
+        first: (p: readonly unknown[]) =>
+          String(p[0]) === 'transfer_config' ? { v: JSON.stringify({ enabled: 0 }) } : String(p[0]) === 'tt_credits' ? { v: RULES } : { v: SETTING },
+      },
+    }));
+    const res = await app.request('/api/me/credits', { headers: headers() }, r.env);
+    const body = await jsonOf(res);
+    expect(body.code).toBe(Code.OK);
+    const d = body.data as { trade: { transferEnabled: boolean } };
+    expect(d.trade.transferEnabled).toBe(false);
   });
 
   it('GET /api/me/credits/record：流水分页 + 人民币分→元折算 + typeName/statusName 落位', async () => {

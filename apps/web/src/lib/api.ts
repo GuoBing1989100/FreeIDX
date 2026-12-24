@@ -638,7 +638,7 @@ interface MyCreditsData {
   golds: number;
   rmbs: number;
   progress: number;
-  trade: { convertExchange: boolean; exchangeN: number; exchangeC: number; min: number };
+  trade: { convertExchange: boolean; exchangeN: number; exchangeC: number; min: number; transferEnabled: boolean };
 }
 export function getMyCredits(): Promise<MyCreditsData> {
   return apiGet<MyCreditsData>('/api/me/credits');

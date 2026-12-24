@@ -1230,40 +1230,42 @@ function TradeSection() {
           </button>
         </div>
 
-        {/* 转账卡（用户名 + 金额（仅数字）+ 币种 select 默认金币） */}
-        <div className="mt-8 rounded-lg border border-dashed border-[#008CFF] p-4">
-          <h5 className="text-center text-xl font-semibold text-[#6D6D6D]">{t('transfer_label')}</h5>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <input className={`${inputCls} sm:w-[35%] sm:flex-none`} maxLength={36} placeholder={t('transfer_user_placeholder')} value={tUser} onChange={(e) => setTUser(e.target.value)} />
-            <input
-              className={`${inputCls} sm:ml-2 sm:w-[50%] sm:flex-none`}
-              maxLength={36}
-              placeholder={t('transfer_amount_placeholder')}
-              inputMode="numeric"
-              value={tNum}
-              onChange={(e) => setTNum(e.target.value.replace(/[^0-9]/g, '').slice(0, 36))}
-            />
+        {/* 转账卡（用户名 + 金额（仅数字）+ 币种 select 默认金币）；后台关闭转账时隐藏 */}
+        {d?.trade.transferEnabled !== false && (
+          <div className="mt-8 rounded-lg border border-dashed border-[#008CFF] p-4">
+            <h5 className="text-center text-xl font-semibold text-[#6D6D6D]">{t('transfer_label')}</h5>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <input className={`${inputCls} sm:w-[35%] sm:flex-none`} maxLength={36} placeholder={t('transfer_user_placeholder')} value={tUser} onChange={(e) => setTUser(e.target.value)} />
+              <input
+                className={`${inputCls} sm:ml-2 sm:w-[50%] sm:flex-none`}
+                maxLength={36}
+                placeholder={t('transfer_amount_placeholder')}
+                inputMode="numeric"
+                value={tNum}
+                onChange={(e) => setTNum(e.target.value.replace(/[^0-9]/g, '').slice(0, 36))}
+              />
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <select
+                className="h-[38px] w-[35%] min-w-[8rem] rounded-[4px] border border-input-line bg-card px-2 text-sm text-foreground outline-none transition-colors focus:border-[#a0cfff]"
+                value={tType}
+                onChange={(e) => setTType(Number(e.target.value))}
+              >
+                <option value={1}>{t('credits_experience')}</option>
+                <option value={2}>{t('credits_gold')}</option>
+                <option value={3}>{t('rmb_unit_fen')}</option>
+              </select>
+              <button
+                type="button"
+                disabled={busy}
+                className="ml-auto h-[38px] rounded-[4px] bg-[#6293d4] px-5 text-sm font-medium text-white transition-colors hover:bg-[#5485c6] disabled:opacity-60"
+                onClick={() => void doTransfer()}
+              >
+                {busy ? t('submitting_dots') : t('transfer_label')}
+              </button>
+            </div>
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <select
-              className="h-[38px] w-[35%] min-w-[8rem] rounded-[4px] border border-input-line bg-card px-2 text-sm text-foreground outline-none transition-colors focus:border-[#a0cfff]"
-              value={tType}
-              onChange={(e) => setTType(Number(e.target.value))}
-            >
-              <option value={1}>{t('credits_experience')}</option>
-              <option value={2}>{t('credits_gold')}</option>
-              <option value={3}>{t('rmb_unit_fen')}</option>
-            </select>
-            <button
-              type="button"
-              disabled={busy}
-              className="ml-auto h-[38px] rounded-[4px] bg-[#6293d4] px-5 text-sm font-medium text-white transition-colors hover:bg-[#5485c6] disabled:opacity-60"
-              onClick={() => void doTransfer()}
-            >
-              {busy ? t('submitting_dots') : t('transfer_label')}
-            </button>
-          </div>
-        </div>
+        )}
 
         {flash && <p className={cx('mt-3 text-xs', flash.tone === 'ok' ? 'text-success' : 'text-destructive')}>{flash.text}</p>}
         {q.isError && <p className="mt-3 text-xs text-destructive">{(q.error as Error).message}</p>}

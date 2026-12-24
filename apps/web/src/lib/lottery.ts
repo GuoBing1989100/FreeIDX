@@ -17,6 +17,8 @@ export interface LotteryConfigDTO {
   end_at: number;
   title: string;
   subtitle: string;
+  big_win_threshold: number;
+  big_win_limit: number;
   open: boolean;
   reason: string;
 }
@@ -91,13 +93,14 @@ export function getMyLotteryRecords(page = 1, size = 20): Promise<{ list: Lotter
   return apiGet<{ list: LotteryRecordDTO[]; page: number; size: number }>(`/api/lottery/records?page=${page}&size=${size}`);
 }
 
-/** 公开大奖公示条目（v23） */
+/** 公开大奖公示条目（v23；v24 带出奖励类型，按类型格式化金额/单位） */
 export interface LotteryBigWinDTO {
   id: number;
   uid: number;
   username: string;
   avatar: number;
   prize_name: string;
+  reward_type: number;
   reward_amount: number;
   create_date: number;
 }

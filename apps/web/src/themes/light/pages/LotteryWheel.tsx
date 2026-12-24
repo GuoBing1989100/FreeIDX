@@ -511,7 +511,7 @@ export function LotteryPrizePool({ prizes }: { prizes: LotteryPrizeDTO[] }) {
   );
 }
 
-/** 公开大奖捷报横幅（v23）：转盘下方主区，展示金币达标中奖；空态鼓励参与抽奖 */
+/** 公开大奖捷报横幅（v23；v24 全发奖类型，金额/颜色按奖励类型格式化）：转盘下方主区，达标中奖上榜；空态鼓励参与抽奖 */
 export function LotteryBigWinBoard() {
   const t = useT();
   const q = useQuery({ queryKey: ['lottery-big-wins'], queryFn: getLotteryBigWins, staleTime: 30_000 });
@@ -540,8 +540,8 @@ export function LotteryBigWinBoard() {
                 </Link>
                 <span className="mx-1.5 text-lt-grey" title={w.prize_name}>{w.prize_name}</span>
               </span>
-              <span className="shrink-0 font-black text-amber-500 tabular-nums">
-                +{fmtNum(w.reward_amount)} {t('lottery_type_gold')}
+              <span className="shrink-0 font-black tabular-nums" style={{ color: prizeDot(w.reward_type) }}>
+                {lotteryRewardText(t, { reward_type: w.reward_type, amount: w.reward_amount })}
               </span>
               <span className="shrink-0 text-lt-grey">{fmtDate(w.create_date)}</span>
             </li>

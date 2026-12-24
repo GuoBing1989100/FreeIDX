@@ -13,7 +13,6 @@ import type { D1b } from '../../core/db';
 import type { Cache } from '../../core/cache';
 import { intParam, readJsonObject, type ReadEnv } from '../shared';
 import {
-  BIG_WIN_THRESHOLD,
   checkOpen,
   drawLottery,
   getConfig,
@@ -141,11 +140,12 @@ async function lotteryRecords(c: Ctx): Promise<Response> {
   return ok(c, 'ok', { data: { list, page, size } });
 }
 
-/** GET /api/lottery/big-wins —— 公开大奖公示（游客可读，仅金币达标中奖） */
+/** GET /api/lottery/big-wins —— 公开大奖公示（游客可读，门槛/条数取活动配置，全发奖类型） */
 async function lotteryBigWins(c: Ctx): Promise<Response> {
   const core: LotteryCore = { db: c.get('db') as D1b, cache: c.get('cache') as Cache };
-  const list = await listBigWins(core.db);
-  return ok(c, 'ok', { data: { list, threshold: BIG_WIN_THRESHOLD } });
+  const cfg = await getConfig(core.db);
+  const list = await listBigWins(core.db, cfg.big_win_threshold, cfg.big_win_limit);
+  return ok(c, 'ok', { data: { list, threshold: cfg.big_win_threshold } });
 }
 
 export function lotteryRoutes(): Hono<ReadEnv> {

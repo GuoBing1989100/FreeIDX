@@ -18,7 +18,7 @@ import { fmtGold } from '../../lib/currency';
 import { useAdminAction } from '../use-action';
 import { POINT_TABS } from '../tabs';
 import { PageTitle, TabBar, Card, Table, Badge, Button, Input, Select, Field, Alert, ErrorState, useHydrateOnce } from '../ui';
-import { BalanceCard, BountyConfigCard, PaylogCard, RankCard, RulesCard, SellGroupsCard, TipConfigCard, ToolsCard } from './points-extra';
+import { BalanceCard, BountyConfigCard, PaylogCard, RankCard, RulesCard, SellGroupsCard, TipConfigCard, ToolsCard, TransferConfigCard } from './points-extra';
 
 const PAGE_SIZE = 20;
 
@@ -209,6 +209,7 @@ function SettingTab() {
       <RegisterCreditsCard />
       <TipConfigCard />
       <BountyConfigCard />
+      <TransferConfigCard />
       <RulesCard />
       <SellGroupsCard />
     </div>

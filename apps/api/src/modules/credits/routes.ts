@@ -19,6 +19,7 @@ import { AppError, ok } from '../../middleware/envelope';
 import type { D1b, Stmt } from '../../core/db';
 import type { Cache } from '../../core/cache';
 import { creditTypeCol, creditTypeLabel, loadCreditsRules, upgradeGroupByCredits } from '../../core/points';
+import { loadTransferConfig } from './transfer-config';
 import { API_MESSAGES, type ApiT } from '../../core/i18n';
 import { loadForumlist, loadGrouplist, loadViewer, makeAccessCtx } from '../../core/loaders';
 import { forumAccessMod, threadListAccessFilter } from '../../core/access';
@@ -282,6 +283,7 @@ async function myCredits(c: Ctx): Promise<Response> {
   const gid = up ? up.newGid : Number(u.gid);
 
   const rules = await loadCreditsRules(cache, db);
+  const transferCfg = await loadTransferConfig(cache, db);
   return ok(c, 'ok', {
     data: {
       uid: Number(u.uid),
@@ -298,6 +300,7 @@ async function myCredits(c: Ctx): Promise<Response> {
         exchangeN: Number(rules.exchange_n),
         exchangeC: Number(rules.exchange_c),
         min: Number(rules.min),
+        transferEnabled: transferCfg.enabled === 1,
       },
     },
   });
@@ -429,6 +432,8 @@ async function transfer(c: Ctx): Promise<Response> {
   const { db, cache } = core0;
   const v = await loadViewer(cache, db, c);
   if (v.uid <= 0) throw new AppError(Code.NOT_LOGIN, t('common.pleaseLogin'));
+  const transferCfg = await loadTransferConfig(cache, db);
+  if (!transferCfg.enabled) throw new AppError(Code.NO_PERMISSION, t('credits.transferDisabled'));
   const b = await readJson<{ username?: string; num?: number | string; creditType?: number | string }>(c);
   const num = Math.floor(Number(b.num ?? 0));
   if (!Number.isFinite(num) || num <= 0) throw new AppError(Code.VALIDATION_ERROR, t('common.invalidPositive'));

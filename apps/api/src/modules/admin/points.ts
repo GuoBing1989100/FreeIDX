@@ -38,6 +38,7 @@ import { USER_ADMIN_LIST_COLS } from '../../core/db/columns';
 import { core, intParam, totalPageOf, type ReadEnv } from '../shared';
 import { loadTipConfig, normalizeTipConfig, saveTipConfig } from '../../modules/thread/tip';
 import { loadBountyConfig, normalizeBountyConfig, saveBountyConfig } from '../../modules/thread/bounty';
+import { loadTransferConfig, normalizeTransferConfig, saveTransferConfig } from '../../modules/credits/transfer-config';
 
 type Ctx = Context<ReadEnv>;
 const now = () => Math.floor(Date.now() / 1000);
@@ -454,6 +455,22 @@ export function adminPointRoutes(): Hono<ReadEnv> {
     // 范围 clamp 只兜底越界值；min>max 属矛盾配置，后端强校验拒绝（前端另有即时提示）
     if (cfg.min > cfg.max) throw new AppError(Code.VALIDATION_ERROR, t('admin.bountyConfigMinMax'));
     await saveBountyConfig(db, cache, cfg);
+    return ok(c, t('common.setDone'), { data: cfg });
+  });
+
+  // ---------------- 转账开关（v25；kv 'transfer_config'，前台 /api/me/credits 下发 transferEnabled） ----------------
+  app.get('/api/admin/points/transfer-config', async (c: Ctx) => {
+    const { db, cache } = core(c);
+    return ok(c, 'ok', { data: await loadTransferConfig(cache, db) });
+  });
+
+  app.put('/api/admin/points/transfer-config', async (c: Ctx) => {
+    const { db, cache } = core(c);
+    const t = c.get('t');
+    const b = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!b) throw new AppError(Code.VALIDATION_ERROR, t('common.invalidJson'));
+    const cfg = normalizeTransferConfig(b);
+    await saveTransferConfig(db, cache, cfg);
     return ok(c, t('common.setDone'), { data: cfg });
   });
 

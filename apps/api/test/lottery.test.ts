@@ -11,7 +11,6 @@ import { Code } from '@freeidx/shared';
 import { Cache, l0Clear } from '../src/core/cache';
 import { D1b } from '../src/core/db';
 import {
-  BIG_WIN_THRESHOLD,
   checkOpen,
   dayStartCST,
   drawLottery,
@@ -341,32 +340,40 @@ describe('抽奖路由鉴权与公开字段', () => {
     expect(body.code).toBe(Code.NO_PERMISSION);
   });
 
-  it('GET /api/lottery/big-wins 游客可读，返回大奖榜与阈值', async () => {
+  it('GET /api/lottery/big-wins 游客可读，返回大奖榜与配置门槛', async () => {
     const rules = [
       ...baseRules,
+      { test: CONFIG_SQL, first: cfg({ big_win_threshold: 50, big_win_limit: 10 }) },
       {
         test: /FROM bbs_lottery_record r/,
-        rows: [{ id: 1, uid: 10, username: 'A', avatar: 0, prize_name: '金币', reward_amount: 100, create_date: 1700000000 }],
+        rows: [{ id: 1, uid: 10, username: 'A', avatar: 0, prize_name: '金币', reward_type: 1, reward_amount: 100, create_date: 1700000000 }],
       },
     ];
     const res = await app.request('/api/lottery/big-wins', {}, envOf(rules));
     expect(res.status).toBe(200);
     const body = (await res.json()) as { code: number; data: { list: Record<string, unknown>[]; threshold: number } };
     expect(body.code).toBe(0);
-    expect(body.data.threshold).toBe(BIG_WIN_THRESHOLD);
+    expect(body.data.threshold).toBe(50);
     const [first] = body.data.list;
     expect(first?.username).toBe('A');
+    expect(first?.reward_type).toBe(1);
   });
 });
 
-describe('listBigWins 公开大奖榜（v23）', () => {
-  it('透传金币达标中奖条目（昵称/头像/数额/时间）', async () => {
-    const rows = [{ id: 1, uid: 10, username: 'A', avatar: 0, prize_name: '金币', reward_amount: 100, create_date: 1700000000 }];
+describe('listBigWins 公开大奖榜（v23；v24 全类型可配门槛）', () => {
+  it('透传达标中奖条目（昵称/类型/数额/时间），非金币类型一并返回', async () => {
+    const rows = [
+      { id: 1, uid: 10, username: 'A', avatar: 0, prize_name: '100金币', reward_type: 1, reward_amount: 100, create_date: 1700000000 },
+      { id: 2, uid: 11, username: 'B', avatar: 0, prize_name: '50金币卡', reward_type: 4, reward_amount: 50, create_date: 1700000001 },
+    ];
     const { core } = makeCore([{ test: /FROM bbs_lottery_record r/, rows }]);
-    const list = await listBigWins(core.db);
-    expect(list).toHaveLength(1);
-    const [first] = list;
+    const list = await listBigWins(core.db, 50, 10);
+    expect(list).toHaveLength(2);
+    const [first, second] = list;
     expect(first?.username).toBe('A');
+    expect(first?.reward_type).toBe(1);
     expect(first?.reward_amount).toBe(100);
+    expect(second?.reward_type).toBe(4);
+    expect(second?.reward_amount).toBe(50);
   });
 });

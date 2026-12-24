@@ -29,6 +29,8 @@ export interface LotteryConfig {
   end_at: number;
   title: string;
   subtitle: string;
+  big_win_threshold: number;
+  big_win_limit: number;
   updated_at: number;
 }
 
@@ -59,18 +61,19 @@ export interface LotteryRecord {
   create_date: number;
 }
 
-/** 公开大奖公示条目（v23）：join 用户昵称/头像，仅金币奖励达标 */
+/** 公开大奖公示条目（v23）：join 用户昵称/头像；v24 纳入全部发奖类型，带出奖励类型供前端格式化 */
 export interface LotteryBigWin {
   id: number;
   uid: number;
   username: string;
   avatar: number;
   prize_name: string;
+  reward_type: number;
   reward_amount: number;
   create_date: number;
 }
 
-/** 大奖公示阈值：金币奖励 ≥ 此值才上榜；公示条数上限 */
+/** 大奖公示默认阈值与条数（后台可配，覆盖落库值） */
 export const BIG_WIN_THRESHOLD = 50;
 export const BIG_WIN_LIMIT = 10;
 
@@ -93,11 +96,13 @@ export const DEFAULT_CONFIG: LotteryConfig = {
   end_at: 0,
   title: '',
   subtitle: '',
+  big_win_threshold: BIG_WIN_THRESHOLD,
+  big_win_limit: BIG_WIN_LIMIT,
   updated_at: 0,
 };
 
 const CONFIG_COLS =
-  'id,enabled,mode,daily_limit,cost_credit_type,cost_amount,daily_start,daily_end,start_at,end_at,title,subtitle,updated_at';
+  'id,enabled,mode,daily_limit,cost_credit_type,cost_amount,daily_start,daily_end,start_at,end_at,title,subtitle,big_win_threshold,big_win_limit,updated_at';
 
 export async function getConfig(db: D1b): Promise<LotteryConfig> {
   const row = await db.prepare<LotteryConfig>(`SELECT ${CONFIG_COLS} FROM bbs_lottery_config WHERE id = 1`).first<LotteryConfig>();
@@ -129,22 +134,26 @@ export async function saveConfig(db: D1b, input: Record<string, unknown>, ts: nu
   if (mode === 2 && endAt > 0 && startAt > 0 && endAt <= startAt) endAt = startAt + 1;
   const title = String(input.title ?? '').trim().slice(0, 40) || DEFAULT_CONFIG.title;
   const subtitle = String(input.subtitle ?? '').trim().slice(0, 120);
+  const bigWinThreshold = Math.min(999_999, Math.max(1, Math.trunc(num(input.big_win_threshold, BIG_WIN_THRESHOLD))));
+  const bigWinLimit = Math.min(50, Math.max(1, Math.trunc(num(input.big_win_limit, BIG_WIN_LIMIT))));
 
   await db
     .prepare(
       `INSERT INTO bbs_lottery_config
-        (id,enabled,mode,daily_limit,cost_credit_type,cost_amount,daily_start,daily_end,start_at,end_at,title,subtitle,updated_at)
-       VALUES (1,?,?,?,?,?,?,?,?,?,?,?,?)
+        (id,enabled,mode,daily_limit,cost_credit_type,cost_amount,daily_start,daily_end,start_at,end_at,title,subtitle,big_win_threshold,big_win_limit,updated_at)
+       VALUES (1,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
        ON CONFLICT(id) DO UPDATE SET
         enabled=excluded.enabled, mode=excluded.mode, daily_limit=excluded.daily_limit,
         cost_credit_type=excluded.cost_credit_type, cost_amount=excluded.cost_amount,
         daily_start=excluded.daily_start, daily_end=excluded.daily_end,
         start_at=excluded.start_at, end_at=excluded.end_at,
-        title=excluded.title, subtitle=excluded.subtitle, updated_at=excluded.updated_at`,
+        title=excluded.title, subtitle=excluded.subtitle,
+        big_win_threshold=excluded.big_win_threshold, big_win_limit=excluded.big_win_limit,
+        updated_at=excluded.updated_at`,
     )
     .bind(
       enabled, mode, dailyLimit, costType, costAmount, dailyStart, dailyEnd,
-      startAt, endAt, title, subtitle, ts,
+      startAt, endAt, title, subtitle, bigWinThreshold, bigWinLimit, ts,
     )
     .run();
   return getConfig(db);
@@ -297,20 +306,28 @@ export async function listMyRecords(db: D1b, uid: number, limit: number, offset:
 }
 
 /**
- * 公开大奖榜（v23）：仅金币奖励(reward_type=1)且金额 ≥ BIG_WIN_THRESHOLD，按中奖时间倒序取近 limit 条。
- * LEFT JOIN 用户取昵称/头像；用户被删除时 username 回落空串，前端兜底展示。
+ * 公开大奖榜（v23；v24 纳入全部发奖类型、门槛/条数由配置传入）：
+ * 排除谢谢参与(reward_type=0)，其余 1 金币 / 2 经验 / 3 狗币 / 4 金币卡 达到展示数额门槛上榜。
+ * 门槛按展示单位比较：狗币按分存储，换算回狗币(÷100)后再比；金币/经验/卡密面额为原值。
+ * 按中奖时间倒序取近 limit 条。LEFT JOIN 用户取昵称/头像；用户被删除时 username 回落空串，前端兜底。
  */
-export async function listBigWins(db: D1b, limit = BIG_WIN_LIMIT): Promise<LotteryBigWin[]> {
+export async function listBigWins(
+  db: D1b,
+  threshold: number = BIG_WIN_THRESHOLD,
+  limit: number = BIG_WIN_LIMIT,
+): Promise<LotteryBigWin[]> {
   const r = await db
     .prepare<LotteryBigWin>(
       `SELECT r.id AS id, r.uid AS uid, u.username AS username, u.avatar AS avatar,
-              r.prize_name AS prize_name, r.reward_amount AS reward_amount, r.create_date AS create_date
+              r.prize_name AS prize_name, r.reward_type AS reward_type,
+              r.reward_amount AS reward_amount, r.create_date AS create_date
        FROM bbs_lottery_record r
        LEFT JOIN bbs_user u ON u.uid = r.uid
-       WHERE r.reward_type = 1 AND r.reward_amount >= ?
+       WHERE r.reward_type IN (1,2,3,4)
+         AND CASE r.reward_type WHEN 3 THEN r.reward_amount / 100.0 ELSE r.reward_amount END >= ?
        ORDER BY r.id DESC LIMIT ?`,
     )
-    .bind(BIG_WIN_THRESHOLD, Math.max(1, Math.min(50, limit)))
+    .bind(Math.max(1, Number(threshold) || BIG_WIN_THRESHOLD), Math.max(1, Math.min(50, Math.trunc(limit))))
     .all();
   return r.results;
 }

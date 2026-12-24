@@ -240,7 +240,9 @@ CREATE TABLE bbs_lottery_config (
   end_at INTEGER NOT NULL DEFAULT 0,
   title TEXT NOT NULL DEFAULT '',
   subtitle TEXT NOT NULL DEFAULT '',
-  updated_at INTEGER NOT NULL DEFAULT 0
+  updated_at INTEGER NOT NULL DEFAULT 0,
+  big_win_threshold INTEGER NOT NULL DEFAULT 50,
+  big_win_limit INTEGER NOT NULL DEFAULT 10
 );
 
 CREATE TABLE bbs_lottery_prize (

@@ -73,10 +73,13 @@ interface CfgForm {
   end_at: string;
   title: string;
   subtitle: string;
+  big_win_threshold: string;
+  big_win_limit: string;
 }
 const emptyCfgForm = (): CfgForm => ({
   enabled: '0', mode: '0', daily_limit: '1', cost_credit_type: '2', cost_amount: '0',
   daily_start: '00:00', daily_end: '23:59', start_at: '', end_at: '', title: '', subtitle: '',
+  big_win_threshold: '50', big_win_limit: '10',
 });
 const formFromConfig = (c: AdminLotteryConfig): CfgForm => ({
   enabled: c.enabled === 1 ? '1' : '0',
@@ -90,6 +93,8 @@ const formFromConfig = (c: AdminLotteryConfig): CfgForm => ({
   end_at: secToDt(c.end_at),
   title: c.title,
   subtitle: c.subtitle,
+  big_win_threshold: String(c.big_win_threshold ?? 50),
+  big_win_limit: String(c.big_win_limit ?? 10),
 });
 
 interface PrizeForm {
@@ -160,6 +165,8 @@ export function LotteryAdminPage() {
         end_at: dtToSec(cfgForm.end_at),
         title: cfgForm.title.trim(),
         subtitle: cfgForm.subtitle.trim(),
+        big_win_threshold: Math.trunc(Number(cfgForm.big_win_threshold) || 50),
+        big_win_limit: Math.trunc(Number(cfgForm.big_win_limit) || 10),
       }),
     { ok: t('lottery_config_saved', '配置已保存'), invalidate: [['admin', 'lottery-config']] },
   );
@@ -304,6 +311,18 @@ export function LotteryAdminPage() {
             </Field>
             <Field label={t('lottery_subtitle_label', '前台副标题')}>
               <Input maxLength={120} value={cfgForm.subtitle} onChange={setCfg('subtitle')} />
+            </Field>
+            <Field
+              label={t('lottery_big_win_threshold', '大奖上榜门槛')}
+              hint={t('lottery_big_win_threshold_hint', '达到该数额的中奖才公示；金币/经验为数值，狗币按分，金币卡为面额')}
+            >
+              <Input type="number" min={1} max={999999} value={cfgForm.big_win_threshold} onChange={setCfg('big_win_threshold')} />
+            </Field>
+            <Field
+              label={t('lottery_big_win_limit', '公示条数')}
+              hint={t('lottery_big_win_limit_hint', '捷报榜单最多展示的中奖条数，1-50')}
+            >
+              <Input type="number" min={1} max={50} value={cfgForm.big_win_limit} onChange={setCfg('big_win_limit')} />
             </Field>
           </div>
           <SubmitRow>

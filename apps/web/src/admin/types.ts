@@ -774,6 +774,10 @@ export interface AdminLotteryConfig {
   end_at: number;
   title: string;
   subtitle: string;
+  /** 大奖上榜门槛（对原始数额比较：金币/经验数值，狗币按分，金币卡为面额） */
+  big_win_threshold: number;
+  /** 公示榜单展示条数上限 */
+  big_win_limit: number;
   updated_at: number;
 }
 
