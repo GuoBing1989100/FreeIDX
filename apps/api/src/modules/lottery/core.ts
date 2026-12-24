@@ -59,6 +59,21 @@ export interface LotteryRecord {
   create_date: number;
 }
 
+/** 公开大奖公示条目（v23）：join 用户昵称/头像，仅金币奖励达标 */
+export interface LotteryBigWin {
+  id: number;
+  uid: number;
+  username: string;
+  avatar: number;
+  prize_name: string;
+  reward_amount: number;
+  create_date: number;
+}
+
+/** 大奖公示阈值：金币奖励 ≥ 此值才上榜；公示条数上限 */
+export const BIG_WIN_THRESHOLD = 50;
+export const BIG_WIN_LIMIT = 10;
+
 export interface LotteryCore {
   db: D1b;
   cache: Cache;
@@ -277,6 +292,25 @@ export async function listMyRecords(db: D1b, uid: number, limit: number, offset:
        FROM bbs_lottery_record WHERE uid = ? ORDER BY id DESC LIMIT ? OFFSET ?`,
     )
     .bind(uid, limit, offset)
+    .all();
+  return r.results;
+}
+
+/**
+ * 公开大奖榜（v23）：仅金币奖励(reward_type=1)且金额 ≥ BIG_WIN_THRESHOLD，按中奖时间倒序取近 limit 条。
+ * LEFT JOIN 用户取昵称/头像；用户被删除时 username 回落空串，前端兜底展示。
+ */
+export async function listBigWins(db: D1b, limit = BIG_WIN_LIMIT): Promise<LotteryBigWin[]> {
+  const r = await db
+    .prepare<LotteryBigWin>(
+      `SELECT r.id AS id, r.uid AS uid, u.username AS username, u.avatar AS avatar,
+              r.prize_name AS prize_name, r.reward_amount AS reward_amount, r.create_date AS create_date
+       FROM bbs_lottery_record r
+       LEFT JOIN bbs_user u ON u.uid = r.uid
+       WHERE r.reward_type = 1 AND r.reward_amount >= ?
+       ORDER BY r.id DESC LIMIT ?`,
+    )
+    .bind(BIG_WIN_THRESHOLD, Math.max(1, Math.min(50, limit)))
     .all();
   return r.results;
 }

@@ -701,6 +701,8 @@
     "lottery.ended": "The lottery has ended",
     "lottery_subtitle_default": "Spin daily for free and try your luck",
     "lottery_prize_pool": "Premios",
+    "lottery_big_win_title": "Grandes premios",
+    "lottery_big_win_empty": "Ningún gran premio todavía, pruebe suerte",
     "tip_button": "Propina",
     "tip_title": "Propina de monedas",
     "tip_dialog_title": "Dar propina al autor",

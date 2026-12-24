@@ -723,6 +723,8 @@
     "lottery.ended": "活动已结束",
     "lottery_subtitle_default": "每日免费抽奖，好运连连",
     "lottery_prize_pool": "奖品池",
+    "lottery_big_win_title": "大奖捷报",
+    "lottery_big_win_empty": "暂无人中大奖，来抽第一把试试手气吧",
     "bounty_label": "悬赏金币",
     "bounty_hint": "发帖时冻结 {min}-{max} 金币，采纳最佳回复后发放；未采纳可取消退款，{days} 天到期自动退款",
     "bounty_active": "悬赏 {amount} 金币 · 等待最佳答案",

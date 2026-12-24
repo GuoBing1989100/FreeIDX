@@ -702,6 +702,8 @@
     "lottery.ended": "The lottery has ended",
     "lottery_subtitle_default": "Spin daily for free and try your luck",
     "lottery_prize_pool": "Призы",
+    "lottery_big_win_title": "Крупные выигрыши",
+    "lottery_big_win_empty": "Крупных выигрышей пока нет — испытайте удачу",
     "tip_button": "Чаевые",
     "tip_title": "Чаевые монетами",
     "tip_dialog_title": "Чаевые автору",

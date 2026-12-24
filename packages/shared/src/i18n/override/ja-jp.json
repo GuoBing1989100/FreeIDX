@@ -702,6 +702,8 @@
     "lottery.ended": "The lottery has ended",
     "lottery_subtitle_default": "Spin daily for free and try your luck",
     "lottery_prize_pool": "賞品プール",
+    "lottery_big_win_title": "大当たり速報",
+    "lottery_big_win_empty": "まだ大当たりはありません。初めの一発を試してみましょう",
     "tip_button": "投げ銭",
     "tip_title": "コイン投げ銭",
     "tip_dialog_title": "投稿者に投げ銭",

@@ -367,6 +367,8 @@ export type FrontKey =
   | 'lottery.ended'
   | 'lottery.notStarted'
   | 'lottery_back'
+  | 'lottery_big_win_empty'
+  | 'lottery_big_win_title'
   | 'lottery_card_tip'
   | 'lottery_closed'
   | 'lottery_closed_hint'

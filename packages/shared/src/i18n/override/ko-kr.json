@@ -701,6 +701,8 @@
     "lottery.ended": "The lottery has ended",
     "lottery_subtitle_default": "Spin daily for free and try your luck",
     "lottery_prize_pool": "상품 풀",
+    "lottery_big_win_title": "대박 당첨 소식",
+    "lottery_big_win_empty": "아직 대박 당첨이 없습니다. 첫 도전을 해보세요",
     "tip_button": "후원",
     "tip_title": "코인 후원",
     "tip_dialog_title": "작성자에게 후원",

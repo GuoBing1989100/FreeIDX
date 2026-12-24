@@ -14,7 +14,7 @@ import { useForumName, useT } from '../../../lib/i18n';
 import { Icon } from '../../../components/icons';
 import { CardTitle, LinkButton, SidePanel } from '../../../components/ui';
 import { PageLoading } from '../../../components/PageLoading';
-import { LotteryWheel, LotteryPrizePool, LotteryRecordsModal } from './LotteryWheel';
+import { LotteryBigWinBoard, LotteryWheel, LotteryPrizePool, LotteryRecordsModal } from './LotteryWheel';
 import { UserRankCard } from './DiscoveryPage';
 
 /** 右栏：我的中奖记录入口 + 热门版块 + 活跃榜（与发现页右栏同一套卡片/榜单） */
@@ -149,7 +149,14 @@ export function LotteryPage() {
 
       <div className="flex flex-col gap-4 lg:flex-row">
         <div className="min-w-0 flex-1">
-          {enabled ? <LotteryPrizePool prizes={state.prizes} /> : <LotteryClosedCard />}
+          {enabled ? (
+            <>
+              <LotteryBigWinBoard />
+              <LotteryPrizePool prizes={state.prizes} />
+            </>
+          ) : (
+            <LotteryClosedCard />
+          )}
         </div>
         <LotterySide showRecords={enabled} />
       </div>

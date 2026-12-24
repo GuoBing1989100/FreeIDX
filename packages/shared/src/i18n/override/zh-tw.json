@@ -701,6 +701,8 @@
     "lottery.ended": "活動已結束",
     "lottery_subtitle_default": "每日免費抽獎，好運連連",
     "lottery_prize_pool": "獎品池",
+    "lottery_big_win_title": "大獎捷報",
+    "lottery_big_win_empty": "暫無人中大獎，來抽第一把試試手氣吧",
     "tip_button": "打賞",
     "tip_title": "金幣打賞",
     "tip_dialog_title": "打賞作者",

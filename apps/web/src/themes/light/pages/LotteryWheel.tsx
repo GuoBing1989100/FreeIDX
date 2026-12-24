@@ -9,8 +9,10 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router';
 import {
   drawLottery,
+  getLotteryBigWins,
   getLotteryState,
   getMyLotteryRecords,
+  type LotteryBigWinDTO,
   type LotteryDrawResult,
   type LotteryMyDTO,
   type LotteryPrizeDTO,
@@ -20,6 +22,7 @@ import { useAuth } from '../../../store/auth';
 import { useT } from '../../../lib/i18n';
 import type { FrontKey } from '@freeidx/shared';
 import { Button, Modal } from '../../../components/ui';
+import { Avatar } from '../../../components/Avatar';
 import { Icon, type IconName } from '../../../components/icons';
 import { fmtDate } from '../../../lib/api';
 
@@ -504,6 +507,47 @@ export function LotteryPrizePool({ prizes }: { prizes: LotteryPrizeDTO[] }) {
           );
         })}
       </div>
+    </section>
+  );
+}
+
+/** 公开大奖捷报横幅（v23）：转盘下方主区，展示金币达标中奖；空态鼓励参与抽奖 */
+export function LotteryBigWinBoard() {
+  const t = useT();
+  const q = useQuery({ queryKey: ['lottery-big-wins'], queryFn: getLotteryBigWins, staleTime: 30_000 });
+  const list: LotteryBigWinDTO[] = q.data?.list ?? [];
+
+  return (
+    <section className="zh-card mb-4">
+      <div className="zh-card-header flex items-center px-4 py-3 text-sm font-medium">
+        <Icon name="trophy" className="mr-2 size-4 text-amber-500" />
+        {t('lottery_big_win_title')}
+      </div>
+      {q.isLoading ? (
+        <p className="px-4 pb-4 text-center text-xs text-lt-grey">{t('lottery_loading')}</p>
+      ) : list.length === 0 ? (
+        <p className="px-4 pb-4 text-center text-xs text-lt-grey">{t('lottery_big_win_empty')}</p>
+      ) : (
+        <ul className="divide-y divide-zh-line px-4">
+          {list.map((w) => (
+            <li key={w.id} className="flex items-center gap-3 py-2.5 text-xs">
+              <Link to={`/user/${w.uid}`} className="shrink-0" tabIndex={-1} aria-label={w.username}>
+                <Avatar uid={w.uid} avatar={w.avatar} username={w.username} size={1} />
+              </Link>
+              <span className="min-w-0 flex-1 truncate">
+                <Link to={`/user/${w.uid}`} className="font-bold text-foreground">
+                  {w.username || `UID ${w.uid}`}
+                </Link>
+                <span className="mx-1.5 text-lt-grey" title={w.prize_name}>{w.prize_name}</span>
+              </span>
+              <span className="shrink-0 font-black text-amber-500 tabular-nums">
+                +{fmtNum(w.reward_amount)} {t('lottery_type_gold')}
+              </span>
+              <span className="shrink-0 text-lt-grey">{fmtDate(w.create_date)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

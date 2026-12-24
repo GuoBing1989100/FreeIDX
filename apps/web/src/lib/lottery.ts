@@ -90,3 +90,24 @@ export function drawLottery(bizKey?: string): Promise<LotteryDrawResult> {
 export function getMyLotteryRecords(page = 1, size = 20): Promise<{ list: LotteryRecordDTO[]; page: number; size: number }> {
   return apiGet<{ list: LotteryRecordDTO[]; page: number; size: number }>(`/api/lottery/records?page=${page}&size=${size}`);
 }
+
+/** 公开大奖公示条目（v23） */
+export interface LotteryBigWinDTO {
+  id: number;
+  uid: number;
+  username: string;
+  avatar: number;
+  prize_name: string;
+  reward_amount: number;
+  create_date: number;
+}
+
+export interface LotteryBigWins {
+  list: LotteryBigWinDTO[];
+  threshold: number;
+}
+
+/** GET /api/lottery/big-wins：公开大奖公示（游客可读，仅金币达标中奖） */
+export function getLotteryBigWins(): Promise<LotteryBigWins> {
+  return apiGet<LotteryBigWins>('/api/lottery/big-wins');
+}

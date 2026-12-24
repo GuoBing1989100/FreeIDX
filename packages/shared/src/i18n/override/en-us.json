@@ -701,6 +701,8 @@
     "lottery.ended": "The lottery has ended",
     "lottery_subtitle_default": "Spin daily for free and try your luck",
     "lottery_prize_pool": "Prize Pool",
+    "lottery_big_win_title": "Big Wins",
+    "lottery_big_win_empty": "No big wins yet — give it a spin and try your luck",
     "tip_button": "Tip",
     "tip_title": "Coin Tip",
     "tip_dialog_title": "Tip the author",

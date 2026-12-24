@@ -701,6 +701,8 @@
     "lottery.ended": "The lottery has ended",
     "lottery_subtitle_default": "Spin daily for free and try your luck",
     "lottery_prize_pool": "รางวัล",
+    "lottery_big_win_title": "รางวัลใหญ่",
+    "lottery_big_win_empty": "ยังไม่มีใครถูกรางวัลใหญ่ ลองเสี่ยงดูก่อนได้เลย",
     "tip_button": "ให้ทิป",
     "tip_title": "ทิปเหรียญ",
     "tip_dialog_title": "ให้ทิปผู้เขียน",

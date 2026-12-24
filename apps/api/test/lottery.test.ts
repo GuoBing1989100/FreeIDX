@@ -11,9 +11,11 @@ import { Code } from '@freeidx/shared';
 import { Cache, l0Clear } from '../src/core/cache';
 import { D1b } from '../src/core/db';
 import {
+  BIG_WIN_THRESHOLD,
   checkOpen,
   dayStartCST,
   drawLottery,
+  listBigWins,
   pickWeighted,
   validatePrizeInput,
   DEFAULT_CONFIG,
@@ -337,5 +339,34 @@ describe('抽奖路由鉴权与公开字段', () => {
     expect(res.status).toBe(403);
     const body = (await res.json()) as { code: number };
     expect(body.code).toBe(Code.NO_PERMISSION);
+  });
+
+  it('GET /api/lottery/big-wins 游客可读，返回大奖榜与阈值', async () => {
+    const rules = [
+      ...baseRules,
+      {
+        test: /FROM bbs_lottery_record r/,
+        rows: [{ id: 1, uid: 10, username: 'A', avatar: 0, prize_name: '金币', reward_amount: 100, create_date: 1700000000 }],
+      },
+    ];
+    const res = await app.request('/api/lottery/big-wins', {}, envOf(rules));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { code: number; data: { list: Record<string, unknown>[]; threshold: number } };
+    expect(body.code).toBe(0);
+    expect(body.data.threshold).toBe(BIG_WIN_THRESHOLD);
+    const [first] = body.data.list;
+    expect(first?.username).toBe('A');
+  });
+});
+
+describe('listBigWins 公开大奖榜（v23）', () => {
+  it('透传金币达标中奖条目（昵称/头像/数额/时间）', async () => {
+    const rows = [{ id: 1, uid: 10, username: 'A', avatar: 0, prize_name: '金币', reward_amount: 100, create_date: 1700000000 }];
+    const { core } = makeCore([{ test: /FROM bbs_lottery_record r/, rows }]);
+    const list = await listBigWins(core.db);
+    expect(list).toHaveLength(1);
+    const [first] = list;
+    expect(first?.username).toBe('A');
+    expect(first?.reward_amount).toBe(100);
   });
 });

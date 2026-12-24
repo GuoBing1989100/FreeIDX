@@ -701,6 +701,8 @@
     "lottery.ended": "The lottery has ended",
     "lottery_subtitle_default": "Spin daily for free and try your luck",
     "lottery_prize_pool": "Récompenses",
+    "lottery_big_win_title": "Grands gains",
+    "lottery_big_win_empty": "Aucun grand gain pour le moment, tentez votre chance",
     "tip_button": "Pourboire",
     "tip_title": "Pourboire en pièces",
     "tip_dialog_title": "Pourboire à l'auteur",
