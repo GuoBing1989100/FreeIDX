@@ -72,6 +72,8 @@ export const API_TTL: ReadonlyArray<readonly [RegExp, number]> = [
   [/^\/api\/vip\/plans$/, 30],
   [/^\/api\/payment-providers$/, 30],
   [/^\/api\/checkin$/, 30],
+  /* 抽奖大奖公示榜：全站同值（中奖人公开资料 + 奖品金额），无按访问者定制字段，60s 陈旧可接受 */
+  [/^\/api\/lottery\/big-wins$/, 60],
   /* 相关帖子（related 插件）：游客可判定（仅 ok=1 + 可读版块），与 hot-posts 同档 60s；
    * 插件启停/配置变更最多 60s 内跟上，与详情页 60s 副本同一陈旧窗口。 */
   [/^\/api\/related-threads$/, 60],
@@ -293,6 +295,7 @@ const PUBLIC_READONLY: ReadonlyArray<RegExp> = [
   /^\/api\/insert-codes$/,
   /^\/api\/quick-reply-message$/,
   /^\/api\/online$/,
+  /^\/api\/lottery\/big-wins$/,
 ];
 
 /**

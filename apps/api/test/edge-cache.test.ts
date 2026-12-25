@@ -312,6 +312,7 @@ describe('边缘缓存：游客只读接口', () => {
       ['/api/vip/plans', 30],
       ['/api/payment-providers', 30],
       ['/api/checkin', 30],
+      ['/api/lottery/big-wins', 60],
     ];
     for (const [path, ttl] of required) expect(ttlOf(path), `${path} 的边缘 TTL`).toBe(ttl);
     // 详情页与 hot-posts 是同级路径，细节规则不能互相覆盖
