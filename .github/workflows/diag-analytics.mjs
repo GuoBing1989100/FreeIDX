@@ -27,13 +27,13 @@ async function gql(query, variables, label) {
 async function main() {
   const vars = { acct: ACCT, s: start, e: end, ds: dateStart, de: dateEnd };
 
-  // 1) Workers 调用总览（按 scriptName/status/colo）
+  // 1) Workers 调用总览（按 scriptName/status）
   const inv = await gql(
     `query($acct:String!,$s:Date!,$e:Date!){
       viewer{ accounts(filter:{accountTag:$acct}){
         workersInvocationsAdaptive(limit:200, filter:{datetime_geq:$s,datetime_lt:$e}){
           sum{ requests errors subrequests }
-          dimensions{ scriptName status colo }
+          dimensions{ scriptName status }
         }
       }}
     }`,
@@ -61,7 +61,7 @@ async function main() {
 
   // 3) 账号下 zone 列表，再按 UA / 路径分组 HTTP 请求
   const zones = await gql(
-    `query($acct:String!){ viewer{ accounts(filter:{accountTag:$acct}){ zones{ id name } } } }`,
+    `query($acct:String!){ viewer{ accounts(filter:{accountTag:$acct}){ zones{ tag name } } } }`,
     vars,
     'zones',
   );
@@ -79,7 +79,7 @@ async function main() {
           }
         }}
       }`,
-      { z: z.id, s: start, e: end },
+      { z: z.tag, s: start, e: end },
       `ua-${z.name}`,
     );
     console.log(`\n=== Zone ${z.name}：/api 请求按 UA/路径 Top30 ===`);
