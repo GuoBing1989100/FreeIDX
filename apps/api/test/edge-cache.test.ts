@@ -11,7 +11,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { app } from '../src/index';
-import { API_TTL, bumpListEpoch, isScanPath, isShellPath } from '../src/core/cache/edge';
+import { API_TTL, bumpListEpoch, isCacheEligible, isScanPath, isShellPath } from '../src/core/cache/edge';
 import { Cache, l0Clear } from '../src/core/cache';
 import { fakeAssets, fakeCaches, fakeD1Sql, fakeKv, fakeR2, type SqlRule } from './helpers/fake-d1';
 
@@ -769,5 +769,17 @@ describe('扫描路径软 404 排除（isScanPath / isShellPath）', () => {
     expect(isShellPath('/admin')).toBe(true);
     expect(isShellPath('/redeem')).toBe(true);
     expect(isShellPath('/thread/123')).toBe(true);
+  });
+
+  it('新增纯公开端点（公告/悬赏配置/主题 id）命中 TTL 且登录轨也参与缓存', () => {
+    const publicPaths = ['/api/announcements', '/api/bounty/config', '/api/theme/active'];
+    for (const p of publicPaths) {
+      const ttl = API_TTL.find(([re]) => re.test(p))?.[1];
+      expect(ttl).toBeGreaterThan(0);
+      // 带登录轨 Cookie：全站同值无定制字段，纳入 PUBLIC_READONLY 后仍可参与缓存
+      expect(isCacheEligible({ headers: new Headers({ cookie: 'csrf=t; sid=abcdef; at=x' }) }, p)).toBe(true);
+    }
+    // 反向保证：个人化/可读过滤端点不在公共只读档
+    expect(isCacheEligible({ headers: new Headers({ cookie: 'sid=abcdef' }) }, '/api/threads')).toBe(false);
   });
 });

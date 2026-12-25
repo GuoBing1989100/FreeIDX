@@ -77,6 +77,11 @@ export const API_TTL: ReadonlyArray<readonly [RegExp, number]> = [
   /* 相关帖子（related 插件）：游客可判定（仅 ok=1 + 可读版块），与 hot-posts 同档 60s；
    * 插件启停/配置变更最多 60s 内跟上，与详情页 60s 副本同一陈旧窗口。 */
   [/^\/api\/related-threads$/, 60],
+  /* 公告 / 悬赏公开配置 / 启用主题 id：全站同值、无访问者定制字段、无版块可读性过滤，300/300/30s 陈旧可接受。
+     三者登录与游客响应逐字节一致，故同时纳入 PUBLIC_READONLY，登录轨也能命中边缘副本。 */
+  [/^\/api\/announcements$/, 300],
+  [/^\/api\/bounty\/config$/, 300],
+  [/^\/api\/theme\/active$/, 30],
 ];
 
 /** 爬虫预渲染 HTML 的 TTL（与 §16.1 R2 产物同步，1h） */
@@ -296,6 +301,9 @@ const PUBLIC_READONLY: ReadonlyArray<RegExp> = [
   /^\/api\/quick-reply-message$/,
   /^\/api\/online$/,
   /^\/api\/lottery\/big-wins$/,
+  /^\/api\/announcements$/,
+  /^\/api\/bounty\/config$/,
+  /^\/api\/theme\/active$/,
 ];
 
 /**

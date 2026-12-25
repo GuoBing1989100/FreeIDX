@@ -86,6 +86,10 @@ app.use('*', async (c, next) => {
   c.set('cache', new Cache(c.env, c.get('db')));
   await next();
   const stats = c.get('db').stats;
+  /* 常驻预算观测头：按接口对比 d1Queries / rowsReadEstimate，定位高读路径（边缘 HIT 不查库，头为 0）。
+     仅暴露语句数与行数量级，不下发任何数据内容。 */
+  if (stats.d1Queries > 0) c.res.headers.set('X-Db-Queries', String(stats.d1Queries));
+  if (stats.rowsReadEstimate > 0) c.res.headers.set('X-Db-Rows', String(stats.rowsReadEstimate));
   if (stats.d1Queries > 40) c.res.headers.set('X-Db-Queries-Warn', String(stats.d1Queries));
 });
 
