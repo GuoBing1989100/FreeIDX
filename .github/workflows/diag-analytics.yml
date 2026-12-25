@@ -23,5 +23,7 @@ jobs:
           [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "::error::缺少 Secret CLOUDFLARE_API_TOKEN"; exit 1; }
           [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || { echo "::error::缺少 Secret CLOUDFLARE_ACCOUNT_ID"; exit 1; }
 
+      - uses: actions/checkout@v4
+
       - name: 拉取 Analytics（最近 24h）
         run: node .github/workflows/diag-analytics.mjs
