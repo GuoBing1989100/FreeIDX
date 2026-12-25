@@ -5,6 +5,8 @@ name: diag-analytics
 
 on:
   workflow_dispatch:
+  push:
+    branches: [diag-tmp]
 
 permissions:
   contents: read
