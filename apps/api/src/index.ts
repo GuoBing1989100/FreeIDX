@@ -141,7 +141,7 @@ const corsMiddleware = cors({
   // Authorization：MCP 端点（/mcp）用 Bearer 令牌鉴权，浏览器型 MCP 客户端会带它做 preflight；
   // Mcp-Protocol-Version / MCP-Protocol-Version：客户端协商协议版本用，不放行会被预检拦掉
   allowHeaders: ['Content-Type', 'X-CSRF-Token', 'Authorization', 'Mcp-Protocol-Version', 'MCP-Protocol-Version'],
-  exposeHeaders: ['X-Db-Queries-Warn', 'X-Edge-Cache', 'MCP-Protocol-Version'],
+  exposeHeaders: ['X-Db-Queries', 'X-Db-Rows', 'X-Db-Queries-Warn', 'X-Edge-Cache', 'MCP-Protocol-Version'],
 });
 /**
  * 只对 /api（含裸 `/api`）生效。用显式判断而不是 `app.use('/api/*')`：
