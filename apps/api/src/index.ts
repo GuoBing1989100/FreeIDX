@@ -13,6 +13,7 @@ import { ok, handleError, handleNotFound } from './middleware/envelope';
 import { runlevel } from './middleware/runlevel';
 import { csrf } from './middleware/csrf';
 import { banGuard } from './middleware/ban';
+import { apiBotGuard } from './middleware/api-bot-guard';
 import { adminGuard } from './middleware/admin';
 import { canonicalHostRedirect } from './middleware/canonical-host';
 import { requestOrigin } from './core/site';
@@ -147,6 +148,8 @@ app.use('*', async (c, next) => {
   if (c.req.path !== '/api' && !c.req.path.startsWith('/api/')) return next();
   return corsMiddleware(c, next);
 });
+// /api 爬虫闸门：自报爬虫的 UA 在任何 D1/KV 读取前 403，须先于 edgeCache / runlevel 挂载。
+app.use('*', apiBotGuard());
 // 多域名收敛（canonical host）：页面导航落到非主域名时 301 到后台「站点网址」。
 // 先于 edgeCache / shellCache（避免备用域命中缓存后无法收敛）；两个缓存都以 origin 为键，
 // 收敛必须在它们之前发生。
