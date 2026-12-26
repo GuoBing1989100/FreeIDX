@@ -37,34 +37,35 @@ import { classifyUserAgent, type UaClass } from '../crawler';
 type Bucket = typeof caches.default;
 
 /**
- * 匿名只读接口 → 边缘 TTL（§7 口径：列表 60s，详情 120s）。
+ * 匿名只读接口 → 边缘 TTL。
  *
- * 首屏三类接口（bootstrap / 列表 / 详情）的 TTL 从 30/30/60 提到 30/60/120：Cache API 副本按机柜
- * 独立存放，低频站点在 30s 窗口内往往等不到第二个请求，写的副本还没被读到就过期了。60s 的内容陈旧
- * 对论坛列表可接受（发帖后作者本人刷新会看到旧列表，属既有取舍），换来的是命中率与 TTL 近似线性增长。
+ * 降读口径：Cache API 副本按机柜独立存放，低频站点短 TTL 常常等不到第二个请求就过期，写的副本
+ * 还没被读到就作废，回源次数压不下来。这里把公开只读接口的陈旧窗口放宽到 3–5 分钟：
+ * 列表有代际号（bumpListEpoch）写后换键兜底新鲜度；详情/聚合无代际，陈旧窗口内游客看到旧内容
+ * 属既有取舍（作者/版主登录轨不吃缓存，看到的是实时数据）。
  */
 /** 匿名只读 API 的缓存白名单与 TTL（导出供测试断言「哪些接口必须被缓存、正则不互相抢占」） */
 export const API_TTL: ReadonlyArray<readonly [RegExp, number]> = [
   [/^\/api\/bootstrap$/, 120],
-  [/^\/api\/threads$/, 60],
-  [/^\/api\/forums\/\d+\/threads$/, 60],
+  [/^\/api\/threads$/, 180],
+  [/^\/api\/forums\/\d+\/threads$/, 180],
   /* 版块简介多语言：发现页按需拉取（bootstrap 已不再背这 15KB gzip）。站点结构低频变更，300s 足够 */
   [/^\/api\/forums\/briefs$/, 300],
-  [/^\/api\/users\/\d+\/(?:threads|posts)$/, 30],
-  [/^\/api\/threads\/\d+$/, 120],
-  [/^\/api\/users\/\d+$/, 60],
+  [/^\/api\/users\/\d+\/(?:threads|posts)$/, 120],
+  [/^\/api\/threads\/\d+$/, 300],
+  [/^\/api\/users\/\d+$/, 120],
   /* 右栏/聚合类匿名只读端点：游客每次 PV 都会真打 Worker + D1，扩容前完全没吃到边缘缓存。
    * 全部以 `$` 锚定，避免 /api/threads/\d+ 与 /api/threads/hot-favorites、/:tid/hot-posts 互相抢占；
    * 付费/写侧（/api/threads/:tid/paylist、/api/orders、/api/my/*）必须仍然不在列。 */
-  [/^\/api\/online$/, 30],
-  [/^\/api\/posts\/latest$/, 30],
+  [/^\/api\/online$/, 120],
+  [/^\/api\/posts\/latest$/, 120],
   [/^\/api\/rank\/users$/, 600],
   [/^\/api\/rank\/threads$/, 3600],
   [/^\/api\/rank\/forum$/, 300],
   [/^\/api\/rank\/list$/, 300],
   [/^\/api\/threads\/hot-favorites$/, 300],
-  [/^\/api\/threads\/\d+\/hot-posts$/, 60],
-  [/^\/api\/insert-codes$/, 60],
+  [/^\/api\/threads\/\d+\/hot-posts$/, 180],
+  [/^\/api\/insert-codes$/, 300],
   [/^\/api\/quick-reply-message$/, 300],
   /* 价格/通道是资金相关的高变更数据：后台改价、下架计划、停用通道后无法全网络主动 purge，
    * 600s 边缘副本会让游客按旧价下单（placeOrder 实时读库按新价扣款）或落到已停用通道。
@@ -73,15 +74,15 @@ export const API_TTL: ReadonlyArray<readonly [RegExp, number]> = [
   [/^\/api\/payment-providers$/, 30],
   [/^\/api\/checkin$/, 30],
   /* 抽奖大奖公示榜：全站同值（中奖人公开资料 + 奖品金额），无按访问者定制字段，60s 陈旧可接受 */
-  [/^\/api\/lottery\/big-wins$/, 60],
-  /* 相关帖子（related 插件）：游客可判定（仅 ok=1 + 可读版块），与 hot-posts 同档 60s；
-   * 插件启停/配置变更最多 60s 内跟上，与详情页 60s 副本同一陈旧窗口。 */
-  [/^\/api\/related-threads$/, 60],
+  [/^\/api\/lottery\/big-wins$/, 180],
+  /* 相关帖子（related 插件）：游客可判定（仅 ok=1 + 可读版块），与 hot-posts 同档 180s；
+   * 插件启停/配置变更最多 180s 内跟上，与详情页 300s 副本同一陈旧窗口。 */
+  [/^\/api\/related-threads$/, 180],
   /* 公告 / 悬赏公开配置 / 启用主题 id：全站同值、无访问者定制字段、无版块可读性过滤，300/300/30s 陈旧可接受。
      三者登录与游客响应逐字节一致，故同时纳入 PUBLIC_READONLY，登录轨也能命中边缘副本。 */
   [/^\/api\/announcements$/, 300],
   [/^\/api\/bounty\/config$/, 300],
-  [/^\/api\/theme\/active$/, 30],
+  [/^\/api\/theme\/active$/, 300],
 ];
 
 /** 爬虫预渲染 HTML 的 TTL（与 §16.1 R2 产物同步，1h） */
@@ -358,14 +359,14 @@ function isFileCacheEligible(req: { headers: Headers }): boolean {
  *  - 只有首屏三类接口 + 版块简介开 SWR，长尾聚合接口不参与（写放大没有必要）。
  *
  * 代价（必须接受再开）：连续无人访问的静默期之后，第一个访客可能拿到「上一份全量 MISS 时的内容」，
- * 最坏陈旧 = fresh TTL + 本窗口（首屏 90s / 列表 180s / 详情 240s）。
+ * 最坏陈旧 = fresh TTL + 本窗口（首屏 240s / 列表 360s / 详情 480s）。
  * 登录用户不吃缓存（响应含 me/点赞态），作者与版主看到的始终是实时数据；游客侧与既有 TTL 语义同类。
  */
 export const SWR_STALE: ReadonlyArray<readonly [RegExp, number]> = [
   [/^\/api\/bootstrap$/, 120],
-  [/^\/api\/threads$/, 120],
-  [/^\/api\/forums\/\d+\/threads$/, 120],
-  [/^\/api\/threads\/\d+$/, 120],
+  [/^\/api\/threads$/, 180],
+  [/^\/api\/forums\/\d+\/threads$/, 180],
+  [/^\/api\/threads\/\d+$/, 180],
   [/^\/api\/forums\/briefs$/, 120],
 ];
 
