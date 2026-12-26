@@ -25,7 +25,7 @@ import { loadSetting } from './core/loaders';
 import { loadExtConfig } from './core/ext-store';
 import { loadPreloadMap, shellPreloadTags } from './core/preload-map';
 import { listPreloadScript, threadPreloadScript } from './core/shell-preload';
-import { loadThemeId } from './core/theme';
+import { loadThemeId, DEFAULT_THEME_ID } from './core/theme';
 import { escAttr, iconLinkTags } from './core/fmt';
 import { acceptLangOf, createApiT, t0, type ApiT } from './core/i18n';
 import { threadRoutes } from './modules/thread/routes';
@@ -578,7 +578,8 @@ app.notFound(async (c) => {
   if (!res.ok || !res.headers.get('content-type')?.includes('text/html')) return handleNotFound(c);
   /* 三份站点级配置互相独立：并行取，避免壳页串行多付 RTT（都是三层缓存，命中时近乎零成本） */
   const [themeId, setting, lightCfg] = await Promise.all([
-    loadThemeId(c.get('cache'), c.get('db')),
+    // 与 setting / lightCfg 一致：读取失败回落默认主题，避免单条查询瞬时 reject 把整页壳顶成 1101
+    loadThemeId(c.get('cache'), c.get('db')).catch(() => DEFAULT_THEME_ID),
     // 站点语言：非法/读取失败回落 DEFAULT_LOCALE（与改版前「无注入」时的行为一致）
     loadSetting(c.get('cache'), c.get('db')).catch(() => null),
     /* 正文字体档位来自扩展配置 ext:light:config（不是 setting 本身）：只有选 1（HarmonyOS）才预载字体分片 */
