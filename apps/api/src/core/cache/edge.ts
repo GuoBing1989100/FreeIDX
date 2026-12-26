@@ -61,10 +61,13 @@ export const API_TTL: ReadonlyArray<readonly [RegExp, number]> = [
   [/^\/api\/posts\/latest$/, 120],
   [/^\/api\/rank\/users$/, 600],
   [/^\/api\/rank\/threads$/, 3600],
-  [/^\/api\/rank\/forum$/, 300],
-  [/^\/api\/rank\/list$/, 300],
+  /* 版块热门 / 全站排行：后台低频变更、全站同值无访问者定制，陈旧窗口放宽到 600s 提高冷机柜命中 */
+  [/^\/api\/rank\/forum$/, 600],
+  [/^\/api\/rank\/list$/, 600],
   [/^\/api\/threads\/hot-favorites$/, 300],
   [/^\/api\/threads\/\d+\/hot-posts$/, 180],
+  /* 收藏者列表：过 allowread + 审核可见性校验后，公开主题的收藏者对所有可读访客一致，响应体不含本人标记 */
+  [/^\/api\/threads\/\d+\/favoriters$/, 180],
   [/^\/api\/insert-codes$/, 300],
   [/^\/api\/quick-reply-message$/, 300],
   /* 价格/通道是资金相关的高变更数据：后台改价、下架计划、停用通道后无法全网络主动 purge，
@@ -80,9 +83,10 @@ export const API_TTL: ReadonlyArray<readonly [RegExp, number]> = [
   [/^\/api\/related-threads$/, 180],
   /* 公告 / 悬赏公开配置 / 启用主题 id：全站同值、无访问者定制字段、无版块可读性过滤，300/300/30s 陈旧可接受。
      三者登录与游客响应逐字节一致，故同时纳入 PUBLIC_READONLY，登录轨也能命中边缘副本。 */
-  [/^\/api\/announcements$/, 300],
-  [/^\/api\/bounty\/config$/, 300],
-  [/^\/api\/theme\/active$/, 300],
+  /* 公告 / 悬赏公开配置 / 启用主题 id：全站同值、无访问者定制字段，后台低频变更，600s 陈旧窗口可接受 */
+  [/^\/api\/announcements$/, 600],
+  [/^\/api\/bounty\/config$/, 600],
+  [/^\/api\/theme\/active$/, 600],
 ];
 
 /** 爬虫预渲染 HTML 的 TTL（与 §16.1 R2 产物同步，1h） */
@@ -305,6 +309,7 @@ const PUBLIC_READONLY: ReadonlyArray<RegExp> = [
   /^\/api\/announcements$/,
   /^\/api\/bounty\/config$/,
   /^\/api\/theme\/active$/,
+  /^\/api\/threads\/\d+\/favoriters$/,
 ];
 
 /**

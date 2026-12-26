@@ -304,10 +304,11 @@ describe('边缘缓存：游客只读接口', () => {
       ['/api/posts/latest', 120],
       ['/api/rank/users', 600],
       ['/api/rank/threads', 3600],
-      ['/api/rank/forum', 300],
-      ['/api/rank/list', 300],
+      ['/api/rank/forum', 600],
+      ['/api/rank/list', 600],
       ['/api/threads/hot-favorites', 300],
       ['/api/threads/7/hot-posts', 180],
+      ['/api/threads/72/favoriters', 180],
       ['/api/insert-codes', 300],
       ['/api/quick-reply-message', 300],
       // 价格/通道后台可变且无全网络 purge：TTL 压到 30s，避免旧价展示与已停用通道
@@ -774,7 +775,7 @@ describe('扫描路径软 404 排除（isScanPath / isShellPath）', () => {
   });
 
   it('新增纯公开端点（公告/悬赏配置/主题 id）命中 TTL 且登录轨也参与缓存', () => {
-    const publicPaths = ['/api/announcements', '/api/bounty/config', '/api/theme/active'];
+    const publicPaths = ['/api/announcements', '/api/bounty/config', '/api/theme/active', '/api/threads/72/favoriters'];
     for (const p of publicPaths) {
       const ttl = API_TTL.find(([re]) => re.test(p))?.[1];
       expect(ttl).toBeGreaterThan(0);
