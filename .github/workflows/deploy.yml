@@ -120,12 +120,19 @@ jobs:
       # 于是「新代码 + 旧 schema」上线：缺 0023 lang / 0025 ban_* / 0027 name_i18n 等列时，
       # bootstrap、帖子列表、登录全都会抛 SQL 错误（前台表现为全站 Server error）。
       # 手动触发时仍可用 apply_migrations=false 显式跳过（回滚/排查场景）。
+      #
+      # 健壮性：apply 撞 D1 免费层限额（code 7500）或临时故障时**只告警、不阻断代码发布**——
+      # 限额耗尽是临时性的，不该让后续「构建前端 / wrangler deploy」一起中断（曾导致补丁一直上不去）。
+      # 迁移幂等，限额恢复后下次 push 或手动重跑本步骤即可补齐；本地迁移 dry-run 已在 CI 门禁覆盖，
+      # 真有 pending 迁移的情况极少。
       - name: 应用 D1 迁移
         if: ${{ github.event_name == 'push' || inputs.apply_migrations }}
         working-directory: apps/api
         run: |
           npx wrangler d1 migrations list freeidx --remote || true
-          npx wrangler d1 migrations apply freeidx --remote
+          if ! npx wrangler d1 migrations apply freeidx --remote; then
+            echo "::warning::D1 迁移 apply 未成功（限额耗尽/临时故障），本次继续发布代码；schema 变更待限额恢复后手动或下次 push 补跑"
+          fi
 
       - name: 导入种子数据
         if: ${{ inputs.run_seed }}

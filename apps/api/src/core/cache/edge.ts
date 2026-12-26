@@ -45,7 +45,7 @@ type Bucket = typeof caches.default;
  */
 /** 匿名只读 API 的缓存白名单与 TTL（导出供测试断言「哪些接口必须被缓存、正则不互相抢占」） */
 export const API_TTL: ReadonlyArray<readonly [RegExp, number]> = [
-  [/^\/api\/bootstrap$/, 30],
+  [/^\/api\/bootstrap$/, 120],
   [/^\/api\/threads$/, 60],
   [/^\/api\/forums\/\d+\/threads$/, 60],
   /* 版块简介多语言：发现页按需拉取（bootstrap 已不再背这 15KB gzip）。站点结构低频变更，300s 足够 */
@@ -362,7 +362,7 @@ function isFileCacheEligible(req: { headers: Headers }): boolean {
  * 登录用户不吃缓存（响应含 me/点赞态），作者与版主看到的始终是实时数据；游客侧与既有 TTL 语义同类。
  */
 export const SWR_STALE: ReadonlyArray<readonly [RegExp, number]> = [
-  [/^\/api\/bootstrap$/, 60],
+  [/^\/api\/bootstrap$/, 120],
   [/^\/api\/threads$/, 120],
   [/^\/api\/forums\/\d+\/threads$/, 120],
   [/^\/api\/threads\/\d+$/, 120],

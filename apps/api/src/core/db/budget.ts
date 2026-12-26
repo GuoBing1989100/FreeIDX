@@ -27,7 +27,7 @@ export interface BudgetStats {
   d1Queries: number;
   /** 子请求估算：每次 D1 调用/batch 计 1，KV get 计 1 */
   subrequests: number;
-  /** rows_read 估算 = 全部结果行数之和（D1 不回报真实值，取返回行上界） */
+  /** rows_read 估算：优先 D1 meta.rows_read（真实扫描行），mock/缺 meta 时回退返回结果长度 */
   rowsReadEstimate: number;
   /** 纯计算路径手动打点估算 CPU（哈希/sanitize 等，§8.4） */
   cpuMsEstimate: number;

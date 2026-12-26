@@ -296,6 +296,8 @@ describe('边缘缓存：游客只读接口', () => {
   it('右栏/聚合类只读接口均已纳入边缘缓存，且正则互不抢占', () => {
     const ttlOf = (path: string) => API_TTL.find(([re]) => re.test(path))?.[1];
     const required: Array<[string, number]> = [
+      // 首屏 bootstrap：游客副本 120s，低频站点 30s 窗口等不到第二次访问就过期
+      ['/api/bootstrap', 120],
       // 版块简介多语言：发现页按需拉（bootstrap 不再携带），站点结构低频变更
       ['/api/forums/briefs', 300],
       ['/api/online', 30],

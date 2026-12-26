@@ -5,6 +5,16 @@
 import type { BudgetStats } from './budget';
 import { guardBeforeQuery, newStats } from './budget';
 
+/**
+ * 读取结果的扫描行：优先 D1 回报的 `meta.rows_read`（SQLite 实际扫描行数，与免费层限额同口径），
+ * 取不到（本地 mock / 旧环境 meta 缺字段）时回退返回结果长度，作为上界估算。
+ */
+function rowsReadOf<T>(r: { results?: T[]; meta?: { rows_read?: number } } | null | undefined): number {
+  const metaRows = r?.meta?.rows_read;
+  if (typeof metaRows === 'number' && metaRows >= 0) return metaRows;
+  return r?.results?.length ?? 0;
+}
+
 export class D1b {
   readonly stats: BudgetStats = newStats();
   constructor(private readonly db: D1Database) {}
@@ -19,7 +29,7 @@ export class D1b {
     this.count(1, stmts.length);
     const inner = stmts.map((s) => s.inner());
     const results = (await this.db.batch<T>(inner)) as D1Result<T>[];
-    for (const r of results) this.stats.rowsReadEstimate += r.results?.length ?? 0;
+    for (const r of results) this.stats.rowsReadEstimate += rowsReadOf(r);
     return results;
   }
 
@@ -65,7 +75,7 @@ export class Stmt<T = unknown> {
   async all(): Promise<D1Result<T>> {
     this.host.count(1, 1);
     const r = await this.s.all<T>();
-    this.host.stats.rowsReadEstimate += r.results?.length ?? 0;
+    this.host.stats.rowsReadEstimate += rowsReadOf(r);
     return r;
   }
 
