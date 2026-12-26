@@ -6,12 +6,12 @@ import { createTursoDbWithClient } from '../src/core/db/turso';
  * Turso 后端适配映射：ResultSet.rows → results、rowsAffected → changes、
  * lastInsertRowid → last_row_id，位置参数经 bind 透传。隔离验证，不连真实库。
  */
-function makeClient(rows: unknown[], rowsAffected = 0, lastId?: bigint) {
+function makeClient(rows: unknown[], rowsAffected = 0, lastId?: bigint, columns: string[] = []) {
   const calls: { sql: string; args: unknown[] }[] = [];
   const execute = vi.fn(async (stmt: { sql: string; args?: unknown[] }) => {
     calls.push({ sql: stmt.sql, args: stmt.args ?? [] });
     return {
-      columns: [],
+      columns,
       columnTypes: [],
       rows,
       rowsAffected,
@@ -21,7 +21,7 @@ function makeClient(rows: unknown[], rowsAffected = 0, lastId?: bigint) {
   });
   const batch = vi.fn(async (stmts: { sql: string; args?: unknown[] }[]) =>
     stmts.map((s, i) => ({
-      columns: [],
+      columns,
       columnTypes: [],
       rows: [rows[i] ?? {}],
       rowsAffected,
@@ -56,6 +56,20 @@ describe('Turso 后端适配', () => {
     const r = await db.prepare('INSERT INTO u (name) VALUES (?)').bind('x').run();
     expect(r.meta.changes).toBe(1);
     expect(r.meta.last_row_id).toBe(42);
+  });
+
+  it('位置数组行按 columns 还原为命名对象行，且克隆为可变对象', async () => {
+    const c = makeClient([[1, '综合交流', 0], [2, '技术共享', 1]], 0, undefined, ['fid', 'name', 'accesson']);
+    const db = dbOf(c);
+    const all = await db.prepare('SELECT fid,name,accesson FROM bbs_forum').all();
+    expect(all.results).toEqual([
+      { fid: 1, name: '综合交流', accesson: 0 },
+      { fid: 2, name: '技术共享', accesson: 1 },
+    ]);
+    // 克隆出的普通对象可原地改写（对齐 D1 可改行行为）
+    const first = all.results[0] as Record<string, unknown>;
+    first.icon_file = 'forum/1.jpg';
+    expect(first.icon_file).toBe('forum/1.jpg');
   });
 
   it('batch 逐条映射为 results，计数合并为一次子请求', async () => {

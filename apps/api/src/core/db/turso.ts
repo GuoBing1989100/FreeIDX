@@ -22,6 +22,36 @@ interface TursoStatement {
   args: InValue[];
 }
 
+/**
+ * libSQL 返回的行是只读（冻结）对象；业务层存在原地改写行属性的老逻辑（如 loaders
+ * 归一化 icon_file / icon_time），直接赋值会抛 TypeError。这里把每行浅拷贝成普通可变对象，
+ * 与 D1 后端返回的可改行行为对齐（仅拷贝一层，嵌套引用保持原样，业务不深改）。
+ */
+function cloneRow<T>(row: T): T {
+  if (row == null || typeof row !== 'object') return row;
+  return { ...(row as Record<string, unknown>) } as T;
+}
+
+/**
+ * serverless compat 客户端的 `rows` 是按 `columns` 顺序排布的位置数组（D1 / 裸 libSQL
+ * 返回的是命名对象行）。这里按列名还原成对象行，业务层才能用 `f.fid` 这类列名取值；
+ * 已是对象行或 columns 缺失时原样返回，兼容不同驱动形态。
+ */
+function rowToObject(row: unknown, columns?: string[]): Record<string, unknown> | unknown {
+  if (row == null || typeof row !== 'object' || !Array.isArray(row)) return row;
+  if (!columns || !columns.length) return row;
+  const obj: Record<string, unknown> = {};
+  columns.forEach((name, i) => {
+    obj[name] = (row as unknown[])[i];
+  });
+  return obj;
+}
+
+/** 把一个 ResultSet 的位置数组行统一映射成对象行（含可变浅拷贝）。 */
+function mapRows<T>(r: { rows: unknown[]; columns?: string[] }): T[] {
+  return r.rows.map((row) => cloneRow(rowToObject(row, r.columns)) as T);
+}
+
 class TursoStmt implements StmtLike {
   constructor(
     private readonly client: Client,
@@ -41,20 +71,21 @@ class TursoStmt implements StmtLike {
 
   async first<C = unknown>(): Promise<C | null> {
     const r = await this.client.execute(this.statement);
-    return (r.rows[0] ?? null) as C | null;
+    const rows = mapRows<unknown>(r);
+    return (rows[0] ?? null) as C;
   }
 
   async all<T = unknown>(): Promise<StmtResult<T>> {
     const r = await this.client.execute(this.statement);
     return {
-      results: r.rows as T[],
+      results: mapRows<T>(r),
       meta: { changes: r.rowsAffected, rows_read: r.rows.length },
     };
   }
 
   async raw<T = unknown>(): Promise<T[]> {
     const r = await this.client.execute(this.statement);
-    return r.rows as T[];
+    return mapRows<T>(r);
   }
 
   async run(): Promise<{ meta: { changes: number; last_row_id?: number } }> {
@@ -78,7 +109,7 @@ export function createTursoDbWithClient(c: Client): DbLike {
     async batch(stmts: StmtLike[]): Promise<StmtResult<unknown>[]> {
       const res = await c.batch((stmts as TursoStmt[]).map((s) => s.toStatement()));
       return res.map((r) => ({
-        results: r.rows,
+        results: mapRows<unknown>(r),
         meta: { changes: r.rowsAffected, rows_read: r.rows.length },
       }));
     },

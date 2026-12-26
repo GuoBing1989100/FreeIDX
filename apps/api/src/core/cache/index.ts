@@ -80,6 +80,19 @@ export function l0Clear(): void {
   l0.clear();
 }
 
+/**
+ * 缓存值解析：脏行/缺失/非 JSON 一律按 miss 处理（不把脏缓存升级成 500）。
+ * 跨后端兼容：D1/libSQL 个别行缺列时 v 可能读出 undefined，这里同样兜底为 miss。
+ */
+function safeParse<T>(raw: unknown): T | null {
+  if (raw == null || typeof raw !== 'string') return null;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
 export class Cache {
   /** KV 写调用计数（测试断言高变更键 0 次 KV 写） */
   kvWrites = 0;
@@ -106,14 +119,20 @@ export class Cache {
 
     if (policy.layers.includes('L0')) {
       const hit = l0.get(key);
-      if (hit && hit.exp > now) return JSON.parse(hit.v) as T;
-      if (hit) l0.delete(key);
+      if (hit && hit.exp > now) {
+        const parsed = safeParse<T>(hit.v);
+        if (parsed !== null) return parsed;
+        l0.delete(key);
+      }
     }
     if (policy.layers.includes('L1')) {
       const v = await this.kvGet(`fi:${key}`);
       if (v != null) {
-        l0.set(key, { v, exp: now + L0_MAX_TTL }); // L1 命中也回填 L0 短存（上限 30s）
-        return JSON.parse(v) as T;
+        const parsed = safeParse<T>(v);
+        if (parsed !== null) {
+          l0.set(key, { v, exp: now + L0_MAX_TTL }); // L1 命中也回填 L0 短存（上限 30s）
+          return parsed;
+        }
       }
     }
     if (policy.layers.includes('L2')) {
@@ -122,8 +141,11 @@ export class Cache {
         .bind(key, now)
         .first<{ v: string }>();
       if (row) {
-        l0.set(key, { v: row.v, exp: now + Math.min(policy.ttl, L0_MAX_TTL) });
-        return JSON.parse(row.v) as T;
+        const parsed = safeParse<T>(row.v);
+        if (parsed !== null) {
+          l0.set(key, { v: row.v, exp: now + Math.min(policy.ttl, L0_MAX_TTL) });
+          return parsed;
+        }
       }
     }
     return null;
