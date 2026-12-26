@@ -6,7 +6,7 @@
  * online_hold_time 无独立 setting 字段 → 读 kv setting，缺省 300s（与 runtime 面板在线窗口一致）。
  */
 import type { Env } from '../types/env';
-import { D1b } from './db';
+import { D1b, createDb } from './db';
 import type { Stmt } from './db';
 import { Cache } from './cache';
 import { CRON_5MIN, CRON_DAILY, CRON_HOURLY } from './cron-schedule';
@@ -312,7 +312,7 @@ export async function handleScheduled(
   env: Env,
   ctx: ExecutionContext,
 ): Promise<void> {
-  const db = D1b.of(env.DB);
+  const db = createDb(env);
   const cache = new Cache(env, db);
   const deps: CronDeps = { db, cache, files: env.FILES as unknown as CronDeps['files'], now: Math.floor(Date.now() / 1000), env };
   const waitUntil = (p: Promise<unknown>): void => ctx.waitUntil(p);

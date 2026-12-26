@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@freeidx/shared": "workspace:*",
+    "@tursodatabase/serverless": "^1.4.1",
     "hono": "^4.13.27"
   },
   "devDependencies": {

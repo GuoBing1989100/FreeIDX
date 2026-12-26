@@ -41,6 +41,9 @@ importers:
       '@freeidx/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@tursodatabase/serverless':
+        specifier: ^1.4.1
+        version: 1.4.1
       hono:
         specifier: ^4.13.27
         version: 4.13.27
@@ -1322,6 +1325,9 @@ packages:
     resolution: {integrity: sha512-88Xv2f7SLGVJ68lRRx8o375dKmnZYNdDtvlKcPA0kZpcF93eAQd8l96BKQ0/AMHG0bMJA0Z5QqoqtetxzNsC+g==}
     cpu: [arm64]
     os: [win32]
+
+  '@tursodatabase/serverless@1.4.1':
+    resolution: {integrity: sha512-kcbGx0zb0Js4WnIrIF4AlsK3gzryRdTyUQev/9UbxtcH/iyk7u0Rk+l7dWdPC/5Ymu1WlbSyn4oUb02eNbn6Mw==}
 
   '@types/babel__core@7.20.5':
     resolution: {integrity: sha512-qoQprZvz5wQFJwMDqeseRXWv3rqMvhgpbXFfVyWhbx9X47POIA6i/+dXefEmZKoAgOaTdaIgNSMqMIU61yRyzA==}
@@ -3447,6 +3453,8 @@ snapshots:
 
   '@turbo/windows-arm64@2.11.7':
     optional: true
+
+  '@tursodatabase/serverless@1.4.1': {}
 
   '@types/babel__core@7.20.5':
     dependencies:

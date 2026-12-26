@@ -6,7 +6,7 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { AVAILABLE_LOCALES, DEFAULT_LOCALE, localizedSetting, siteDescriptionOf, siteTitleOf } from '@freeidx/shared';
 import type { Env } from './types/env';
-import { D1b } from './core/db';
+import { D1b, createDb } from './core/db';
 import { Cache } from './core/cache';
 import { edgeCache, isCacheEligible, isScanPath, setSwrDispatcher, shellCache } from './core/cache/edge';
 import { ok, handleError, handleNotFound } from './middleware/envelope';
@@ -82,7 +82,7 @@ const app = new Hono<AppEnv>();
 
 // per-request D1 封装挂载（查询计数器随请求生命周期，§7 预算守卫）
 app.use('*', async (c, next) => {
-  c.set('db', D1b.of(c.env.DB));
+  c.set('db', createDb(c.env));
   c.set('cache', new Cache(c.env, c.get('db')));
   await next();
   const stats = c.get('db').stats;

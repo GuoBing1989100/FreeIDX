@@ -1,5 +1,11 @@
 export interface Env {
   DB: D1Database;
+  /**
+   * Turso（libSQL）远程库凭证（Workers secret）。两者都配置时优先走 Turso；
+   * 缺省回退 D1 绑定，便于本地开发与灰度回退。
+   */
+  TURSO_URL?: string;
+  TURSO_AUTH_TOKEN?: string;
   CACHE: KVNamespace;
   FILES: R2Bucket;
   /** 合并部署：前端 SPA 产物（wrangler.toml [assets] binding） */
