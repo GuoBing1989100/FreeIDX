@@ -10,11 +10,15 @@
 import { createClient, type Client, type InValue } from '@tursodatabase/serverless/compat';
 import type { DbLike, StmtLike, StmtResult } from './backend';
 
-let cached: Client | null = null;
-
+/**
+ * 不跨请求复用 client：compat 内部的 AsyncLock 把排队请求的 resolve 留在队列里，
+ * 单例共享、并发多请求时会在 release 时跨请求上下文触发 continuation，workerd
+ * 判定「跨请求 Promise 解析」并取消该请求（1101 / hung）。每请求新建一个 client，
+ * 其内部锁不与其他请求交错，规避该兼容层竞态。serverless 驱动纯 fetch、无长连接，
+ * 每请求新建没有连接复用成本。
+ */
 function client(url: string, authToken: string): Client {
-  if (!cached) cached = createClient({ url, authToken });
-  return cached;
+  return createClient({ url, authToken });
 }
 
 interface TursoStatement {
