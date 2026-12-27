@@ -56,14 +56,14 @@ export function listPreloadScript(): string {
     `if(location.pathname==="/"||m){` +
     `var pg=Math.floor(Number(m?m[1]:1));if(!Number.isFinite(pg)||!(pg>=1))pg=1;` +
     `href="/api/threads?page="+pg+(u.get("digest")==="1"?"&digest=1":"")+` +
-    `"&orderby="+(u.get("orderby")==="lastpid"?"lastpid":"tid")+` +
+    `"&orderby="+(u.get("orderby")==="tid"?"tid":"lastpid")+` +
     `(cl?"&lang="+encodeURIComponent(cl):"")` +
     `}else{var f=/^\\/forum\\/(\\d+)\\/?$/.exec(location.pathname);` +
     `if(f){var fid=+f[1];if(fid>0&&Number.isSafeInteger(fid)){` +
     `var pg=Math.floor(Number(u.get("page")));if(!Number.isFinite(pg)||!(pg>=1))pg=1;` +
     `var tag=(u.get("tag")||"").trim();` +
     `href="/api/forums/"+fid+"/threads?page="+pg+(u.get("digest")==="1"?"&digest=1":"")+` +
-    `"&orderby="+(u.get("orderby")==="lastpid"?"lastpid":"tid")+` +
+    `"&orderby="+(u.get("orderby")==="tid"?"tid":"lastpid")+` +
     `(tag?"&tag="+encodeURIComponent(tag):"")+(cl?"&lang="+encodeURIComponent(cl):"")}}}` +
     `if(href){var l=document.createElement("link");l.rel="preload";l.as="fetch";` +
     /* 同 threadPreloadScript：`as=fetch` 默认最低优先级，不显式提权就会被 JS/CSS 挤到后面 */
