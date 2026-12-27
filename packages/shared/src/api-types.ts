@@ -412,6 +412,51 @@ export interface ThreadDetail {
   bounty: ThreadBountyView | null;
 }
 
+/**
+ * GET /api/threads/:tid/me：当前访问者在本帖的身份态（登录轨，不进边缘缓存）。
+ *
+ * 与公共详情（ThreadDetail）拆分：公共副本按游客最严口径缓存；本接口只回按 viewer 定制的
+ * 偏好/权限/购买态，前端合并到公共详情上。公开计数、作者资料、正文结构等留在公共副本。
+ */
+export interface ThreadDetailMe {
+  /** 是否已赞本帖（bbs_like） */
+  liked: boolean;
+  /** 是否已收藏本帖（bbs_favorite） */
+  favorited: boolean;
+  /** 付费内容是否可见（作者本人 / 已购 / 管理员豁免 / 无付费载体） */
+  purchased: boolean;
+  /** 回复可见段是否可见（作者本人 / 已在本帖回复过） */
+  hiddenVisible: boolean;
+  /** 是否已在本帖回复过（ok=1 的回帖） */
+  replied: boolean;
+  /** 是否主题作者 */
+  isAuthor: boolean;
+  /** 本帖可操作位（服务端计算，前端不推断） */
+  perms: {
+    allowpost: boolean;
+    allowupdate: boolean;
+    allowdelete: boolean;
+    allowmod: boolean;
+    seeCheck: boolean;
+  };
+  /** 当前访问者已赞的楼层 pid 集合 */
+  likedPids: number[];
+  /** 当前访问者可编辑的楼层 pid 集合 */
+  canEditPids: number[];
+  /** 当前访问者可删除的楼层 pid 集合 */
+  canDeletePids: number[];
+  /** 悬赏权限态（无悬赏为 null）；悬赏金额/状态等公开态留在公共详情副本 */
+  bounty: { canAccept: boolean; canCancel: boolean } | null;
+}
+
+/**
+ * GET /api/threads/:tid/content?page=：解锁后返回本页完整楼层正文。
+ * 服务端重新判定 purchased / hiddenVisible，未解锁时返回脱敏口径；不信赖前端标志。
+ */
+export interface ThreadContentData {
+  list: Array<{ pid: number; messageFmt: string }>;
+}
+
 /** 收藏者：GET /api/threads/:tid/favoriters */
 export interface FavoriterItem {
   uid: number;

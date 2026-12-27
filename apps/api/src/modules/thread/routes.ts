@@ -9,7 +9,7 @@
  */
 import { Hono } from 'hono';
 import type { Context } from 'hono';
-import { Code, PageSize, normalizeContentLang, normForumNameI18n, normNameI18n, type AttachItem, type FavoriterItem, type PostItem, type PostReplyItem, type SearchUserHit, type ThreadListItem, type ThreadDetail } from '@freeidx/shared';
+import { Code, PageSize, normalizeContentLang, normForumNameI18n, normNameI18n, type AttachItem, type FavoriterItem, type PostItem, type PostReplyItem, type SearchUserHit, type ThreadListItem, type ThreadDetail, type ThreadDetailMe, type ThreadContentData } from '@freeidx/shared';
 import { AppError, ok } from '../../middleware/envelope';
 import type { D1b, Stmt } from '../../core/db';
 import type { Cache } from '../../core/cache';
@@ -1174,6 +1174,209 @@ export function threadRoutes(): Hono<ReadEnv> {
     ]);
     const list: FavoriterItem[] = r.results.map((u) => ({ uid: u.uid, username: u.username, avatar: u.avatar }));
     return ok(c, 'ok', { data: { list, total: Number(cnt?.c ?? 0) } });
+  });
+
+  /**
+   * GET /api/threads/:tid/me（#155 拆分）：当前访问者在本帖的身份态。
+   *
+   * 公共详情副本按游客最严口径进边缘缓存；偏好/权限/购买态只在此端点按真实 viewer
+   * 实时计算，登录轨不缓存。判定口径与详情 handler 逐条对齐（版块可读、审核可见、付费墙、
+   * 回复可见、版务权限），避免两处口径漂移造成付费段泄露。
+   */
+  app.get('/api/threads/:tid/me', async (c) => {
+    const t = c.get('t');
+    const { db, cache } = core(c);
+    const tid = intParam(c.req.param('tid'));
+    const [forumlist, grouplist, viewer] = await Promise.all([
+      loadForumlist(cache, db),
+      loadGrouplist(cache, db),
+      loadViewer(cache, db, c),
+    ]);
+    const ctx = makeAccessCtx(viewer, forumlist, grouplist);
+    const thread = await db
+      .prepare<ThreadDetailRow>(`SELECT ${THREAD_DETAIL_COLS} FROM ${T} WHERE tid = ?`)
+      .bind(tid)
+      .first<ThreadDetailRow>();
+    if (!thread) throw new AppError(Code.NOT_FOUND, t('common.threadNotFoundOrDeleted'));
+    const forum = forumlist[thread.fid];
+    if (!forum || !forumAccessUser(ctx, Number(thread.fid), 'allowread'))
+      throw new AppError(Code.NO_PERMISSION, t('common.groupPermDenied'));
+    const seeCheck = hasSeeCheck(grouplist[viewer.gid]);
+    if (!canSeeUnapproved(Number(thread.ok), { seeCheck, isAuthor: Number(thread.uid) === viewer.uid }))
+      throw new AppError(Code.NOT_FOUND, t('common.threadNotFoundOrDeleted'));
+
+    const isAuthor = viewer.uid > 0 && Number(thread.uid) === viewer.uid;
+    const postOkCond = seeCheck ? ' AND ok <> -2' : ' AND (ok = 1 OR (uid = ? AND ok <> -2))';
+    const postOkParams = seeCheck ? [] : [viewer.uid];
+    const postsR = await db
+      .prepare<PostRow>(`SELECT pid,uid,isfirst,ok,message_fmt FROM ${P} WHERE tid = ?${postOkCond}`)
+      .bind(tid, ...postOkParams)
+      .all();
+    const posts = postsR.results.filter((p) =>
+      canSeeUnapproved(Number(p.ok), { seeCheck, isAuthor: Number(p.uid) === viewer.uid }),
+    );
+    const pids = posts.map((p) => Number(p.pid));
+    const firstPost = posts.find((p) => p.isfirst === 1);
+
+    /* 付费载体判定（与详情 needsPurchase 同口径：正文 [ttPay] 段，或主题内任意附件） */
+    const payBlock = firstPost ? hasPayBlock(String(firstPost.message_fmt ?? '')) : false;
+    const attachRows = pids.length
+      ? await db
+          .prepare<{ pid: number }>(`SELECT pid FROM bbs_attach WHERE pid IN (${pids.map(() => '?').join(',')})`)
+          .bind(...pids)
+          .all()
+      : { results: [] as Array<{ pid: number }> };
+    const attachByPid = new Map<number, number>();
+    for (const a of attachRows.results as Array<{ pid: number }>) {
+      const k = Number(a.pid);
+      attachByPid.set(k, (attachByPid.get(k) ?? 0) + 1);
+    }
+    const threadFiles = Number((thread as unknown as { files?: number }).files ?? 0);
+    const threadImages = Number((thread as unknown as { images?: number }).images ?? 0);
+    const attachCount = Math.max(
+      firstPost ? (attachByPid.get(Number(firstPost.pid)) ?? 0) : 0,
+      threadFiles + threadImages,
+    );
+    const needPaid = needsPurchase({ contentBuy: thread.content_buy, hasPayBlock: payBlock, attachCount });
+
+    /* 个人态查询：游客（uid=0）不查个人行，各偏好位默认 false */
+    let liked = false;
+    let favorited = false;
+    let replied = false;
+    let purchased = true;
+    const likedPids = new Set<number>();
+    if (viewer.uid > 0) {
+      const [likeRow, favRow, repliedRow, paidRow, mineLikes] = await Promise.all([
+        db.prepare('SELECT 1 AS x FROM bbs_like WHERE uid = ? AND tid = ?').bind(viewer.uid, tid).first<{ x: number } | null>(),
+        db.prepare('SELECT 1 AS x FROM bbs_favorite WHERE uid = ? AND tid = ?').bind(viewer.uid, tid).first<{ x: number } | null>(),
+        db.prepare(`SELECT 1 AS x FROM ${P} WHERE tid = ? AND uid = ? AND ok = 1 LIMIT 1`).bind(tid, viewer.uid).first<{ x: number } | null>(),
+        needPaid
+          ? db.prepare('SELECT 1 AS x FROM bbs_paylist WHERE tid = ? AND uid = ? AND type = 1').bind(tid, viewer.uid).first<{ x: number } | null>()
+          : Promise.resolve(null),
+        pids.length
+          ? db
+              .prepare(`SELECT pid FROM bbs_post_like WHERE uid = ? AND pid IN (${pids.map(() => '?').join(',')})`)
+              .bind(viewer.uid, ...pids)
+              .all()
+          : Promise.resolve({ results: [] as Array<{ pid: number }> }),
+      ]);
+      liked = !!likeRow;
+      favorited = !!favRow;
+      replied = !!repliedRow;
+      if (needPaid) purchased = viewer.gid === 1 || viewer.gid === 2 || !!paidRow || isAuthor;
+      for (const r of mineLikes.results as Array<{ pid: number }>) likedPids.add(Number(r.pid));
+    }
+
+    const hiddenVisible = viewer.uid > 0 && (isAuthor || replied);
+    const bounty = await loadBountyView(db, cache, tid, viewer, ctx, forum, Math.floor(Date.now() / 1000));
+
+    const me: ThreadDetailMe = {
+      liked,
+      favorited,
+      purchased,
+      hiddenVisible,
+      replied,
+      isAuthor,
+      perms: {
+        allowpost:
+          forumAccessUser(ctx, Number(thread.fid), 'allowpost') &&
+          (!Number(thread.closed) || forumAccessMod(ctx, Number(thread.fid), 'allowtop')),
+        allowupdate: canUpdatePost(ctx, Number(thread.fid), Number(thread.uid)),
+        allowdelete: canDeletePost(ctx, Number(thread.fid), Number(thread.uid)),
+        allowmod: forumAccessMod(ctx, Number(thread.fid), 'allowtop'),
+        seeCheck,
+      },
+      likedPids: [...likedPids],
+      canEditPids: posts.filter((p) => canUpdatePost(ctx, Number(thread.fid), Number(p.uid))).map((p) => Number(p.pid)),
+      canDeletePids: posts.filter((p) => canDeletePost(ctx, Number(thread.fid), Number(p.uid))).map((p) => Number(p.pid)),
+      bounty: bounty ? { canAccept: bounty.canAccept, canCancel: bounty.canCancel } : null,
+    };
+    return ok(c, 'ok', { data: me });
+  });
+
+  /**
+   * GET /api/threads/:tid/content?page=（#155 拆分）：解锁后返回本页完整楼层正文。
+   *
+   * 服务端独立重判购买态 / 回复可见，不信赖前端标志；未解锁直接拒绝，绝不下发付费段。
+   * 付费墙口径与详情、附件下载闸门一致（paid.ts 的 needsPurchase + 作者/管理员/超版豁免）。
+   */
+  app.get('/api/threads/:tid/content', async (c) => {
+    const t = c.get('t');
+    const { db, cache } = core(c);
+    const tid = intParam(c.req.param('tid'));
+    const page = Math.max(1, intParam(c.req.query('page'), 1));
+    const [forumlist, grouplist, viewer] = await Promise.all([
+      loadForumlist(cache, db),
+      loadGrouplist(cache, db),
+      loadViewer(cache, db, c),
+    ]);
+    const ctx = makeAccessCtx(viewer, forumlist, grouplist);
+    const thread = await db
+      .prepare<ThreadDetailRow>(`SELECT ${THREAD_DETAIL_COLS} FROM ${T} WHERE tid = ?`)
+      .bind(tid)
+      .first<ThreadDetailRow>();
+    if (!thread) throw new AppError(Code.NOT_FOUND, t('common.threadNotFoundOrDeleted'));
+    const forum = forumlist[thread.fid];
+    if (!forum || !forumAccessUser(ctx, Number(thread.fid), 'allowread'))
+      throw new AppError(Code.NO_PERMISSION, t('common.groupPermDenied'));
+    const seeCheck = hasSeeCheck(grouplist[viewer.gid]);
+    if (!canSeeUnapproved(Number(thread.ok), { seeCheck, isAuthor: Number(thread.uid) === viewer.uid }))
+      throw new AppError(Code.NOT_FOUND, t('common.threadNotFoundOrDeleted'));
+
+    const isAuthor = viewer.uid > 0 && Number(thread.uid) === viewer.uid;
+    const postOkCond = seeCheck ? ' AND ok <> -2' : ' AND (ok = 1 OR (uid = ? AND ok <> -2))';
+    const postOkParams = seeCheck ? [] : [viewer.uid];
+    const off = shallowOffset(page, PageSize.POST_PAGE);
+    const postsR = await db
+      .prepare<PostRow>(`SELECT pid,uid,isfirst,ok,message_fmt FROM ${P} WHERE tid = ?${postOkCond} ORDER BY pid ASC ${off.sql}`)
+      .bind(tid, ...postOkParams, ...off.params)
+      .all();
+    const posts = postsR.results.filter((p) =>
+      canSeeUnapproved(Number(p.ok), { seeCheck, isAuthor: Number(p.uid) === viewer.uid }),
+    );
+
+    /* 主题级付费载体：首帖正文（本页可能不含首帖 → 按 tid+isfirst 补查）+ 主题累计附件数 */
+    const firstInPage = posts.find((p) => p.isfirst === 1);
+    const firstRow = firstInPage
+      ? firstInPage
+      : await db
+          .prepare<PostRow>(`SELECT message_fmt FROM ${P} WHERE tid = ? AND isfirst = 1`)
+          .bind(tid)
+          .first<PostRow>();
+    const payBlock = hasPayBlock(String(firstRow?.message_fmt ?? ''));
+    const threadFiles = Number((thread as unknown as { files?: number }).files ?? 0);
+    const threadImages = Number((thread as unknown as { images?: number }).images ?? 0);
+    const needPaid = needsPurchase({ contentBuy: thread.content_buy, hasPayBlock: payBlock, attachCount: threadFiles + threadImages });
+
+    /* 独立重判：作者 / 管理员(gid1) / 超版(gid2) 豁免，其余须有 type=1 购买记录 */
+    let replied = false;
+    let purchased = true;
+    if (needPaid) {
+      const staff = isAuthor || viewer.gid === 1 || viewer.gid === 2;
+      if (viewer.uid <= 0) throw new AppError(Code.NOT_LOGIN, t('attach.loginForDownload'));
+      if (!staff) {
+        const paidRow = await db
+          .prepare('SELECT 1 AS x FROM bbs_paylist WHERE tid = ? AND uid = ? AND type = 1')
+          .bind(tid, viewer.uid)
+          .first<{ x: number } | null>();
+        purchased = !!paidRow;
+        if (!purchased) throw new AppError(Code.NO_PERMISSION, t('attach.buyRequired'));
+      }
+    }
+    if (viewer.uid > 0) {
+      const repliedRow = await db
+        .prepare(`SELECT 1 AS x FROM ${P} WHERE tid = ? AND uid = ? AND ok = 1 LIMIT 1`)
+        .bind(tid, viewer.uid)
+        .first<{ x: number } | null>();
+      replied = !!repliedRow;
+    }
+    const hiddenVisible = viewer.uid > 0 && (isAuthor || replied);
+
+    const list: ThreadContentData['list'] = posts.map((p) => ({
+      pid: Number(p.pid),
+      messageFmt: applyHideVisibility(String(p.message_fmt ?? ''), hiddenVisible),
+    }));
+    return ok(c, 'ok', { data: { list } satisfies ThreadContentData });
   });
 
   /** POST /api/threads/:tid/like：点赞/取消赞 toggle（登录态，bbs_like 唯一键防重） */

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { app } from '../src/index';
-import { Code } from '@freeidx/shared';
+import { Code, type ThreadContentData } from '@freeidx/shared';
 import { fakeD1Sql, fakeKv, type SqlRule } from './helpers/fake-d1';
 import { l0Clear } from '../src/core/cache';
 
@@ -657,5 +657,169 @@ describe('只读接口集成（T1-4 DoD）', () => {
     const mine = await json(await app.request('/api/users/1/threads', {}, env as never));
     expect(mine.code).toBe(Code.OK);
     expect((mine.data as { list: unknown[] }).list.length).toBeGreaterThanOrEqual(0);
+  });
+
+  describe('GET /api/threads/:tid/me（#155 身份态拆分）', () => {
+    it('游客：偏好位默认 false、免费帖 purchased=true、个人集合为空，不查个人行', async () => {
+      const rules = baseRules();
+      const { env, calls } = envFor(rules);
+      const body = await json(await app.request('/api/threads/2/me', {}, env as never));
+      expect(body.code).toBe(Code.OK);
+      const me = body.data as Record<string, unknown>;
+      expect(me.liked).toBe(false);
+      expect(me.favorited).toBe(false);
+      expect(me.purchased).toBe(true); // 免费帖无需购买
+      expect(me.hiddenVisible).toBe(false);
+      expect(me.replied).toBe(false);
+      expect(me.isAuthor).toBe(false);
+      expect(me.likedPids).toEqual([]);
+      expect(me.canEditPids).toEqual([]);
+      expect(me.canDeletePids).toEqual([]);
+      // 游客不产生任何个人态查询
+      expect(calls.some((c) => /bbs_like WHERE uid/.test(c.sql))).toBe(false);
+      expect(calls.some((c) => /bbs_favorite WHERE uid/.test(c.sql))).toBe(false);
+      expect(calls.some((c) => /bbs_paylist WHERE uid/.test(c.sql))).toBe(false);
+    });
+
+    it('登录普通用户未购付费帖：purchased/hiddenVisible=false，付费墙与回复可见均未解锁', async () => {
+      const nowSec = Math.floor(Date.now() / 1000);
+      const rules: SqlRule[] = [
+        { test: /FROM bbs_session WHERE sid/, first: { uid: 2, last_date: nowSec } },
+        {
+          test: /token_version FROM bbs_user WHERE uid = \?/,
+          first: { uid: 2, gid: 0, password: '', salt: '', token_version: 0, avatar: 0, username: 'user2', email: '', ok: 1, ban_scope: 0, ban_until: 0, ban_reason: '' },
+        },
+        { test: /SELECT 1 AS x FROM bbs_like WHERE uid = \? AND tid = \?/, first: null },
+        { test: /SELECT 1 AS x FROM bbs_favorite WHERE uid = \? AND tid = \?/, first: null },
+        { test: /SELECT 1 AS x FROM bbs_post WHERE tid = \? AND uid = \? AND ok = 1 LIMIT 1/, first: null },
+        { test: /FROM bbs_paylist WHERE tid = \? AND uid = \? AND type = 1/, first: null },
+        { test: /SELECT pid FROM bbs_post_like WHERE uid = \?/, rows: [] },
+        { test: /FROM bbs_thread WHERE tid = \?/, first: { ...DETAIL, content_buy: 100, content_buy_type: 1 } },
+        {
+          test: /FROM bbs_post WHERE tid = \?/,
+          rows: [
+            { pid: 1, tid: 2, uid: 1, isfirst: 1, ok: 1, create_date: 1700000001, userip: 16 << 24, images: 0, files: 0, doctype: 0, quotepid: 0, message: '原始首贴', message_fmt: '<p>[ttPay]付费内容[/ttPay]</p>' },
+            { pid: 2, tid: 2, uid: 2, isfirst: 0, ok: 1, create_date: 1700000002, userip: 16 << 24, images: 0, files: 0, doctype: 0, quotepid: 1, message: '原始回复', message_fmt: '<p>回复内容</p>' },
+          ],
+        },
+        ...baseRules(),
+      ];
+      const { env } = envFor(rules);
+      const body = await json(await app.request('/api/threads/2/me', { headers: { cookie: 'sid=sessA' } }, env as never));
+      expect(body.code).toBe(Code.OK);
+      const me = body.data as Record<string, unknown>;
+      expect(me.purchased).toBe(false);
+      expect(me.hiddenVisible).toBe(false);
+      expect(me.replied).toBe(false);
+      expect(me.isAuthor).toBe(false);
+      expect(me.liked).toBe(false);
+      expect(me.favorited).toBe(false);
+    });
+
+    it('管理员(gid=1)查看他人付费帖：凭组级豁免 purchased=true', async () => {
+      const nowSec = Math.floor(Date.now() / 1000);
+      const rules: SqlRule[] = [
+        { test: /FROM bbs_session WHERE sid/, first: { uid: 3, last_date: nowSec } },
+        {
+          test: /token_version FROM bbs_user WHERE uid = \?/,
+          first: { uid: 3, gid: 1, password: '', salt: '', token_version: 0, avatar: 0, username: 'root', email: '', ok: 1, ban_scope: 0, ban_until: 0, ban_reason: '' },
+        },
+        { test: /SELECT 1 AS x FROM bbs_like WHERE uid = \? AND tid = \?/, first: null },
+        { test: /SELECT 1 AS x FROM bbs_favorite WHERE uid = \? AND tid = \?/, first: null },
+        { test: /SELECT 1 AS x FROM bbs_post WHERE tid = \? AND uid = \? AND ok = 1 LIMIT 1/, first: null },
+        { test: /FROM bbs_paylist WHERE tid = \? AND uid = \? AND type = 1/, first: null },
+        { test: /SELECT pid FROM bbs_post_like WHERE uid = \?/, rows: [] },
+        { test: /FROM bbs_thread WHERE tid = \?/, first: { ...DETAIL, content_buy: 100, content_buy_type: 1 } },
+        {
+          test: /FROM bbs_post WHERE tid = \?/,
+          rows: [
+            { pid: 1, tid: 2, uid: 1, isfirst: 1, ok: 1, create_date: 1700000001, userip: 16 << 24, images: 0, files: 0, doctype: 0, quotepid: 0, message: '原始首贴', message_fmt: '<p>[ttPay]付费内容[/ttPay]</p>' },
+            { pid: 2, tid: 2, uid: 2, isfirst: 0, ok: 1, create_date: 1700000002, userip: 16 << 24, images: 0, files: 0, doctype: 0, quotepid: 1, message: '原始回复', message_fmt: '<p>回复内容</p>' },
+          ],
+        },
+        ...baseRules(),
+      ];
+      const { env } = envFor(rules);
+      const body = await json(await app.request('/api/threads/2/me', { headers: { cookie: 'sid=sessA' } }, env as never));
+      expect(body.code).toBe(Code.OK);
+      expect((body.data as { purchased: boolean }).purchased).toBe(true);
+    });
+  });
+
+  describe('GET /api/threads/:tid/content（#155 正文二次拉取）', () => {
+    it('游客访问免费帖：返回本页完整正文，未脱敏', async () => {
+      const { env } = envFor(baseRules());
+      const body = await json(await app.request('/api/threads/2/content', {}, env as never));
+      expect(body.code).toBe(Code.OK);
+      const data = body.data as ThreadContentData;
+      expect(data.list).toHaveLength(2);
+      expect(data.list[0]!.messageFmt).toBe('<p>首贴内容</p>');
+      expect(data.list[1]!.messageFmt).toBe('<p>回复内容</p>');
+    });
+
+    it('游客访问付费帖：未登录直接拒绝，不下发正文', async () => {
+      const rules: SqlRule[] = [
+        { test: /FROM bbs_thread WHERE tid = \?/, first: { ...DETAIL, content_buy: 100, content_buy_type: 1 } },
+        {
+          test: /FROM bbs_post WHERE tid = \?/,
+          rows: [
+            { pid: 1, tid: 2, uid: 1, isfirst: 1, ok: 1, create_date: 1700000001, userip: 16 << 24, images: 0, files: 0, doctype: 0, quotepid: 0, message: '原始首贴', message_fmt: '<p>[ttPay]付费内容[/ttPay]</p>' },
+          ],
+        },
+        ...baseRules(),
+      ];
+      const { env } = envFor(rules);
+      const body = await json(await app.request('/api/threads/2/content', {}, env as never));
+      expect(body.code).toBe(Code.NOT_LOGIN);
+      expect(body.data).toBeUndefined();
+    });
+
+    it('登录普通用户未购付费帖：403 拒绝，正文不泄露', async () => {
+      const nowSec = Math.floor(Date.now() / 1000);
+      const rules: SqlRule[] = [
+        { test: /FROM bbs_session WHERE sid/, first: { uid: 2, last_date: nowSec } },
+        {
+          test: /token_version FROM bbs_user WHERE uid = \?/,
+          first: { uid: 2, gid: 0, password: '', salt: '', token_version: 0, avatar: 0, username: 'user2', email: '', ok: 1, ban_scope: 0, ban_until: 0, ban_reason: '' },
+        },
+        { test: /FROM bbs_paylist WHERE tid = \? AND uid = \? AND type = 1/, first: null },
+        { test: /FROM bbs_thread WHERE tid = \?/, first: { ...DETAIL, content_buy: 100, content_buy_type: 1 } },
+        {
+          test: /FROM bbs_post WHERE tid = \?/,
+          rows: [
+            { pid: 1, tid: 2, uid: 1, isfirst: 1, ok: 1, create_date: 1700000001, userip: 16 << 24, images: 0, files: 0, doctype: 0, quotepid: 0, message: '原始首贴', message_fmt: '<p>[ttPay]付费内容[/ttPay]</p>' },
+          ],
+        },
+        ...baseRules(),
+      ];
+      const { env } = envFor(rules);
+      const body = await json(await app.request('/api/threads/2/content', { headers: { cookie: 'sid=sessA' } }, env as never));
+      expect(body.code).toBe(Code.NO_PERMISSION);
+      expect(body.data).toBeUndefined();
+    });
+
+    it('管理员(gid=1)访问付费帖：凭豁免返回完整付费段', async () => {
+      const nowSec = Math.floor(Date.now() / 1000);
+      const rules: SqlRule[] = [
+        { test: /FROM bbs_session WHERE sid/, first: { uid: 3, last_date: nowSec } },
+        {
+          test: /token_version FROM bbs_user WHERE uid = \?/,
+          first: { uid: 3, gid: 1, password: '', salt: '', token_version: 0, avatar: 0, username: 'root', email: '', ok: 1, ban_scope: 0, ban_until: 0, ban_reason: '' },
+        },
+        { test: /FROM bbs_thread WHERE tid = \?/, first: { ...DETAIL, content_buy: 100, content_buy_type: 1 } },
+        {
+          test: /FROM bbs_post WHERE tid = \?/,
+          rows: [
+            { pid: 1, tid: 2, uid: 1, isfirst: 1, ok: 1, create_date: 1700000001, userip: 16 << 24, images: 0, files: 0, doctype: 0, quotepid: 0, message: '原始首贴', message_fmt: '<p>[ttPay]付费内容[/ttPay]</p>' },
+          ],
+        },
+        ...baseRules(),
+      ];
+      const { env } = envFor(rules);
+      const body = await json(await app.request('/api/threads/2/content', { headers: { cookie: 'sid=sessA' } }, env as never));
+      expect(body.code).toBe(Code.OK);
+      const data = body.data as ThreadContentData;
+      expect(data.list[0]!.messageFmt).toBe('<p>[ttPay]付费内容[/ttPay]</p>');
+    });
   });
 });
