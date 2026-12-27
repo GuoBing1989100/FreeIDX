@@ -1178,7 +1178,7 @@
     "notice_col_time": "Heure",
     "notice_col_type": "Type",
     "notice_content_empty": "Le contenu ne peut pas être vide",
-    "notice_content_hint": "Message système à un seul utilisateur, texte brut pris en charge",
+    "notice_content_hint": "Notification système, texte brut pris en charge ; laissez l'ID utilisateur vide pour diffuser à tous les utilisateurs inscrits",
     "notice_delete_confirm": "Supprimer le message #{nid} ?",
     "notice_delete_success": "Message supprimé avec succès",
     "notice_empty": "Aucun message.",
@@ -1190,7 +1190,7 @@
     "notice_type_comment": "Commentaire",
     "notice_type_other": "Autre",
     "notice_type_system": "Système",
-    "notice_uid_hint": "UID du destinataire, rechercher dans « Gestion des utilisateurs »",
+    "notice_uid_hint": "Vide = diffusion à tous ; entrez un UID pour n'envoyer qu'à cet utilisateur (dans Gestion des utilisateurs)",
     "notice_unread": "Non lu",
     "notice_user_id": "ID utilisateur",
     "plugin_version": "Version",
@@ -1723,6 +1723,9 @@
     "bounty_config_expire_hint": "Les récompenses non acceptées sont automatiquement remboursées à l’auteur après expiration",
     "bounty_config_staff_hint": "Les modérateurs peuvent accepter d’autres réponses au nom de l’auteur ; l’auteur ne peut jamais accepter sa propre réponse",
     "bounty_config_invalid": "{label} doit être un entier entre {lo} et {hi}",
-    "bounty_config_min_max": "Le minimum de pièces de récompense ne peut pas dépasser le maximum"
+    "bounty_config_min_max": "Le minimum de pièces de récompense ne peut pas dépasser le maximum",
+    "notice_uid_invalid": "L'ID utilisateur doit être un entier positif",
+    "notice_uid_placeholder": "Vide = diffusion à tous",
+    "notice_send_success_broadcast": "Notification envoyée aux {count} utilisateurs"
   }
 }

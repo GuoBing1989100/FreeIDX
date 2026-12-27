@@ -1178,7 +1178,7 @@
     "notice_col_time": "시간",
     "notice_col_type": "유형",
     "notice_content_empty": "내용은 비워둘 수 없습니다",
-    "notice_content_hint": "단일 사용자에게 보내는 시스템 메시지, 일반 텍스트 지원",
+    "notice_content_hint": "시스템 알림, 일반 텍스트 지원; 사용자 ID를 비우면 전체 등록 사용자에게 전송",
     "notice_delete_confirm": "메시지 #{nid}을(를) 삭제하시겠습니까?",
     "notice_delete_success": "메시지 삭제 성공",
     "notice_empty": "메시지가 없습니다.",
@@ -1190,7 +1190,7 @@
     "notice_type_comment": "댓글",
     "notice_type_other": "기타",
     "notice_type_system": "시스템",
-    "notice_uid_hint": "수신자 UID, 「사용자 관리」에서 조회 가능",
+    "notice_uid_hint": "비움 = 전체 발송; UID 입력 시 해당 사용자에게만 전송 (사용자 관리에서 조회 가능)",
     "notice_unread": "안 읽음",
     "notice_user_id": "사용자 ID",
     "plugin_version": "버전",
@@ -1723,6 +1723,9 @@
     "bounty_config_expire_hint": "만료 시 미채택 현상금은 작성자에게 자동 전액 환불",
     "bounty_config_staff_hint": "관리자는 작성자를 대신해 타인 답변을 채택할 수 있으나, 작성자 본인은 자신의 답변을 채택할 수 없습니다",
     "bounty_config_invalid": "{label}은(는) {lo}-{hi} 정수여야 합니다",
-    "bounty_config_min_max": "최소 현상금 코인은 최대보다 클 수 없습니다"
+    "bounty_config_min_max": "최소 현상금 코인은 최대보다 클 수 없습니다",
+    "notice_uid_invalid": "사용자 ID는 양의 정수여야 합니다",
+    "notice_uid_placeholder": "비움 = 전체 발송",
+    "notice_send_success_broadcast": "전체 {count}명에게 알림을 전송했습니다"
   }
 }

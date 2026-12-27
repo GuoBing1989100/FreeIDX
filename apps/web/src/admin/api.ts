@@ -424,9 +424,9 @@ export const getAdminLotteryRecords = (q: { uid?: number; prize_id?: number; pag
 /** 全部消息列表（nid 倒序，页码分页；含收发双方名/头像） */
 export const getAdminNotices = (q: { page?: number; size?: number }) =>
   apiGet<PageData<AdminNoticeRow>>(`/api/admin/notices${qs(q)}`);
-/** 发送系统通知：type=3，fromuid=当前管理员（服务端取 admin_at token）；announcement=true 同步发首页公告 */
-export const sendNotice = (input: { recvuid: number; message: string; announcement?: boolean }) =>
-  apiSend<{ nid: number; aid: number }>('POST', '/api/admin/notices', input);
+/** 发送系统通知：type=3，fromuid=当前管理员（服务端取 admin_at token）；recvuid 留空/0 = 全员广播；announcement=true 同步发首页公告 */
+export const sendNotice = (input: { recvuid?: number; message: string; announcement?: boolean }) =>
+  apiSend<{ nid: number; aid: number; broadcast: boolean; count: number }>('POST', '/api/admin/notices', input);
 /** 切换关联首页公告显示开关（0011）：isshow 0 隐藏 / 1 显示 */
 export const toggleNoticeAnnouncement = (nid: number, isshow: 0 | 1) =>
   apiSend<{ nid: number; isshow: number }>('PUT', `/api/admin/notices/${nid}/announcement`, { isshow });

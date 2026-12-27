@@ -43,16 +43,18 @@ export function useBatchAction(invalidate?: readonly (readonly unknown[])[]) {
   const t = useAdminT();
   const [flash, setFlash] = useState<Flash | null>(null);
   const [pending, setPending] = useState(false);
-  const run = async (jobs: (() => Promise<unknown>)[], okText: string): Promise<boolean> => {
+  const run = async (jobs: (() => Promise<unknown>)[], okText: string | ((last: unknown) => string)): Promise<boolean> => {
     if (!jobs.length) {
       setFlash({ tone: 'warn', text: t('no_data_to_process') });
       return false;
     }
     setPending(true);
     try {
-      for (const job of jobs) await job();
+      let last: unknown;
+      for (const job of jobs) last = await job();
       for (const key of invalidate ?? []) void qc.invalidateQueries({ queryKey: key });
-      setFlash({ tone: 'ok', text: t('batch_result_summary', '{text}（{count} 项）', { text: okText, count: jobs.length }) });
+      const text = typeof okText === 'function' ? okText(last) : okText;
+      setFlash({ tone: 'ok', text: t('batch_result_summary', '{text}（{count} 项）', { text, count: jobs.length }) });
       return true;
     } catch (e) {
       setFlash({ tone: 'warn', text: apiErrorMessage(e) });

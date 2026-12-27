@@ -1,7 +1,9 @@
 /**
  * 消息管理后台接口（huux_notice 后台）：
  *   GET    /api/admin/notices        ?page&size            全部消息（nid 倒序，含收发双方名/头像 + 关联公告状态）
- *   POST   /api/admin/notices        {recvuid,message,announcement?}  发送系统通知（type=3，fromuid=管理员；announcement=1 同步发首页公告）
+ *   POST   /api/admin/notices        {recvuid?,message,announcement?}  发送系统通知（type=3，fromuid=管理员）
+ *         - recvuid 填有效 UID：单发该用户；recvuid 缺省/空串/0：全员广播，遍历所有注册用户各推一条（管理员自身跳过）。
+ *         announcement=1 同步落首页公告；全员广播的公告 nid=0（不关联单条用户消息）。
  *   DELETE /api/admin/notices/:nid                         删除单条（级联删关联公告）
  *   PUT    /api/admin/notices/:nid/announcement {isshow}   切换关联公告显示开关（0 隐藏 / 1 显示）
  * 全部路由挂在 adminGuard 之后（app.use('/api/admin/*')）；发送者 uid 取 admin_at token（操作者真实身份）。
@@ -9,7 +11,7 @@
 import { Hono, type Context } from 'hono';
 import { Code } from '@freeidx/shared';
 import { AppError, ok } from '../../middleware/envelope';
-import { NoticeType, noticeSend, escapeHtml } from '../../core/notice';
+import { NoticeType, noticeSend, noticeSendMany, escapeHtml } from '../../core/notice';
 import type { Stmt } from '../../core/db';
 import { adminUidOf, core, intParam, totalPageOf, type ReadEnv } from '../shared';
 
@@ -42,24 +44,47 @@ export function adminNoticeRoutes(): Hono<ReadEnv> {
     return ok(c, 'ok', { data: { total, page, size, totalPage: totalPageOf(total, size), list: rows.results } });
   });
 
-  // ---------------- 发送系统通知 ----------------
+  // ---------------- 发送系统通知（单发 / 全员广播） ----------------
   app.post('/api/admin/notices', async (c: Ctx) => {
     const { db } = core(c);
     const t = c.get('t');
     const b = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
     if (!b) throw new AppError(Code.VALIDATION_ERROR, t('common.invalidJson'));
-    const recvuid = Number(b.recvuid);
+    const rawRecv = b.recvuid;
+    // 全员广播：接收人缺省 / 空串 / 0（含字符串 "0"）即不指定单个接收者
+    const isBroadcast = rawRecv == null || rawRecv === '' || rawRecv === 0 || rawRecv === '0';
     // 发送入口为纯文本语义，但前台 MePage / 后台列表均以 innerHTML 渲染 notice message：
     // 与 sendPm 同口径先转义，杜绝经系统通知注入任意 HTML/脚本（存储型 XSS）。
     const message = escapeHtml(String(b.message ?? '').trim());
     if (!message) throw new AppError(Code.VALIDATION_ERROR, t('admin.contentRequired'));
-    if (!Number.isInteger(recvuid) || recvuid <= 0) throw new AppError(Code.VALIDATION_ERROR, t('admin.recvRequired'));
-    const target = await db.prepare<{ uid: number }>('SELECT uid FROM bbs_user WHERE uid = ?').bind(recvuid).first<{ uid: number }>();
-    if (!target) throw new AppError(Code.VALIDATION_ERROR, t('common.userNotFound'));
+
     const fromUid = await adminUidOf(c);
-    const nid = await noticeSend(db, { fromuid: fromUid, recvuid, message, type: NoticeType.SYSTEM });
-    if (!nid) throw new AppError(Code.SYSTEM_ERROR, t('admin.sendFailed'));
+    let nid = 0;
+    let count = 0;
+
+    if (isBroadcast) {
+      // 全员：遍历所有注册用户各推一条；管理员自身（fromuid===recvuid）由 noticeSendMany 跳过，这里显式剔除。
+      const users = await db.prepare<{ uid: number }>('SELECT uid FROM bbs_user').all();
+      const targets = users.results.map((x) => Number(x.uid)).filter((uid) => uid > 0 && uid !== fromUid);
+      if (!targets.length) throw new AppError(Code.NOT_FOUND, t('common.userNotFound'));
+      await noticeSendMany(
+        db,
+        targets.map((uid) => ({ fromuid: fromUid, recvuid: uid, message, type: NoticeType.SYSTEM })),
+      );
+      count = targets.length;
+    } else {
+      const recvuid = Number(rawRecv);
+      if (!Number.isInteger(recvuid) || recvuid <= 0) throw new AppError(Code.VALIDATION_ERROR, t('admin.recvRequired'));
+      const target = await db.prepare<{ uid: number }>('SELECT uid FROM bbs_user WHERE uid = ?').bind(recvuid).first<{ uid: number }>();
+      if (!target) throw new AppError(Code.VALIDATION_ERROR, t('common.userNotFound'));
+      const sent = await noticeSend(db, { fromuid: fromUid, recvuid, message, type: NoticeType.SYSTEM });
+      if (!sent) throw new AppError(Code.SYSTEM_ERROR, t('admin.sendFailed'));
+      nid = sent;
+      count = 1;
+    }
+
     /* 公告开关（本项目新增）：勾选时同步落首页公告（bbs_announcement），isshow=1 立即显示。
+       单发公告关联源消息 nid；全员广播无单一源消息，nid 置 0。
        bootstrap 的公告条走 60s 读穿缓存（key=announcements），写入侧同步失效保证"立即"语义。 */
     let aid = 0;
     if (Number(b.announcement) === 1 || b.announcement === true) {
@@ -70,7 +95,7 @@ export function adminNoticeRoutes(): Hono<ReadEnv> {
       aid = Number(r?.aid ?? 0);
       await core(c).cache.del('announcements');
     }
-    return ok(c, t('admin.sendDone'), { data: { nid, aid } });
+    return ok(c, t('admin.sendDone'), { data: { nid, aid, broadcast: isBroadcast, count } });
   });
 
   // ---------------- 公告显示开关 ----------------

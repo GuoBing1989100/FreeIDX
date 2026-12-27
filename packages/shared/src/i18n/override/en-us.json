@@ -1178,7 +1178,7 @@
     "notice_col_time": "Time",
     "notice_col_type": "Type",
     "notice_content_empty": "Content cannot be empty",
-    "notice_content_hint": "System message sent to a single user, plain text supported",
+    "notice_content_hint": "System notice, plain text supported; leave User ID empty to broadcast to all registered users",
     "notice_delete_confirm": "Delete message #{nid}?",
     "notice_delete_success": "Message deleted successfully",
     "notice_empty": "No messages.",
@@ -1190,7 +1190,7 @@
     "notice_type_comment": "Comment",
     "notice_type_other": "Other",
     "notice_type_system": "System",
-    "notice_uid_hint": "Recipient UID, lookup in User Management",
+    "notice_uid_hint": "Empty = broadcast to everyone; enter a UID to send to that user only (findable in User Management)",
     "notice_unread": "Unread",
     "notice_user_id": "User ID",
     "plugin_version": "Version",
@@ -1723,6 +1723,9 @@
     "bounty_config_expire_hint": "Unaccepted bounties are fully auto-refunded to the owner after expiry",
     "bounty_config_staff_hint": "Moderators may accept others' replies on behalf of the owner; the owner can never accept their own reply",
     "bounty_config_invalid": "{label} must be an integer between {lo} and {hi}",
-    "bounty_config_min_max": "Minimum bounty coins cannot exceed the maximum"
+    "bounty_config_min_max": "Minimum bounty coins cannot exceed the maximum",
+    "notice_uid_invalid": "User ID must be a positive integer",
+    "notice_uid_placeholder": "Empty = broadcast to all",
+    "notice_send_success_broadcast": "Notice sent to all {count} users"
   }
 }

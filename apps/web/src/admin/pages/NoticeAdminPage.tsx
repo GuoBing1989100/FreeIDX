@@ -162,17 +162,29 @@ function SendTab() {
 
   const submit = async () => {
     const uid = recvuid.trim();
-    if (!/^\d+$/.test(uid) || Number(uid) <= 0) {
-      send.setFlash({ tone: 'warn', text: t('notice_recvuid_empty', '接收人不能为空') });
-      return;
+    let recv: number | undefined;
+    if (uid) {
+      if (!/^\d+$/.test(uid) || Number(uid) <= 0) {
+        send.setFlash({ tone: 'warn', text: t('notice_uid_invalid', '用户ID 需为正整数') });
+        return;
+      }
+      recv = Number(uid);
     }
     if (!message.trim()) {
       send.setFlash({ tone: 'warn', text: t('notice_content_empty', '内容不能为空') });
       return;
     }
     const ok = await send.run(
-      [() => sendNotice({ recvuid: Number(uid), message: message.trim(), announcement })],
-      announcement ? t('notice_send_success_ann', '发送通知成功，已同步到首页公告') : t('notice_send_success', '发送通知成功'),
+      [() => sendNotice({ recvuid: recv, message: message.trim(), announcement })],
+      (d) => {
+        const r = (d ?? {}) as { broadcast?: boolean; count?: number };
+        if (r.broadcast) {
+          return t('notice_send_success_broadcast', '已向全部 {count} 位用户发送通知', { count: r.count ?? 0 });
+        }
+        return announcement
+          ? t('notice_send_success_ann', '发送通知成功，已同步到首页公告')
+          : t('notice_send_success', '发送通知成功');
+      },
     );
     if (ok) {
       setRecvuid('');
@@ -191,11 +203,11 @@ function SendTab() {
             void submit();
           }}
         >
-          <Field label={t('notice_col_content', '内容')} hint={t('notice_content_hint', '发送给单个用户的系统消息，支持纯文本')}>
+          <Field label={t('notice_col_content', '内容')} hint={t('notice_content_hint', '系统通知，支持纯文本；用户ID 留空则向全部注册用户广播')}>
             <Textarea rows={5} value={message} onChange={(e) => setMessage(e.target.value)} />
           </Field>
-          <Field label={t('notice_user_id', '用户ID')} hint={t('notice_uid_hint', '接收者的 UID，可在「用户管理」中查询')} controlClass="sm:w-4/12">
-            <Input type="number" min={1} value={recvuid} onChange={(e) => setRecvuid(e.target.value)} />
+          <Field label={t('notice_user_id', '用户ID')} hint={t('notice_uid_hint', '留空 = 全员广播；填写 UID 则仅发给该用户，可在「用户管理」中查询')} controlClass="sm:w-4/12">
+            <Input type="number" min={1} value={recvuid} placeholder={t('notice_uid_placeholder', '留空 = 全员广播')} onChange={(e) => setRecvuid(e.target.value)} />
           </Field>
           <Field label={t('notice_col_announcement', '首页公告')} hint={t('notice_ann_hint', '开启后本条内容同时显示在首页公告条；多条公告将轮播展示，可随时在「消息列表」中开关或随消息删除')}>
             <Switch checked={announcement} onChange={setAnnouncement} label={announcement ? t('notice_ann_show', '显示在首页公告条') : t('notice_ann_hide', '不在首页显示')} />

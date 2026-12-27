@@ -1178,7 +1178,7 @@
     "notice_col_time": "เวลา",
     "notice_col_type": "ประเภท",
     "notice_content_empty": "เนื้อหาต้องไม่ว่าง",
-    "notice_content_hint": "ส่งข้อความระบบให้ผู้ใช้คนเดียว รองรับข้อความธรรมดา",
+    "notice_content_hint": "แจ้งเตือนระบบ รองรับข้อความธรรมดา; เว้นว่างรหัสผู้ใช้เพื่อส่งถึงผู้ใช้ที่ลงทะเบียนทั้งหมด",
     "notice_delete_confirm": "ลบข้อความ #{nid}?",
     "notice_delete_success": "ลบข้อความสำเร็จ",
     "notice_empty": "ยังไม่มีข้อความ",
@@ -1190,7 +1190,7 @@
     "notice_type_comment": "ความคิดเห็น",
     "notice_type_other": "อื่น ๆ",
     "notice_type_system": "ระบบ",
-    "notice_uid_hint": "UID ของผู้รับ ค้นหาได้ในเมนู «จัดการผู้ใช้»",
+    "notice_uid_hint": "เว้นว่าง = ส่งถึงทุกคน; กรอก UID เพื่อส่งเฉพาะผู้ใช้นั้น (ค้นหาได้ในการจัดการผู้ใช้)",
     "notice_unread": "ยังไม่อ่าน",
     "notice_user_id": "รหัสผู้ใช้",
     "plugin_version": "เวอร์ชัน",
@@ -1723,6 +1723,9 @@
     "bounty_config_expire_hint": "รางวัลที่ไม่ได้รับการยอมรับจะคืนให้ผู้โพสต์เต็มจำนวนอัตโนมัติเมื่อหมดอายุ",
     "bounty_config_staff_hint": "ผู้ดูแลสามารถยอมรับคำตอบของผู้อื่นแทนผู้โพสต์ได้ แต่ผู้โพสต์ไม่สามารถยอมรับคำตอบของตนเองได้",
     "bounty_config_invalid": "{label} ต้องเป็นจำนวนเต็ม {lo}-{hi}",
-    "bounty_config_min_max": "เหรียญรางวัลขั้นต่ำต้องไม่มากกว่าสูงสุด"
+    "bounty_config_min_max": "เหรียญรางวัลขั้นต่ำต้องไม่มากกว่าสูงสุด",
+    "notice_uid_invalid": "รหัสผู้ใช้ต้องเป็นจำนวนเต็มบวก",
+    "notice_uid_placeholder": "เว้นว่าง = ส่งถึงทุกคน",
+    "notice_send_success_broadcast": "ส่งการแจ้งเตือนถึงผู้ใช้ทั้งหมด {count} คน"
   }
 }

@@ -1171,7 +1171,7 @@
     "notice_col_time": "时间",
     "notice_col_type": "类型",
     "notice_content_empty": "内容不能为空",
-    "notice_content_hint": "发送给单个用户的系统消息，支持纯文本",
+    "notice_content_hint": "系统通知，支持纯文本；用户ID 留空则向全部注册用户广播",
     "notice_delete_confirm": "确定删除消息 #{nid}？",
     "notice_delete_success": "消息删除成功",
     "notice_empty": "暂无消息。",
@@ -1183,7 +1183,7 @@
     "notice_type_comment": "评论",
     "notice_type_other": "其他",
     "notice_type_system": "系统",
-    "notice_uid_hint": "接收者的 UID，可在「用户管理」中查询",
+    "notice_uid_hint": "留空 = 全员广播；填写 UID 则仅发给该用户，可在「用户管理」中查询",
     "notice_unread": "未读",
     "notice_user_id": "用户ID",
     "plugin_version": "版本",
@@ -1723,6 +1723,9 @@
     "bounty_config_expire_hint": "到期未采纳由系统自动全额退款给楼主",
     "bounty_config_staff_hint": "版主可代楼主采纳他人回复；楼主本人始终不能采纳自己的回复",
     "bounty_config_invalid": "{label}需为 {lo}-{hi} 的整数",
-    "bounty_config_min_max": "悬赏最小金币不能大于最大金币"
+    "bounty_config_min_max": "悬赏最小金币不能大于最大金币",
+    "notice_uid_invalid": "用户ID 需为正整数",
+    "notice_uid_placeholder": "留空 = 全员广播",
+    "notice_send_success_broadcast": "已向全部 {count} 位用户发送通知"
   }
 }

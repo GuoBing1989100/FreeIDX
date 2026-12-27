@@ -1178,7 +1178,7 @@
     "notice_col_time": "時間",
     "notice_col_type": "類型",
     "notice_content_empty": "內容不能為空",
-    "notice_content_hint": "發送給單個用戶的系統訊息，支持純文本",
+    "notice_content_hint": "系統通知，支持純文本；用戶ID 留空則向全部註冊用戶廣播",
     "notice_delete_confirm": "確定刪除訊息 #{nid}？",
     "notice_delete_success": "訊息刪除成功",
     "notice_empty": "暫無訊息。",
@@ -1190,7 +1190,7 @@
     "notice_type_comment": "評論",
     "notice_type_other": "其他",
     "notice_type_system": "系統",
-    "notice_uid_hint": "接收者的 UID，可在「用戶管理」中查詢",
+    "notice_uid_hint": "留空 = 全員廣播；填寫 UID 則僅發給該用戶，可在「用戶管理」中查詢",
     "notice_unread": "未讀",
     "notice_user_id": "用戶ID",
     "plugin_version": "版本",
@@ -1723,6 +1723,9 @@
     "bounty_config_expire_hint": "到期未採納由系統自動全額退款給樓主",
     "bounty_config_staff_hint": "版主可代樓主採納他人回覆；樓主本人始終不能採納自己的回覆",
     "bounty_config_invalid": "{label}需為 {lo}-{hi} 的整數",
-    "bounty_config_min_max": "懸賞最小金幣不能大於最大金幣"
+    "bounty_config_min_max": "懸賞最小金幣不能大於最大金幣",
+    "notice_uid_invalid": "用戶ID 需為正整數",
+    "notice_uid_placeholder": "留空 = 全員廣播",
+    "notice_send_success_broadcast": "已向全部 {count} 位用戶發送通知"
   }
 }

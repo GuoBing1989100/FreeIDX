@@ -1178,7 +1178,7 @@
     "notice_col_time": "Zeit",
     "notice_col_type": "Typ",
     "notice_content_empty": "Inhalt darf nicht leer sein",
-    "notice_content_hint": "Systemnachricht an einzelnen Benutzer, Klartext unterstützt",
+    "notice_content_hint": "Systemnachricht, Klartext unterstützt; Benutzer-ID leer lassen, um an alle registrierten Benutzer zu senden",
     "notice_delete_confirm": "Nachricht #{nid} löschen?",
     "notice_delete_success": "Nachricht erfolgreich gelöscht",
     "notice_empty": "Keine Nachrichten.",
@@ -1190,7 +1190,7 @@
     "notice_type_comment": "Kommentar",
     "notice_type_other": "Sonstige",
     "notice_type_system": "System",
-    "notice_uid_hint": "UID des Empfängers, in Benutzerverwaltung suchen",
+    "notice_uid_hint": "Leer = an alle senden; UID eingeben, um nur diesen Benutzer anzuschicken (in Benutzerverwaltung)",
     "notice_unread": "Ungelesen",
     "notice_user_id": "Benutzer-ID",
     "plugin_version": "Version",
@@ -1723,6 +1723,9 @@
     "bounty_config_expire_hint": "Nicht angenommene Belohnungen werden nach Ablauf automatisch vollständig an den Ersteller erstattet",
     "bounty_config_staff_hint": "Moderatoren können fremde Antworten stellvertretend akzeptieren; der Ersteller kann seine eigene Antwort nie akzeptieren",
     "bounty_config_invalid": "{label} muss eine ganze Zahl zwischen {lo} und {hi} sein",
-    "bounty_config_min_max": "Die Mindest-Belohnung darf die Höchstgrenze nicht überschreiten"
+    "bounty_config_min_max": "Die Mindest-Belohnung darf die Höchstgrenze nicht überschreiten",
+    "notice_uid_invalid": "Benutzer-ID muss eine positive Ganzzahl sein",
+    "notice_uid_placeholder": "Leer = an alle senden",
+    "notice_send_success_broadcast": "Benachrichtigung an {count} Benutzer gesendet"
   }
 }

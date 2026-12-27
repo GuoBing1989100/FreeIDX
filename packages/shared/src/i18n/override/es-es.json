@@ -1178,7 +1178,7 @@
     "notice_col_time": "Hora",
     "notice_col_type": "Tipo",
     "notice_content_empty": "El contenido no puede estar vacío",
-    "notice_content_hint": "Mensaje del sistema a un solo usuario, texto plano soportado",
+    "notice_content_hint": "Aviso del sistema, texto plano soportado; deja el ID de usuario vacío para difundir a todos los usuarios registrados",
     "notice_delete_confirm": "¿Eliminar mensaje #{nid}?",
     "notice_delete_success": "Mensaje eliminado correctamente",
     "notice_empty": "Sin mensajes.",
@@ -1190,7 +1190,7 @@
     "notice_type_comment": "Comentario",
     "notice_type_other": "Otro",
     "notice_type_system": "Sistema",
-    "notice_uid_hint": "UID del destinatario, buscar en «Gestión de usuarios»",
+    "notice_uid_hint": "Vacío = difundir a todos; introduce un UID para enviarlo solo a ese usuario (en Gestión de usuarios)",
     "notice_unread": "No leído",
     "notice_user_id": "ID de usuario",
     "plugin_version": "Versión",
@@ -1723,6 +1723,9 @@
     "bounty_config_expire_hint": "Las recompensas no aceptadas se reembolsan automáticamente al autor tras caducar",
     "bounty_config_staff_hint": "Los moderadores pueden aceptar respuestas ajenas en nombre del autor; el autor nunca puede aceptar su propia respuesta",
     "bounty_config_invalid": "{label} debe ser un entero entre {lo} y {hi}",
-    "bounty_config_min_max": "El mínimo de monedas de recompensa no puede superar el máximo"
+    "bounty_config_min_max": "El mínimo de monedas de recompensa no puede superar el máximo",
+    "notice_uid_invalid": "El ID de usuario debe ser un entero positivo",
+    "notice_uid_placeholder": "Vacío = difundir a todos",
+    "notice_send_success_broadcast": "Aviso enviado a los {count} usuarios"
   }
 }

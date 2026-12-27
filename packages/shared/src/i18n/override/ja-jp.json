@@ -1179,7 +1179,7 @@
     "notice_col_time": "時間",
     "notice_col_type": "タイプ",
     "notice_content_empty": "内容は空にできません",
-    "notice_content_hint": "単一ユーザーに送信するシステムメッセージ、プレーンテキスト対応",
+    "notice_content_hint": "システム通知、プレーンテキスト対応。ユーザーID を空欄にすると全登録ユーザーに送信",
     "notice_delete_confirm": "メッセージ #{nid} を削除しますか？",
     "notice_delete_success": "メッセージの削除に成功しました",
     "notice_empty": "メッセージはありません。",
@@ -1191,7 +1191,7 @@
     "notice_type_comment": "コメント",
     "notice_type_other": "その他",
     "notice_type_system": "システム",
-    "notice_uid_hint": "受信者のUID、「ユーザー管理」で検索可能",
+    "notice_uid_hint": "空欄 = 全員放送。UID を入力するとそのユーザーのみに送信（ユーザー管理で確認可）",
     "notice_unread": "未読",
     "notice_user_id": "ユーザーID",
     "plugin_version": "バージョン",
@@ -1724,6 +1724,9 @@
     "bounty_config_expire_hint": "期限切れ未採用の懸賞は投稿者へ全額自動返金",
     "bounty_config_staff_hint": "モデレーターは投稿者に代わって他人の回答を採用可。投稿者本人は自分の回答を採用できません",
     "bounty_config_invalid": "{label}は {lo}-{hi} の整数で入力してください",
-    "bounty_config_min_max": "最小懸賞コインは最大コインを超えられません"
+    "bounty_config_min_max": "最小懸賞コインは最大コインを超えられません",
+    "notice_uid_invalid": "ユーザーID は正の整数で入力してください",
+    "notice_uid_placeholder": "空欄 = 全員放送",
+    "notice_send_success_broadcast": "全 {count} 人に通知を送信しました"
   }
 }
