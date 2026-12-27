@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import {
@@ -27,6 +27,8 @@ import {
   uploadAttachment,
   uploadAvatar,
   type FollowStreamItem,
+  type NoticeItem,
+  type NoticePage,
 } from '../../../lib/api';
 import { apiErrorMessage } from '../../../lib/errors';
 import { posInt } from '../../../lib/params';
@@ -779,11 +781,27 @@ function NoticesSection({ active }: { active: boolean }) {
     await refreshAuth();
   };
 
-  const run = async (fn: () => Promise<unknown>, okText: string) => {
+  type NoticeCache = InfiniteData<NoticePage>;
+  /**
+   * 写操作成功后先即时同步本地列表缓存（不等慢回源重拉），消除旧条目在重拉窗口内滞留的观感；
+   * afterWrite 的 invalidate 随后以服务端数据为准校正，失败走 catch 不改缓存。
+   */
+  const patchNotices = (fn: (list: NoticeItem[]) => NoticeItem[]) => {
+    qc.setQueriesData<NoticeCache>({ queryKey: ['my-notices'] }, (prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        pages: prev.pages.map((pg) => ({ ...pg, list: fn(pg.list) })),
+      };
+    });
+  };
+
+  const run = async (fn: () => Promise<unknown>, okText: string, patch?: () => void) => {
     setBusy(true);
     setFlash(null);
     try {
       await fn();
+      patch?.();
       await afterWrite();
       setFlash({ tone: 'ok', text: okText });
     } catch (e) {
@@ -793,13 +811,26 @@ function NoticesSection({ active }: { active: boolean }) {
     }
   };
 
-  const doRead = (nid: number) => run(() => readNotice(nid), t('marked_read_ok'));
-  const doDelete = (nid: number) => run(() => deleteNotice(nid), t('notice_deleted_ok'));
-  const doReadAll = () => run(() => readAllNotices(), t('all_marked_read_ok'));
+  const doRead = (nid: number) =>
+    run(() => readNotice(nid), t('marked_read_ok'), () =>
+      patchNotices((list) => list.map((n) => (n.nid === nid ? { ...n, isRead: true } : n))),
+    );
+  const doDelete = (nid: number) =>
+    run(() => deleteNotice(nid), t('notice_deleted_ok'), () =>
+      patchNotices((list) => list.filter((n) => n.nid !== nid)),
+    );
+  const doReadAll = () =>
+    run(() => readAllNotices(), t('all_marked_read_ok'), () =>
+      patchNotices((list) => list.map((n) => ({ ...n, isRead: true }))),
+    );
   const doDeletePage = () => {
     if (!items.length) return;
     if (!window.confirm(t('confirm_delete_all_notices'))) return;
-    return run(() => deleteNotices(items.map((n) => n.nid)), t('notice_deleted_ok'));
+    return run(
+      () => deleteNotices(items.map((n) => n.nid)),
+      t('notice_deleted_ok'),
+      () => patchNotices(() => []),
+    );
   };
 
   return (

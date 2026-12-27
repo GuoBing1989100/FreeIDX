@@ -486,7 +486,7 @@ export function fetchHotFavorites(days: number, limit: number): Promise<{ list: 
 
 /* ---------------- 我的消息 ---------------- */
 
-interface NoticeItem {
+export interface NoticeItem {
   nid: number;
   fromUid: number;
   fromUsername: string;
@@ -499,7 +499,7 @@ interface NoticeItem {
   /** 服务端生成的受限 HTML（用户输入已转义），前端 dangerouslySetInnerHTML 渲染 */
   message: string;
 }
-interface NoticePage {
+export interface NoticePage {
   list: NoticeItem[];
   size: number;
   nextCursor?: number;

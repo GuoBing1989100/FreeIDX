@@ -60,7 +60,7 @@ interface CronDailyResult {
   emailCodeGc?: number;
   /** 悬赏过期自动退款的帖数（status 0→2，金币退回楼主） */
   bountyRefund?: number;
-  /** bbs_notice 已读超期通知物理 GC 删除行数（未读保留） */
+  /** bbs_notice 超期通知物理 GC 删除行数（不分已读/未读） */
   noticeGc?: number;
 }
 
@@ -209,8 +209,8 @@ export async function cronDaily(deps: CronDeps): Promise<CronDailyResult> {
     console.warn('[cron:daily] email-code-gc failed:', err instanceof Error ? err.message : err);
   }
 
-  // bbs_notice 已读超期通知 GC（#123）：仅删 isread=1 且超过保留期（默认 30 天，setting.notice_retention_days 可配）
-  // 的通知，未读（isread=0）保留以免漏看；与其他每日子任务同口径块级错误隔离。
+  // bbs_notice 超期通知 GC（#123，v25 口径）：不分已读/未读，超过保留期（默认 7 天，
+  // setting.notice_retention_days 可配）即物理删除；与其他每日子任务同口径块级错误隔离。
   try {
     const retention = await noticeRetentionDays(db);
     res.noticeGc = await gcReadNotices(db, now, retention);
