@@ -43,7 +43,7 @@ export function PawBackground() {
         top: Math.random() * 100,
         size: 26 + Math.random() * 20, // 26 ~ 46px
         rotate: -25 + Math.random() * 50,
-        opacity: 0.06 + Math.random() * 0.05, // 0.06 ~ 0.11
+        opacity: 0.14 + Math.random() * 0.08, // 0.14 ~ 0.22
       });
     }
     return list;
