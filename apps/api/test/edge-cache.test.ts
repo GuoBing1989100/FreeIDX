@@ -189,7 +189,7 @@ describe('边缘缓存：游客只读接口', () => {
   it('缓存副本带 max-age，下发给客户端的响应不带（MISS 与 HIT 同口径）', async () => {
     await hit('/api/threads');
     const stored = Array.from(edge.entries.values())[0]!;
-    expect(new Headers(stored.headers).get('cache-control')).toBe('public, max-age=180');
+    expect(new Headers(stored.headers).get('cache-control')).toBe('public, max-age=300');
     expect(stored.headers.some(([k]) => k.toLowerCase() === 'x-edge-cache')).toBe(false);
 
     const fresh = await hit('/api/threads?fid=1', {}, envFor());
@@ -262,7 +262,7 @@ describe('边缘缓存：游客只读接口', () => {
     // 副本 max-age 归边缘 TTL（不污染浏览器缓存）
 
     const storedHeaders = new Headers(stored.headers);
-    expect(storedHeaders.get('cache-control')).toBe('public, max-age=180');
+    expect(storedHeaders.get('cache-control')).toBe('public, max-age=300');
 
     // 第二个首访（无 csrf Cookie）：HIT 且在响应上补签 csrf（与 csrf 中间件 GET 分支同口径），零 D1
     const firstVisit = await hit('/api/threads', { cookie: '_ga=1' }, envFor());
@@ -296,30 +296,30 @@ describe('边缘缓存：游客只读接口', () => {
   it('右栏/聚合类只读接口均已纳入边缘缓存，且正则互不抢占', () => {
     const ttlOf = (path: string) => API_TTL.find(([re]) => re.test(path))?.[1];
     const required: Array<[string, number]> = [
-      // 首屏 bootstrap：游客副本 120s，低频站点 30s 窗口等不到第二次访问就过期
-      ['/api/bootstrap', 120],
+      // 首屏 bootstrap：游客副本 180s，低频站点短窗口等不到第二次访问就过期
+      ['/api/bootstrap', 180],
       // 版块简介多语言：发现页按需拉（bootstrap 不再携带），站点结构低频变更
-      ['/api/forums/briefs', 300],
+      ['/api/forums/briefs', 600],
       ['/api/online', 120],
-      ['/api/posts/latest', 120],
-      ['/api/rank/users', 600],
+      ['/api/posts/latest', 300],
+      ['/api/rank/users', 900],
       ['/api/rank/threads', 3600],
-      ['/api/rank/forum', 600],
-      ['/api/rank/list', 600],
-      ['/api/threads/hot-favorites', 300],
-      ['/api/threads/7/hot-posts', 180],
-      ['/api/threads/72/favoriters', 180],
-      ['/api/insert-codes', 300],
-      ['/api/quick-reply-message', 300],
+      ['/api/rank/forum', 900],
+      ['/api/rank/list', 900],
+      ['/api/threads/hot-favorites', 480],
+      ['/api/threads/7/hot-posts', 300],
+      ['/api/threads/72/favoriters', 300],
+      ['/api/insert-codes', 600],
+      ['/api/quick-reply-message', 600],
       // 价格/通道后台可变且无全网络 purge：TTL 压到 30s，避免旧价展示与已停用通道
       ['/api/vip/plans', 30],
       ['/api/payment-providers', 30],
       ['/api/checkin', 30],
-      ['/api/lottery/big-wins', 180],
+      ['/api/lottery/big-wins', 300],
     ];
     for (const [path, ttl] of required) expect(ttlOf(path), `${path} 的边缘 TTL`).toBe(ttl);
     // 详情页与 hot-posts 是同级路径，细节规则不能互相覆盖
-    expect(ttlOf('/api/threads/7')).toBe(300);
+    expect(ttlOf('/api/threads/7')).toBe(480);
     // 付费/写侧接口必须仍在白名单外
     for (const path of ['/api/me', '/api/orders/abc', '/api/my/favorites', '/api/threads/7/paylist']) {
       expect(ttlOf(path), `${path} 不应参与边缘缓存`).toBeUndefined();

@@ -46,30 +46,30 @@ type Bucket = typeof caches.default;
  */
 /** 匿名只读 API 的缓存白名单与 TTL（导出供测试断言「哪些接口必须被缓存、正则不互相抢占」） */
 export const API_TTL: ReadonlyArray<readonly [RegExp, number]> = [
-  [/^\/api\/bootstrap$/, 120],
-  [/^\/api\/threads$/, 180],
-  [/^\/api\/forums\/\d+\/threads$/, 180],
-  /* 版块简介多语言：发现页按需拉取（bootstrap 已不再背这 15KB gzip）。站点结构低频变更，300s 足够 */
-  [/^\/api\/forums\/briefs$/, 300],
-  [/^\/api\/users\/\d+\/(?:threads|posts)$/, 120],
-  [/^\/api\/threads\/\d+$/, 300],
-  [/^\/api\/users\/\d+$/, 120],
+  [/^\/api\/bootstrap$/, 180],
+  [/^\/api\/threads$/, 300],
+  [/^\/api\/forums\/\d+\/threads$/, 300],
+  /* 版块简介多语言：发现页按需拉取（bootstrap 已不再背这 15KB gzip）。站点结构低频变更 */
+  [/^\/api\/forums\/briefs$/, 600],
+  [/^\/api\/users\/\d+\/(?:threads|posts)$/, 300],
+  [/^\/api\/threads\/\d+$/, 480],
+  [/^\/api\/users\/\d+$/, 300],
   /* 右栏/聚合类匿名只读端点：游客每次 PV 都会真打 Worker + D1，扩容前完全没吃到边缘缓存。
    * 全部以 `$` 锚定，避免 /api/threads/\d+ 与 /api/threads/hot-favorites、/:tid/hot-posts 互相抢占；
    * 付费/写侧（/api/threads/:tid/paylist、/api/orders、/api/my/*）必须仍然不在列。 */
   [/^\/api\/online$/, 120],
-  [/^\/api\/posts\/latest$/, 120],
-  [/^\/api\/rank\/users$/, 600],
+  [/^\/api\/posts\/latest$/, 300],
+  [/^\/api\/rank\/users$/, 900],
   [/^\/api\/rank\/threads$/, 3600],
-  /* 版块热门 / 全站排行：后台低频变更、全站同值无访问者定制，陈旧窗口放宽到 600s 提高冷机柜命中 */
-  [/^\/api\/rank\/forum$/, 600],
-  [/^\/api\/rank\/list$/, 600],
-  [/^\/api\/threads\/hot-favorites$/, 300],
-  [/^\/api\/threads\/\d+\/hot-posts$/, 180],
+  /* 版块热门 / 全站排行：后台低频变更、全站同值无访问者定制，陈旧窗口放宽到 900s 提高冷机柜命中 */
+  [/^\/api\/rank\/forum$/, 900],
+  [/^\/api\/rank\/list$/, 900],
+  [/^\/api\/threads\/hot-favorites$/, 480],
+  [/^\/api\/threads\/\d+\/hot-posts$/, 300],
   /* 收藏者列表：过 allowread + 审核可见性校验后，公开主题的收藏者对所有可读访客一致，响应体不含本人标记 */
-  [/^\/api\/threads\/\d+\/favoriters$/, 180],
-  [/^\/api\/insert-codes$/, 300],
-  [/^\/api\/quick-reply-message$/, 300],
+  [/^\/api\/threads\/\d+\/favoriters$/, 300],
+  [/^\/api\/insert-codes$/, 600],
+  [/^\/api\/quick-reply-message$/, 600],
   /* 价格/通道是资金相关的高变更数据：后台改价、下架计划、停用通道后无法全网络主动 purge，
    * 600s 边缘副本会让游客按旧价下单（placeOrder 实时读库按新价扣款）或落到已停用通道。
    * 与 /api/forums/:fid/threads 同档 30s，把不一致窗口压到可控范围。 */
@@ -77,16 +77,16 @@ export const API_TTL: ReadonlyArray<readonly [RegExp, number]> = [
   [/^\/api\/payment-providers$/, 30],
   [/^\/api\/checkin$/, 30],
   /* 抽奖大奖公示榜：全站同值（中奖人公开资料 + 奖品金额），无按访问者定制字段，60s 陈旧可接受 */
-  [/^\/api\/lottery\/big-wins$/, 180],
+  [/^\/api\/lottery\/big-wins$/, 300],
   /* 相关帖子（related 插件）：游客可判定（仅 ok=1 + 可读版块），与 hot-posts 同档 180s；
    * 插件启停/配置变更最多 180s 内跟上，与详情页 300s 副本同一陈旧窗口。 */
-  [/^\/api\/related-threads$/, 180],
+  [/^\/api\/related-threads$/, 300],
   /* 公告 / 悬赏公开配置 / 启用主题 id：全站同值、无访问者定制字段、无版块可读性过滤，300/300/30s 陈旧可接受。
      三者登录与游客响应逐字节一致，故同时纳入 PUBLIC_READONLY，登录轨也能命中边缘副本。 */
   /* 公告 / 悬赏公开配置 / 启用主题 id：全站同值、无访问者定制字段，后台低频变更，600s 陈旧窗口可接受 */
-  [/^\/api\/announcements$/, 600],
-  [/^\/api\/bounty\/config$/, 600],
-  [/^\/api\/theme\/active$/, 600],
+  [/^\/api\/announcements$/, 900],
+  [/^\/api\/bounty\/config$/, 900],
+  [/^\/api\/theme\/active$/, 900],
 ];
 
 /** 爬虫预渲染 HTML 的 TTL（与 §16.1 R2 产物同步，1h） */
@@ -373,6 +373,15 @@ export const SWR_STALE: ReadonlyArray<readonly [RegExp, number]> = [
   [/^\/api\/forums\/\d+\/threads$/, 180],
   [/^\/api\/threads\/\d+$/, 180],
   [/^\/api\/forums\/briefs$/, 120],
+  /* 公开用户资料 / 最新回帖流：MISS 成本高，fresh 过期后用 stale 兜底 + 后台重放 */
+  [/^\/api\/users\/\d+$/, 150],
+  [/^\/api\/posts\/latest$/, 150],
+  /* 详情页聚合：热门回复 / 热门收藏 / 收藏者 / 相关帖 / 大奖公示，游客口径一致 */
+  [/^\/api\/threads\/\d+\/hot-posts$/, 150],
+  [/^\/api\/threads\/hot-favorites$/, 240],
+  [/^\/api\/threads\/\d+\/favoriters$/, 150],
+  [/^\/api\/related-threads$/, 150],
+  [/^\/api\/lottery\/big-wins$/, 150],
 ];
 
 /**
