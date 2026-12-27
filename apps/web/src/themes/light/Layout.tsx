@@ -31,6 +31,7 @@ import { Button, cx } from '../../components/ui';
 import { useApplyTheme, useLight, useThemeMode } from '../../store/theme';
 import { ThemeSlot } from '../../lib/theme/slots';
 import { SiteLogo } from '../../components/SiteLogo';
+import { PawBackground } from '../../components/PawBackground';
 
 /**
  * 顶栏固定入口的图标配色：图标常驻彩色（不随激活/悬停变灰），与灰色文字形成层次。
@@ -593,12 +594,14 @@ export function Layout({ children }: { children?: ReactNode }) {
   return (
     <div
       className={cx(
-        'theme-zh flex min-h-dvh flex-col bg-background text-foreground',
+        'theme-zh site-bg relative isolate flex min-h-dvh flex-col bg-background text-foreground',
         /* 0=系统默认（不下载中文品牌字体）  1=鸿蒙 HarmonyOS Sans  2=得意黑 */
         light.bodyFontStyle === 1 && 'font-harmony',
         light.bodyFontStyle === 2 && 'font-smiley',
       )}
     >
+      {/* 动态随机爪印背景（纯装饰，置于最底层） */}
+      <PawBackground />
       {/* ============ #header：固定白色顶栏（blur 10.5px）============
           主题插槽：启用主题覆写 header 时整块（含移动端抽屉）由主题渲染，否则用下方简蓝实现。 */}
       <ThemeSlot name="header">

@@ -238,8 +238,26 @@
   --color-top-normal: #ff8800;
   --color-top-global: #da24a7;
   --shadow-card: 0 0 0 0 rgba(0, 0, 0, 0.08); /* 清零 box-shadow（扁平） */
+  --paw-ink: rgb(100, 116, 139); /* 动态爪印背景线条色（日间淡蓝灰） */
   /* 字体：跟随 --font-app（中文界面 HarmonyOS 优先，其它语言系统字体栈，见 :root 注释） */
   font-family: var(--font-app);
+}
+
+/*
+ * 全站底图（日间）：浅蓝白纵向渐变 + 三团极淡彩色光斑。
+ * 爪印纹理由前端 <PawBackground/> 运行时随机排布（见 components/PawBackground.tsx），不在此平铺。
+ * 背景随视口固定，滚动不位移；暗色下在文件下部 `.dark .site-bg` 清空光斑、回到深灰纯色。
+ */
+.site-bg {
+  background-color: #eef4fc;
+  background-image:
+    radial-gradient(circle at 12% 18%, rgba(59, 130, 246, 0.14), transparent 34%),
+    radial-gradient(circle at 88% 10%, rgba(245, 158, 11, 0.12), transparent 32%),
+    radial-gradient(circle at 50% 100%, rgba(16, 185, 129, 0.1), transparent 38%),
+    linear-gradient(180deg, #f8fbff 0%, #eaf2ff 100%);
+  background-size: cover, cover, cover, cover;
+  background-repeat: no-repeat, no-repeat, no-repeat, repeat;
+  background-attachment: fixed;
 }
 
 /*
@@ -326,9 +344,15 @@
   --color-lt-line-2: #28262d; /* 卡片头分隔线/输入边 */
   --color-lt-dashed: #43454a; /* 虚线边框 */
   --color-lt-hover: #2d2e31; /* 行 hover */
+  --paw-ink: rgb(200, 205, 215); /* 动态爪印背景线条色（暗色浅色） */
 }
 .dark body {
   background: #292a2d;
+}
+/* 暗色：清空日间光斑渐变，回到深灰纯色底 */
+.dark .site-bg {
+  background-color: #292a2d;
+  background-image: none;
 }
 
 /* ============ 简蓝主题组件基元 ============ */
