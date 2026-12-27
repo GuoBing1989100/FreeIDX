@@ -276,7 +276,8 @@ describe('只读接口集成（T1-4 DoD）', () => {
     expect(r.username).toBe('user2');
     expect(r.avatar).toBe(9);
     expect(r.quoted).toEqual({ pid: 1, username: 'admin', messageSnippet: '首贴内容' });
-    expect(d.perms).toEqual({ allowpost: true, allowupdate: false, allowdelete: false, allowmod: false, seeCheck: false });
+    // 公共缓存副本：版务/回复权限位固定 false，真实值由 /me 合并（#155 拆分）
+    expect(d.perms).toEqual({ allowpost: false, allowupdate: false, allowdelete: false, allowmod: false, seeCheck: false });
     /* 0043 管理员金币奖励公开记录：发放人/金额/备注随详情下发，全员可见 */
     expect(d.rewards).toHaveLength(1);
     expect(d.rewards[0]).toMatchObject({ gold: 50, username: 'admin', note: '优质资源' });
@@ -317,12 +318,10 @@ describe('只读接口集成（T1-4 DoD）', () => {
     expect(batches).toBeLessThanOrEqual(3);
   });
 
-  it('GET /api/threads/2?page=2 付费帖：补查首帖判断付费段，游客 purchased=false', async () => {
-    /* 第 2 页起 posts 不含首帖：必须靠批 ③ 里的 firstFmt 补查判断有没有 [ttPay] 段，
-       否则 purchased 会误判为 true（购买入口消失）。这里锁住批量化后的这条路径。 */
+  it('GET /api/threads/2?page=2 付费帖：公共副本游客口径 purchased=false，不补查首帖/不查购买记录', async () => {
+    /* #155 第1期：公共缓存副本只走最严游客口径，付费段判定与购买记录归 /me、/content；
+       详情不再补查首帖正文，也不查当前用户购买记录，避免个人态进共享缓存。 */
     const { env, calls } = envFor([
-      // 顺序敏感：先于「posts by tid」规则，避免被它抢走
-      { test: /message_fmt FROM bbs_post/, rows: [{ message_fmt: '<p>[ttPay]付费内容[/ttPay]</p>' }] },
       { test: /FROM bbs_thread WHERE tid = \?/, first: { ...DETAIL, content_buy: 100, content_buy_type: 1 } },
       {
         test: /FROM bbs_post WHERE tid = \?/,
@@ -339,8 +338,8 @@ describe('只读接口集成（T1-4 DoD）', () => {
     const body = await json(res);
     expect(body.code).toBe(Code.OK);
     expect((body.data as { purchased: boolean }).purchased).toBe(false);
-    // 首帖正文确实被补查过一次（付费段判定依赖它）
-    expect(calls.some((c) => /message_fmt FROM bbs_post WHERE tid = \? AND isfirst = 1/.test(c.sql))).toBe(true);
+    // 公共副本不补查首帖正文判付费段
+    expect(calls.some((c) => /message_fmt FROM bbs_post WHERE tid = \? AND isfirst = 1/.test(c.sql))).toBe(false);
     // 游客不查购买记录（viewer.uid=0），批 ④ 不产生
     expect(calls.some((c) => /FROM bbs_paylist WHERE tid = \? AND uid = \? AND type = 1/.test(c.sql))).toBe(false);
   });
@@ -387,7 +386,7 @@ describe('只读接口集成（T1-4 DoD）', () => {
     expect(calls.some((c) => /FROM bbs_paylist WHERE tid = \? AND uid = \? AND type = 1/.test(c.sql))).toBe(false);
   });
 
-  it('GET /api/threads/2 付费帖：管理员(gid=1)非作者且未购买，仍豁免付费墙 purchased=true', async () => {
+  it('GET /api/threads/2 付费帖：公共副本对管理员也按游客脱敏 purchased=false（组级豁免见 /me）', async () => {
     /* 回归：purchased 曾只看 paylist 或作者，管理员查看他人付费帖被误拦。
        管理员 uid=3（主题作者 uid=1）、paylist 查空，修复后凭 gid=1 直接放行。 */
     const nowSec = Math.floor(Date.now() / 1000);
@@ -416,7 +415,10 @@ describe('只读接口集成（T1-4 DoD）', () => {
     const res = await app.request('/api/threads/2', { headers: { cookie: 'sid=sessA' } }, env as never, { waitUntil: () => {} } as never);
     const body = await json(res);
     expect(body.code).toBe(Code.OK);
-    expect((body.data as { purchased: boolean }).purchased).toBe(true);
+    const detail = body.data as { purchased: boolean; posts: { list: Array<{ messageFmt: string }> } };
+    expect(detail.purchased).toBe(false);
+    // R1：公共副本即便访问者是管理员，付费段正文也不得泄露
+    expect(detail.posts.list[0]!.messageFmt).not.toContain('付费内容');
   });
 
   it('GET /api/threads/2/hot-posts：管理员 includeFirst=1 可读到完整付费段（gid=1 豁免）', async () => {
@@ -755,6 +757,8 @@ describe('只读接口集成（T1-4 DoD）', () => {
       expect(data.list).toHaveLength(2);
       expect(data.list[0]!.messageFmt).toBe('<p>首贴内容</p>');
       expect(data.list[1]!.messageFmt).toBe('<p>回复内容</p>');
+      // 游客不可编辑：不下发原文 message（编辑回显仅对可编辑者）
+      expect(data.list[0]!.message).toBeUndefined();
     });
 
     it('游客访问付费帖：未登录直接拒绝，不下发正文', async () => {
@@ -820,6 +824,33 @@ describe('只读接口集成（T1-4 DoD）', () => {
       expect(body.code).toBe(Code.OK);
       const data = body.data as ThreadContentData;
       expect(data.list[0]!.messageFmt).toBe('<p>[ttPay]付费内容[/ttPay]</p>');
+      // 管理员豁免且可编辑：回传原文 message 供编辑回显
+      expect(data.list[0]!.message).toBe('原始首贴');
+    });
+
+    it('作者访问：回复可见附件随正文二次回传（含 replyHide 件）', async () => {
+      const nowSec = Math.floor(Date.now() / 1000);
+      const rules: SqlRule[] = [
+        { test: /FROM bbs_session WHERE sid/, first: { uid: 1, last_date: nowSec } },
+        {
+          test: /token_version FROM bbs_user WHERE uid = \?/,
+          first: { uid: 1, gid: 1, password: '', salt: '', token_version: 0, avatar: 0, username: 'admin', email: '', ok: 1, ban_scope: 0, ban_until: 0, ban_reason: '' },
+        },
+        {
+          test: /bbs_attach/,
+          rows: [
+            { aid: 9, pid: 1, uid: 1, orgfilename: 'secret.zip', filesize: 123, isimage: 0, width: 0, height: 0, downloads: 0, create_date: 1700000001, reply_hide: 1 },
+          ],
+        },
+        ...baseRules(),
+      ];
+      const { env } = envFor(rules);
+      const body = await json(await app.request('/api/threads/2/content', { headers: { cookie: 'sid=sessA' } }, env as never));
+      expect(body.code).toBe(Code.OK);
+      const data = body.data as ThreadContentData;
+      expect(data.list[0]!.attaches).toHaveLength(1);
+      expect(data.list[0]!.attaches![0]!.orgfilename).toBe('secret.zip');
+      expect(data.list[0]!.attaches![0]!.replyHide).toBe(true);
     });
   });
 });

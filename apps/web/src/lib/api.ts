@@ -11,6 +11,8 @@ import type {
   ThreadListItem,
   BountyConfigPublic,
   BountySettleResult,
+  ThreadDetailMe,
+  ThreadContentData,
 } from '@freeidx/shared';
 import { Code, createFrontTranslator, DEFAULT_LOCALE, type FrontKey } from '@freeidx/shared';
 import { getLoadedBundle } from '@freeidx/shared/i18n/bundles';
@@ -347,6 +349,22 @@ export function fetchMyReplies(beforePid?: number): Promise<UserReplyPage> {
 /** 改密（§8.4）：入参为前端预哈希 md5(明文)，与 login/register 口径一致 */
 export function changePassword(req: { oldPassword: string; newPassword: string }): Promise<unknown> {
   return apiSend('POST', '/api/user/password', req);
+}
+
+/**
+ * GET /api/threads/:tid/me：当前访问者在本帖的身份态（#155 拆分，登录轨不进边缘缓存）。
+ * 与公共详情合并：偏好/权限/购买态来自此端点，公开计数与作者资料留在公共副本。
+ */
+export function fetchThreadMe(tid: number, opts?: { signal?: AbortSignal }): Promise<ThreadDetailMe> {
+  return apiGet<ThreadDetailMe>(`/api/threads/${tid}/me`, opts);
+}
+
+/**
+ * GET /api/threads/:tid/content?page=：解锁后返回本页完整楼层正文（#155 拆分）。
+ * 仅在 purchased / hiddenVisible 解锁后调用；服务端重新判定权限，不信赖前端标志。
+ */
+export function fetchThreadContent(tid: number, page: number, opts?: { signal?: AbortSignal }): Promise<ThreadContentData> {
+  return apiGet<ThreadContentData>(`/api/threads/${tid}/content?page=${page}`, opts);
 }
 
 export function toggleLike(tid: number): Promise<{ likes: number; liked: boolean }> {

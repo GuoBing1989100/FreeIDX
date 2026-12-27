@@ -454,7 +454,14 @@ export interface ThreadDetailMe {
  * 服务端重新判定 purchased / hiddenVisible，未解锁时返回脱敏口径；不信赖前端标志。
  */
 export interface ThreadContentData {
-  list: Array<{ pid: number; messageFmt: string }>;
+  list: Array<{
+    pid: number;
+    messageFmt: string;
+    /** 仅当访问者可编辑该楼层时返回原文（编辑回显用） */
+    message?: string;
+    /** 解锁后本楼层完整附件（含回复可见件）；未解锁楼层不下发 */
+    attaches?: AttachItem[];
+  }>;
 }
 
 /** 收藏者：GET /api/threads/:tid/favoriters */

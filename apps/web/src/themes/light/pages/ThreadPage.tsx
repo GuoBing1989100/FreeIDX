@@ -1,8 +1,8 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { Code, PageSize, type FavoriterItem, type FrontKey, type HotPostsData, type PostItem, type ThreadDetail } from '@freeidx/shared';
-import { acceptBounty, cancelBounty, ApiError, apiGet, checkAudit, createReply, deletePost, fetchPostReplies, fetchQuickReplyMessage, fmtDate, getThreadPaylist, modThreads, payThread, recycleThread, rewardThread, tipThread, toggleFavorite, toggleLike, togglePostLike, updatePost } from '../../../lib/api';
+import { Code, PageSize, type FavoriterItem, type FrontKey, type HotPostsData, type PostItem, type ThreadDetail, type ThreadDetailMe } from '@freeidx/shared';
+import { acceptBounty, cancelBounty, ApiError, apiGet, checkAudit, createReply, deletePost, fetchPostReplies, fetchQuickReplyMessage, fetchThreadContent, fetchThreadMe, fmtDate, getThreadPaylist, modThreads, payThread, recycleThread, rewardThread, tipThread, toggleFavorite, toggleLike, togglePostLike, updatePost } from '../../../lib/api';
 import { apiErrorMessage } from '../../../lib/errors';
 import { clearComposeDraft, editScope, readComposeDraft, writeComposeDraft, type ComposeDraft } from '../../../lib/compose-draft';
 import { idParam, posInt } from '../../../lib/params';
@@ -322,11 +322,20 @@ export function ThreadPage() {
   });
   const replyHead = replies.data?.pages[0]?.head;
   const replyItems = replies.data?.pages.flatMap((pg) => pg.list) ?? [];
+  /* #155 拆分：公共详情 / 身份态 / 解锁正文三条 query 的键（常量上移，供各处写操作失效复用） */
+  const meKey = ['thread-me', tid];
+  const contentKey = ['thread-content', tid, page];
+  /** 写操作后同时失效公共副本、身份态与解锁正文，使权限/购买/正文以服务端真值刷新 */
+  const invalidateThread = () => {
+    void qc.invalidateQueries({ queryKey: meKey });
+    void qc.invalidateQueries({ queryKey: contentKey });
+    void qc.invalidateQueries({ queryKey: ['thread', tid] });
+  };
   /* 楼层点赞：toggle 后刷新主题详情与热门回复 */
   const postLike = useMutation({
     mutationFn: (p: PostItem) => togglePostLike(p.pid),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['thread', tid] });
+      invalidateThread();
       void qc.invalidateQueries({ queryKey: ['hot-posts', tid] });
     },
   });
@@ -354,7 +363,7 @@ export function ThreadPage() {
     try {
       await modThreads({ tids: [tid], action, value });
       setModDlg(null);
-      void qc.invalidateQueries({ queryKey: ['thread', tid] });
+      invalidateThread();
       void qc.invalidateQueries({ queryKey: ['threads'] });
     } catch (e) {
       setModErr(e instanceof Error ? e.message : t('operation_failed'));
@@ -370,7 +379,7 @@ export function ThreadPage() {
     try {
       await modThreads({ tids: [tid], action: 'test', value });
       setTestDlg(false);
-      void qc.invalidateQueries({ queryKey: ['thread', tid] });
+      invalidateThread();
       void qc.invalidateQueries({ queryKey: ['threads'] });
     } catch (e) {
       setTestErr(e instanceof Error ? e.message : t('operation_failed'));
@@ -400,7 +409,7 @@ export function ThreadPage() {
       await rewardThread({ tid, amount, note: rewardNote.trim() || undefined });
       setRewardDlg(false);
       await refreshMe();
-      void qc.invalidateQueries({ queryKey: ['thread', tid] });
+      invalidateThread();
     } catch (e) {
       setRewardErr(e instanceof Error ? e.message : t('operation_failed'));
     } finally {
@@ -428,7 +437,7 @@ export function ThreadPage() {
       setTipDlg(false);
       setTipAmount('');
       await refreshMe();
-      void qc.invalidateQueries({ queryKey: ['thread', tid] });
+      invalidateThread();
     } catch (e) {
       setTipErr(e instanceof Error ? e.message : t('operation_failed'));
     } finally {
@@ -452,7 +461,7 @@ export function ThreadPage() {
     try {
       await acceptBounty(tid, pid);
       await refreshMe();
-      void qc.invalidateQueries({ queryKey: ['thread', tid] });
+      invalidateThread();
     } catch (e) {
       setBountyErr(e instanceof Error ? e.message : t('operation_failed'));
     } finally {
@@ -470,7 +479,7 @@ export function ThreadPage() {
     try {
       await cancelBounty(tid);
       await refreshMe();
-      void qc.invalidateQueries({ queryKey: ['thread', tid] });
+      invalidateThread();
     } catch (e) {
       setBountyErr(e instanceof Error ? e.message : t('operation_failed'));
     } finally {
@@ -491,7 +500,7 @@ export function ThreadPage() {
         navigate(`/forum/${th.fid}`);
         return;
       }
-      void qc.invalidateQueries({ queryKey: ['thread', tid] });
+      invalidateThread();
     } catch (e) {
       setChkErr(e instanceof Error ? e.message : t('operation_failed'));
     } finally {
@@ -512,7 +521,7 @@ export function ThreadPage() {
         navigate(`/forum/${th.fid}`);
         return;
       }
-      void qc.invalidateQueries({ queryKey: ['thread', tid] });
+      invalidateThread();
     } catch (e) {
       setChkErr(e instanceof Error ? e.message : t('operation_failed'));
     } finally {
@@ -523,7 +532,7 @@ export function ThreadPage() {
   /** 回帖现场审核（PostCard 透传：act=1；删除后该楼层随刷新消失） */
   const auditPost = async (pid: number, opt: number) => {
     await checkAudit(1, pid, opt);
-    void qc.invalidateQueries({ queryKey: ['thread', tid] });
+    invalidateThread();
     void qc.invalidateQueries({ queryKey: ['threads'] });
   };
 
@@ -534,25 +543,45 @@ export function ThreadPage() {
     placeholderData: keepPreviousData,
   });
 
+  /* #155 拆分：公共详情（游客口径）进边缘缓存；身份态（已赞/已藏/购买/回复可见/权限/楼层赞与可编辑集合）
+     由 /me 实时返回（登录轨不缓存），前端合并到公共副本上。 */
+  const meQ = useQuery({
+    queryKey: meKey,
+    queryFn: ({ signal }) => fetchThreadMe(tid, { signal }),
+    placeholderData: keepPreviousData,
+  });
+  const meData = meQ.data;
+  /* 仅在购买 / 回复可见解锁后二次拉本页完整正文（/content）；未解锁沿用公共副本的脱敏正文 */
+  const unlocked = Boolean(meData && (meData.purchased || meData.hiddenVisible));
+  const contentQ = useQuery({
+    queryKey: contentKey,
+    queryFn: ({ signal }) => fetchThreadContent(tid, page, { signal }),
+    enabled: unlocked,
+    placeholderData: keepPreviousData,
+  });
+
   /* A4 点赞 / A5 收藏 toggle：乐观翻转 + 失败回滚，settled 后以服务端计数为准 */
   const [socialErr, setSocialErr] = useState('');
   const like = useMutation({
     mutationFn: () => toggleLike(tid),
     onMutate: async () => {
       setSocialErr('');
+      await qc.cancelQueries({ queryKey: meKey });
       await qc.cancelQueries({ queryKey });
-      const prev = qc.getQueryData<ThreadDetail>(queryKey);
-      if (prev) {
-        qc.setQueryData<ThreadDetail>(queryKey, { ...prev, liked: !prev.liked, likes: prev.likes + (prev.liked ? -1 : 1) });
-      }
-      return { prev };
+      const prevMe = qc.getQueryData<ThreadDetailMe>(meKey);
+      const prevDetail = qc.getQueryData<ThreadDetail>(queryKey);
+      if (prevMe) qc.setQueryData<ThreadDetailMe>(meKey, { ...prevMe, liked: !prevMe.liked });
+      if (prevDetail) qc.setQueryData<ThreadDetail>(queryKey, { ...prevDetail, likes: prevDetail.likes + (prevMe?.liked ? -1 : 1) });
+      return { prevMe, prevDetail };
     },
     onError: (e, _v, ctx) => {
-      if (ctx?.prev) qc.setQueryData(queryKey, ctx.prev);
+      if (ctx?.prevMe) qc.setQueryData(meKey, ctx.prevMe);
+      if (ctx?.prevDetail) qc.setQueryData(queryKey, ctx.prevDetail);
       setSocialErr(e instanceof Error ? e.message : t('operation_failed'));
     },
     onSettled: () => {
-      void qc.invalidateQueries({ queryKey: ['thread', tid] });
+      void qc.invalidateQueries({ queryKey: meKey });
+      invalidateThread();
       void qc.invalidateQueries({ queryKey: ['my-likes'] });
       void qc.invalidateQueries({ queryKey: ['favoriters', tid] });
       void qc.invalidateQueries({ queryKey: ['my-favorites'] });
@@ -562,23 +591,22 @@ export function ThreadPage() {
     mutationFn: () => toggleFavorite(tid),
     onMutate: async () => {
       setSocialErr('');
+      await qc.cancelQueries({ queryKey: meKey });
       await qc.cancelQueries({ queryKey });
-      const prev = qc.getQueryData<ThreadDetail>(queryKey);
-      if (prev) {
-        qc.setQueryData<ThreadDetail>(queryKey, {
-          ...prev,
-          favorited: !prev.favorited,
-          favorites: prev.favorites + (prev.favorited ? -1 : 1),
-        });
-      }
-      return { prev };
+      const prevMe = qc.getQueryData<ThreadDetailMe>(meKey);
+      const prevDetail = qc.getQueryData<ThreadDetail>(queryKey);
+      if (prevMe) qc.setQueryData<ThreadDetailMe>(meKey, { ...prevMe, favorited: !prevMe.favorited });
+      if (prevDetail) qc.setQueryData<ThreadDetail>(queryKey, { ...prevDetail, favorites: prevDetail.favorites + (prevMe?.favorited ? -1 : 1) });
+      return { prevMe, prevDetail };
     },
     onError: (e, _v, ctx) => {
-      if (ctx?.prev) qc.setQueryData(queryKey, ctx.prev);
+      if (ctx?.prevMe) qc.setQueryData(meKey, ctx.prevMe);
+      if (ctx?.prevDetail) qc.setQueryData(queryKey, ctx.prevDetail);
       setSocialErr(e instanceof Error ? e.message : t('operation_failed'));
     },
     onSettled: () => {
-      void qc.invalidateQueries({ queryKey: ['thread', tid] });
+      void qc.invalidateQueries({ queryKey: meKey });
+      invalidateThread();
       void qc.invalidateQueries({ queryKey: ['favoriters', tid] });
       void qc.invalidateQueries({ queryKey: ['my-favorites'] });
       void qc.invalidateQueries({ queryKey: ['my-likes'] });
@@ -596,7 +624,45 @@ export function ThreadPage() {
     if (q.data) markRead(tid);
   }, [q.data, tid, markRead]);
 
-  const d = q.data;
+  /* 合并公共副本 + /me 身份态 + /content 解锁正文：meData 未到时先沿用公共副本（游客口径），到达后覆盖个人态 */
+  const d = useMemo<ThreadDetail | undefined>(() => {
+    const base = q.data;
+    if (!base || !meData) return base;
+    const contentMap = new Map((contentQ.data?.list ?? []).map((x) => [x.pid, x]));
+    const likedSet = new Set(meData.likedPids);
+    const editSet = new Set(meData.canEditPids);
+    const delSet = new Set(meData.canDeletePids);
+    const list = base.posts.list.map((p) => {
+      const c = contentMap.get(p.pid);
+      return {
+        ...p,
+        liked: likedSet.has(p.pid),
+        allowupdate: editSet.has(p.pid),
+        allowdelete: delSet.has(p.pid),
+        ...(c
+          ? {
+              messageFmt: c.messageFmt,
+              ...(c.message !== undefined ? { message: c.message } : {}),
+              // 解锁后以 /content 完整附件覆盖公共副本的剥离结果，回复可见件不再锁定
+              attaches: c.attaches ?? p.attaches,
+              lockedAttachCount: 0,
+            }
+          : {}),
+      };
+    });
+    return {
+      ...base,
+      liked: meData.liked,
+      favorited: meData.favorited,
+      purchased: meData.purchased,
+      hiddenVisible: meData.hiddenVisible,
+      perms: meData.perms,
+      bounty: base.bounty && meData.bounty
+        ? { ...base.bounty, canAccept: meData.bounty.canAccept, canCancel: meData.bounty.canCancel }
+        : base.bounty,
+      posts: { ...base.posts, list },
+    };
+  }, [q.data, meData, contentQ.data]);
   const th = d?.thread;
   /* 标签页标题：主题加载后覆盖 Layout 基线为「主题标题 - 站点名」。
      setting 未到时不写（壳页 SSR 的标题比内置品牌 "FreeIDX" 正确），避免刷新闪一下品牌名 */
@@ -708,7 +774,7 @@ export function ThreadPage() {
     },
     onSettled: () => {
       if (light.threadReplyReload) return;
-      void qc.invalidateQueries({ queryKey: ['thread', tid] });
+      invalidateThread();
       void qc.invalidateQueries({ queryKey: ['threads'] }); // 版块列表回复数/最后回复随回帖刷新
       void refresh();
     },
@@ -749,7 +815,7 @@ export function ThreadPage() {
       throw e;
     },
     onSettled: (_d, _e, vars) => {
-      void qc.invalidateQueries({ queryKey: ['thread', tid] });
+      invalidateThread();
       // 标题变更同步版块/首页列表里的主题标题
       if (vars.change.subject !== undefined) void qc.invalidateQueries({ queryKey: ['threads'] });
     },
@@ -770,7 +836,7 @@ export function ThreadPage() {
       if (post.isfirst > 0 && fid) navigate(`/forum/${fid}`);
     },
     onSettled: () => {
-      void qc.invalidateQueries({ queryKey: ['thread', tid] });
+      invalidateThread();
       void qc.invalidateQueries({ queryKey: ['threads'] }); // 删除回帖/主题同步刷新列表计数
       void refresh();
     },
@@ -942,7 +1008,7 @@ export function ThreadPage() {
     try {
       await payThread(tid);
       setPayOpen(false);
-      void qc.invalidateQueries({ queryKey: ['thread', tid] });
+      invalidateThread();
       void qc.invalidateQueries({ queryKey: ['threads'] });
       void qc.invalidateQueries({ queryKey: ['thread-paylist', tid] });
       void refresh();
