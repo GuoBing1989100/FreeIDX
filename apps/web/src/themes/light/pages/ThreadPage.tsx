@@ -1827,7 +1827,7 @@ export function ThreadPage() {
         </div>
 
         {/* ============ 右栏作者卡（仅 lg+）============ */}
-        <aside className="hidden w-[285px] shrink-0 self-start lg:sticky lg:top-[83px] lg:z-10 lg:block">
+        <aside className="hidden w-[285px] shrink-0 self-start lg:sticky lg:top-[83px] lg:z-10 lg:max-h-[calc(100dvh-83px)] lg:overflow-y-auto lg:pr-1">
           {th && (
             <>
               <section className="zh-card mb-4 overflow-hidden">

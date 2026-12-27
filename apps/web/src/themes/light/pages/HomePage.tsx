@@ -149,8 +149,10 @@ export function HomePage() {
           )}
         </Card>
       </div>
-      {/* 右栏（3/12 栅格：用户卡/签到/热门收藏/排行/站点数据/用户榜） */}
-      <aside className="w-full shrink-0 self-start lg:sticky lg:top-[83px] lg:z-10 lg:block lg:w-[285px]">
+      {/* 右栏（3/12 栅格：用户卡/签到/热门收藏/排行/站点数据/用户榜）
+          内容常高于一屏：限制在视口内独立滚动（sticky 吸顶后内部滚动），
+          否则超高时 sticky 失效、随整页滚动，右栏底部必须拉到页面最底才可见。 */}
+      <aside className="w-full shrink-0 self-start lg:sticky lg:top-[83px] lg:z-10 lg:block lg:w-[285px] lg:max-h-[calc(100dvh-83px)] lg:overflow-y-auto lg:pr-1">
         {light.indexUserinfo &&
           (me ? (
             <>
