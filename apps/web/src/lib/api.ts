@@ -755,10 +755,10 @@ export function getMyPurchased(page = 1): Promise<PurchasedData> {
   return apiGet<PurchasedData>(`/api/me/credits/purchased?page=${page}`);
 }
 
-/** UI 日期格式化 locale（跟随站点语言，I18nProvider 启动时注入；默认 en-us） */
-let uiLocaleState = 'en-us';
+/** UI 日期格式化 locale（跟随站点语言，I18nProvider 启动时注入；默认 zh-cn） */
+let uiLocaleState = 'zh-cn';
 export function setUiLocale(lang: string): void {
-  uiLocaleState = lang || 'en-us';
+  uiLocaleState = lang || 'zh-cn';
 }
 export function uiLocale(): string {
   return uiLocaleState;

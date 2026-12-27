@@ -164,18 +164,7 @@ export const MCP_FORUM_TOOLS: McpToolDef[] = [
   {
     name: 'forum_get',
     scope: 'admin',
-    description: L(
-      '读取版块的文案配置：名称、简介、公告、SEO 标题、SEO 关键词，以及它们各自的多语言映射。仅管理员令牌可用，且需在后台打开「允许修改版块文案」开关。',
-      '讀取版塊的文案設定：名稱、簡介、公告、SEO 標題、SEO 關鍵詞，以及它們各自的多語言對映。僅管理員權杖可用，且需在後台開啟「允許修改版塊文案」開關。',
-      'Read a forum text config: name, brief, announcement, SEO title, SEO keywords and their multilingual maps. Administrator token only, and the "allow forum text editing" switch must be on.',
-      'Читать текстовую конфигурацию раздела: название, описание, объявление, SEO-заголовок, SEO-ключевые слова и их переводы. Только токен администратора и включённый переключатель в админке.',
-      'อ่านคอนฟิกข้อความของบอร์ด: ชื่อ คำอธิบาย ประกาศ SEO title SEO keywords และแมปหลายภาษา ใช้ได้เฉพาะโทเคนผู้ดูแล และต้องเปิดสวิตช์ในหลังบ้าน',
-      'Liest die Textkonfiguration eines Forums: Name, Kurzbeschreibung, Ankündigung, SEO-Titel, SEO-Keywords und deren Übersetzungen. Nur Admin-Token und aktivierter Schalter im Backend.',
-      'フォーラムの文案設定（名前・概要・告知・SEO タイトル・SEO キーワードと各多言語マップ）を読みます。管理者トークンかつ管理画面のスイッチがオンの場合のみ利用できます。',
-      '게시판 문구 설정(이름, 설명, 공지, SEO 제목, SEO 키워드 및 각 다국어 매핑)을 읽습니다. 관리자 토큰과 관리 화면 스위치가 켜져 있어야 합니다.',
-      'Lee la configuración de textos de un foro: nombre, descripción, anuncio, título SEO, palabras clave SEO y sus mapas multilingües. Solo con token de administrador y el interruptor activado.',
-      'Lit la configuration textuelle d’un forum : nom, description, annonce, titre SEO, mots-clés SEO et leurs traductions. Réservé à un jeton administrateur, avec l’interrupteur activé.',
-    ),
+    description: L('读取版块的文案配置：名称、简介、公告、SEO 标题、SEO 关键词，以及它们各自的多语言映射。仅管理员令牌可用，且需在后台打开「允许修改版块文案」开关。', '讀取版塊的文案設定：名稱、簡介、公告、SEO 標題、SEO 關鍵詞，以及它們各自的多語言對映。僅管理員權杖可用，且需在後台開啟「允許修改版塊文案」開關。'),
     inputSchema: {
       type: 'object',
       properties: {
@@ -189,18 +178,7 @@ export const MCP_FORUM_TOOLS: McpToolDef[] = [
   {
     name: 'forum_update',
     scope: 'admin',
-    description: L(
-      '修改版块的名称/简介/公告/SEO 标题/SEO 关键词及其多语言映射。只更新显式传入的字段；传空字符串或空对象即清空（主名称不允许清空）。仅管理员令牌可用，且需在后台打开「允许修改版块文案」开关。',
-      '修改版塊的名稱/簡介/公告/SEO 標題/SEO 關鍵詞及其多語言對映。只更新明確傳入的欄位；傳空字串或空物件即清空（主名稱不允許清空）。僅管理員權杖可用，且需在後台開啟「允許修改版塊文案」開關。',
-      'Update a forum name / brief / announcement / SEO title / SEO keywords and their multilingual maps. Only the fields you pass are written; an empty string or empty object clears that text (the primary name cannot be cleared). Administrator token only, and the "allow forum text editing" switch must be on.',
-      'Обновить название / описание / объявление / SEO-заголовок / SEO-ключевые слова и их переводы. Записываются только переданные поля; пустая строка или пустой объект очищают значение (основное название очистить нельзя). Только токен администратора и включённый переключатель.',
-      'แก้ไขชื่อ/คำอธิบาย/ประกาศ/SEO title/SEO keywords และแมปหลายภาษา เขียนเฉพาะฟิลด์ที่ส่งมา ส่งสตริงว่างหรือออบเจ็กต์ว่างเพื่อล้างค่า (ชื่อหลักล้างไม่ได้) ใช้ได้เฉพาะโทเคนผู้ดูแลและต้องเปิดสวิตช์',
-      'Aktualisiert Name / Kurzbeschreibung / Ankündigung / SEO-Titel / SEO-Keywords und deren Übersetzungen. Nur übergebene Felder werden geschrieben; leerer String oder leeres Objekt leert den Text (der Hauptname kann nicht geleert werden). Nur Admin-Token und aktivierter Schalter.',
-      'フォーラムの名前・概要・告知・SEO タイトル・SEO キーワードと多言語マップを更新します。渡した項目だけを書き込み、空文字や空オブジェクトで消去します（主名前は消去できません）。管理者トークンかつスイッチがオンの場合のみ。',
-      '게시판 이름/설명/공지/SEO 제목/SEO 키워드와 다국어 매핑을 수정합니다. 전달한 필드만 기록하며, 빈 문자열이나 빈 객체를 보내면 지워집니다(기본 이름은 지울 수 없음). 관리자 토큰과 스위치가 필요합니다.',
-      'Actualiza nombre / descripción / anuncio / título SEO / palabras clave SEO y sus mapas multilingües. Solo se escriben los campos enviados; una cadena u objeto vacío borra ese texto (el nombre principal no se puede borrar). Solo con token de administrador y el interruptor activado.',
-      'Met à jour le nom / la description / l’annonce / le titre SEO / les mots-clés SEO et leurs traductions. Seuls les champs transmis sont écrits ; une chaîne ou un objet vide efface le texte (le nom principal ne peut pas être vidé). Réservé à un jeton administrateur, avec l’interrupteur activé.',
-    ),
+    description: L('修改版块的名称/简介/公告/SEO 标题/SEO 关键词及其多语言映射。只更新显式传入的字段；传空字符串或空对象即清空（主名称不允许清空）。仅管理员令牌可用，且需在后台打开「允许修改版块文案」开关。', '修改版塊的名稱/簡介/公告/SEO 標題/SEO 關鍵詞及其多語言對映。只更新明確傳入的欄位；傳空字串或空物件即清空（主名稱不允許清空）。僅管理員權杖可用，且需在後台開啟「允許修改版塊文案」開關。'),
     inputSchema: {
       type: 'object',
       properties: {

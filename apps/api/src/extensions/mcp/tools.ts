@@ -509,36 +509,14 @@ const PAGE_SIZE_SCHEMA = { type: 'integer', minimum: 1, maximum: 50, description
 export const CORE_MCP_TOOLS: McpToolDef[] = [
   tool(
     'forum_list',
-    L(
-      '列出当前令牌持有者有权访问的版块（含版块 ID、名称、简介与主题数）。',
-      '列出目前權杖持有者有權存取的版塊（含版塊 ID、名稱、簡介與主題數）。',
-      'List forums the token owner may read, with forum id, name, brief and thread counts.',
-      'Список разделов, доступных владельцу токена (ID, название, описание, число тем).',
-      'แสดงบอร์ดที่ผู้ถือโทเคนเข้าถึงได้ (ID ชื่อ คำอธิบาย จำนวนกระทู้)',
-      'Foren auflisten, die der Token-Inhaber lesen darf (ID, Name, Kurzbeschreibung, Themenzahl).',
-      'トークン所有者が閲覧できるフォーラムを一覧します（ID・名前・概要・スレッド数）。',
-      '토큰 소유자가 접근할 수 있는 게시판을 나열합니다(ID, 이름, 설명, 스레드 수).',
-      'Lista los foros a los que el titular del token puede acceder (ID, nombre, descripción, temas).',
-      'Liste les forums accessibles au propriétaire du jeton (ID, nom, description, sujets).',
-    ),
+    L('列出当前令牌持有者有权访问的版块（含版块 ID、名称、简介与主题数）。', '列出目前權杖持有者有權存取的版塊（含版塊 ID、名稱、簡介與主題數）。'),
     'read',
     { type: 'object', properties: {}, additionalProperties: false },
     forumList,
   ),
   tool(
     'thread_list',
-    L(
-      '按版块列出主题（游标分页）。fid 省略时返回全部可读版块的最新主题。',
-      '按版塊列出主題（游標分頁）。fid 省略時回傳全部可讀版塊的最新主題。',
-      'List threads by forum with cursor paging. Omit fid to list latest threads across all readable forums.',
-      'Темы раздела с курсорной разбивкой. Без fid — последние темы всех доступных разделов.',
-      'แสดงกระทู้ตามบอร์ดแบบเคอร์เซอร์ ถ้าไม่ระบุ fid จะแสดงกระทู้ล่าสุดของทุกบอร์ดที่อ่านได้',
-      'Themen je Forum mit Cursor-Blättern. Ohne fid: neueste Themen aller lesbaren Foren.',
-      'フォーラム別にスレッドを一覧します（カーソル方式）。fid 省略時は閲覧可能な全フォーラムの最新スレッドを返します。',
-      '게시판별 스레드를 커서 방식으로 나열합니다. fid를 생략하면 읽을 수 있는 모든 게시판의 최신 스레드를 반환합니다.',
-      'Lista temas por foro con paginación por cursor. Sin fid devuelve los últimos temas de todos los foros legibles.',
-      'Liste les sujets par forum avec pagination par curseur. Sans fid, renvoie les derniers sujets de tous les forums lisibles.',
-    ),
+    L('按版块列出主题（游标分页）。fid 省略时返回全部可读版块的最新主题。', '按版塊列出主題（游標分頁）。fid 省略時回傳全部可讀版塊的最新主題。'),
     'read',
     {
       type: 'object',
@@ -555,18 +533,7 @@ export const CORE_MCP_TOOLS: McpToolDef[] = [
   ),
   tool(
     'thread_get',
-    L(
-      '读取主题详情：标题、作者、正文与一页回复。付费主题未购买时正文按付费墙脱敏。',
-      '讀取主題詳情：標題、作者、正文與一頁回覆。付費主題未購買時正文按付費牆脫敏。',
-      'Read a thread: subject, author, body and one page of replies. Paid content is redacted unless purchased.',
-      'Чтение темы: заголовок, автор, текст и одна страница ответов. Платный текст скрыт без покупки.',
-      'อ่านกระทู้: หัวข้อ ผู้เขียน เนื้อหา และหนึ่งหน้าของการตอบกลับ เนื้อหาแบบเสียเงินจะถูกปิดบังหากยังไม่ซื้อ',
-      'Thema lesen: Titel, Autor, Text und eine Seite Antworten. Bezahlter Text wird ohne Kauf unkenntlich gemacht.',
-      'スレッド詳細（タイトル・作者・本文・返信1ページ）を読みます。有料部分は未購入だと伏せられます。',
-      '스레드 상세(제목, 작성자, 본문, 답글 1페이지)를 읽습니다. 유료 본문은 미구매 시 가려집니다.',
-      'Lee un tema: título, autor, cuerpo y una página de respuestas. El contenido de pago se oculta si no se compró.',
-      'Lit un sujet : titre, auteur, corps et une page de réponses. Le contenu payant est masqué sans achat.',
-    ),
+    L('读取主题详情：标题、作者、正文与一页回复。付费主题未购买时正文按付费墙脱敏。', '讀取主題詳情：標題、作者、正文與一頁回覆。付費主題未購買時正文按付費牆脫敏。'),
     'read',
     {
       type: 'object',
@@ -582,18 +549,7 @@ export const CORE_MCP_TOOLS: McpToolDef[] = [
   ),
   tool(
     'thread_replies',
-    L(
-      '按楼层游标拉取主题回复（翻页用），返回纯文本内容。',
-      '按樓層游標拉取主題回覆（翻頁用），回傳純文字內容。',
-      'Page through thread replies by floor cursor; returns plain-text content.',
-      'Постранично читать ответы темы по курсору этажа; текст в виде простого текста.',
-      'ไล่อ่านการตอบกลับตามเคอร์เซอร์ชั้น; คืนค่าเป็นข้อความล้วน',
-      'Antworten eines Themas per Beitrags-Cursor blättern; reiner Text.',
-      '投稿カーソルでスレッドの返信をページ送りします（プレーンテキスト）。',
-      '층 커서로 스레드 답글을 넘겨 읽습니다(일반 텍스트).',
-      'Recorre las respuestas por cursor de piso; devuelve texto plano.',
-      'Parcourt les réponses par curseur de message ; renvoie du texte brut.',
-    ),
+    L('按楼层游标拉取主题回复（翻页用），返回纯文本内容。', '按樓層游標拉取主題回覆（翻頁用），回傳純文字內容。'),
     'read',
     {
       type: 'object',
@@ -609,18 +565,7 @@ export const CORE_MCP_TOOLS: McpToolDef[] = [
   ),
   tool(
     'search',
-    L(
-      '站内搜索主题标题（range=all 时同时匹配正文），仅在可读版块内检索。',
-      '站內搜尋主題標題（range=all 時同時比對正文），僅在可讀版塊內檢索。',
-      'Search thread subjects (range=all also matches post bodies) across readable forums only.',
-      'Поиск по заголовкам тем (range=all также по тексту ответов) только в доступных разделах.',
-      'ค้นหาหัวข้อกระทู้ (range=all ค้นเนื้อหาด้วย) เฉพาะบอร์ดที่อ่านได้',
-      'Thementitel durchsuchen (range=all auch Beitragstexte), nur in lesbaren Foren.',
-      'スレッドタイトルを検索（range=all は本文も対象）。閲覧可能なフォーラムのみ。',
-      '스레드 제목 검색(range=all은 본문도 검색), 읽을 수 있는 게시판만.',
-      'Busca títulos de temas (range=all también cuerpos) solo en foros legibles.',
-      'Recherche les titres de sujets (range=all inclut les corps) dans les forums lisibles uniquement.',
-    ),
+    L('站内搜索主题标题（range=all 时同时匹配正文），仅在可读版块内检索。', '站內搜尋主題標題（range=all 時同時比對正文），僅在可讀版塊內檢索。'),
     'read',
     {
       type: 'object',
@@ -638,18 +583,7 @@ export const CORE_MCP_TOOLS: McpToolDef[] = [
   ),
   tool(
     'user_get',
-    L(
-      '查询用户公开资料（用户名、主题/帖子数、积分、注册与最近登录时间）。',
-      '查詢使用者公開資料（使用者名稱、主題/帖子數、積分、註冊與最近登入時間）。',
-      'Look up a user public profile (name, thread/post counts, credits, join and last-login time).',
-      'Публичный профиль пользователя (имя, число тем/сообщений, баллы, регистрация и последний вход).',
-      'ดูโปรไฟล์สาธารณะของผู้ใช้ (ชื่อ จำนวนกระทู้/โพสต์ เครดิต วันสมัครและเข้าสู่ระบบล่าสุด)',
-      'Öffentliches Profil (Name, Themen-/Beitragszahl, Punkte, Registrierung, letzter Login).',
-      'ユーザーの公開プロフィール（名前・スレッド/投稿数・ポイント・登録日・最終ログイン）。',
-      '사용자 공개 프로필(이름, 스레드/게시글 수, 포인트, 가입일, 최근 로그인).',
-      'Perfil público del usuario (nombre, temas/mensajes, créditos, alta y último acceso).',
-      'Profil public d’un utilisateur (nom, sujets/messages, crédits, inscription, dernière connexion).',
-    ),
+    L('查询用户公开资料（用户名、主题/帖子数、积分、注册与最近登录时间）。', '查詢使用者公開資料（使用者名稱、主題/帖子數、積分、註冊與最近登入時間）。'),
     'read',
     {
       type: 'object',
@@ -663,18 +597,7 @@ export const CORE_MCP_TOOLS: McpToolDef[] = [
   ),
   tool(
     'site_info',
-    L(
-      '读取站点信息与统计（站名、简介、访问档位、主题/帖子/用户/在线数）。',
-      '讀取站點資訊與統計（站名、簡介、存取檔位、主題/帖子/使用者/線上數）。',
-      'Read site info and stats (name, brief, access level, threads/posts/users/online).',
-      'Информация о сайте и статистика (название, описание, уровень доступа, темы/сообщения/пользователи/онлайн).',
-      'ข้อมูลไซต์และสถิติ (ชื่อ คำอธิบาย ระดับการเข้าถึง กระทู้/โพสต์/ผู้ใช้/ออนไลน์)',
-      'Site-Info und Statistik (Name, Beschreibung, Zugriffsstufe, Themen/Beiträge/Nutzer/Online).',
-      'サイト情報と統計（サイト名・概要・アクセス段階・スレッド/投稿/ユーザー/オンライン数）。',
-      '사이트 정보와 통계(이름, 설명, 접근 단계, 스레드/게시글/사용자/접속자 수).',
-      'Información y estadísticas del sitio (nombre, descripción, nivel de acceso, temas/mensajes/usuarios/en línea).',
-      'Infos et statistiques du site (nom, description, niveau d’accès, sujets/messages/utilisateurs/en ligne).',
-    ),
+    L('读取站点信息与统计（站名、简介、访问档位、主题/帖子/用户/在线数）。', '讀取站點資訊與統計（站名、簡介、存取檔位、主題/帖子/使用者/線上數）。'),
     'read',
     { type: 'object', properties: {}, additionalProperties: false },
     siteInfo,
@@ -713,17 +636,13 @@ export const CORE_MCP_RESOURCES: McpResourceDef[] = [
   {
     uriTemplate: 'freeidx://thread/{tid}',
     mimeType: 'application/json',
-    name: L(
-      '主题', '主題', 'Thread', 'Тема', 'กระทู้', 'Thema', 'スレッド', '스레드', 'Tema', 'Sujet',
-    ),
+    name: L('主题', '主題'),
     handler: async (vars, ctx) => (await threadGet({ tid: vars.tid }, ctx)).text,
   },
   {
     uriTemplate: 'freeidx://forum/{fid}',
     mimeType: 'application/json',
-    name: L(
-      '版块', '版塊', 'Forum', 'Раздел', 'บอร์ด', 'Forum', 'フォーラム', '게시판', 'Foro', 'Forum',
-    ),
+    name: L('版块', '版塊'),
     handler: forumResource,
   },
 ];

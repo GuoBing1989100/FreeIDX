@@ -129,7 +129,7 @@ export function renderFallbackHtml(meta: PageMeta, bodyHtml: string): string {
     .join('\n');
   return [
     '<!doctype html>',
-    `<html lang="${escAttr(meta.lang || 'en-us')}"><head><meta charset="utf-8">`,
+    `<html lang="${escAttr(meta.lang || 'zh-cn')}"><head><meta charset="utf-8">`,
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     `<title>${escAttr(meta.title)}</title>`,
     `<link rel="canonical" href="${escAttr(meta.canonical)}">`,

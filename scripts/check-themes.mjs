@@ -68,7 +68,7 @@ for (const dir of dirs) {
   if (!meta.name || typeof meta.name !== 'object') {
     fail(`主题 ${dir}/theme.json 缺少 name 对象`);
   } else {
-    for (const loc of ['zh-cn', 'en-us']) {
+    for (const loc of ['zh-cn', 'zh-tw']) {
       if (!meta.name[loc]) fail(`主题 ${dir}/theme.json 的 name 缺少 ${loc}`);
     }
   }

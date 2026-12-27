@@ -690,7 +690,7 @@ describe('边缘缓存：SPA 壳 HTML（人类页面导航）', () => {
     const off = scriptOf(await (await hit('/', {}, envFor() as never)).res.text());
     expect(off).toContain('window.__FI_THEME__');
     expect(run(off, { languages: ['zh-CN'] })).not.toContain(FONT);
-    // 1 档：中文界面正常网络预载，弱网/省流量跳过，非中文不预载
+    // 1 档：中文界面正常网络预载，弱网/省流量跳过；站点仅提供简繁，浏览器未命中清单时回落站点中文
     const onEnv = envWithLightFont(1);
     /* 壳页 HTML 的缓存键与路径无关（全站共用一条副本）：换环境前必须清掉，否则拿到上一条 0 档产物 */
     /* L0 是 isolate 级进程缓存（30s）：上一条 0 档请求已缓存了 light 配置，换环境必须先清 */
@@ -701,7 +701,7 @@ describe('边缘缓存：SPA 壳 HTML（人类页面导航）', () => {
     expect(run(on, { languages: ['zh-CN'], connection: { effectiveType: '4g' } })).toContain(FONT);
     expect(run(on, { languages: ['zh-CN'], connection: { saveData: true } })).not.toContain(FONT);
     expect(run(on, { languages: ['zh-CN'], connection: { effectiveType: '3g' } })).not.toContain(FONT);
-    expect(run(on, { languages: ['en-US'] })).not.toContain(FONT);
+    expect(run(on, { languages: ['en-US'] })).toContain(FONT); // 未命中清单 → 回落站点中文，跟随站点语言预载
   });
 
   it('全站固定暗色：壳页 <html> 首帧就带 dark；固定白色/跟随访客都不带', async () => {

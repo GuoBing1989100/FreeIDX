@@ -508,7 +508,7 @@ describe('只读接口集成（T1-4 DoD）', () => {
 
   it('GET /api/bootstrap：不再下发版块简介多语言（briefI18n 迁到 /api/forums/briefs）', async () => {
     const rules = baseRules({
-      forum: [{ ...FORUM_OPEN, brief_i18n: '{"zh-cn":"中文简介","en-us":"EN brief"}' }],
+      forum: [{ ...FORUM_OPEN, brief_i18n: '{"zh-cn":"中文简介","zh-tw":"繁體簡介"}' }],
     });
     const { env } = envFor(rules);
     const body = await json(await app.request('/api/bootstrap', {}, env as never));
@@ -522,7 +522,7 @@ describe('只读接口集成（T1-4 DoD）', () => {
   it('GET /api/forums/briefs：只返回可见且配了多语言简介的版块', async () => {
     const rules = baseRules({
       forum: [
-        { ...FORUM_OPEN, brief_i18n: '{"zh-cn":"中文简介","en-us":"EN brief"}' },
+        { ...FORUM_OPEN, brief_i18n: '{"zh-cn":"中文简介","zh-tw":"繁體簡介"}' },
         { ...FORUM_OPEN, fid: 2, name: '无多语言', brief_i18n: '' },
         { ...FORUM_OPEN, fid: 3, name: '私密版块', accesson: 1, brief_i18n: '{"zh-cn":"私密简介"}' },
       ],
@@ -531,7 +531,7 @@ describe('只读接口集成（T1-4 DoD）', () => {
     const body = await json(await app.request('/api/forums/briefs', {}, env as never));
     expect(body.code).toBe(Code.OK);
     const d = body.data as { list: { fid: number; briefI18n: Record<string, string> }[] };
-    expect(d.list).toEqual([{ fid: 1, briefI18n: { 'zh-cn': '中文简介', 'en-us': 'EN brief' } }]);
+    expect(d.list).toEqual([{ fid: 1, briefI18n: { 'zh-cn': '中文简介', 'zh-tw': '繁體簡介' } }]);
   });
 
   it('GET /api/bootstrap：顺带下发首页公告与在线人数（省掉两个独立请求）', async () => {
@@ -620,18 +620,18 @@ describe('只读接口集成（T1-4 DoD）', () => {
   });
 
   it('GET /api/bootstrap：版块绑定语言下发，且 locale 形式归一化为内容语言（0024）', async () => {
-    const rules = baseRules({ forum: [{ ...FORUM_OPEN, lang: 'ja-jp' }] });
+    const rules = baseRules({ forum: [{ ...FORUM_OPEN, lang: 'zh-cn' }] });
     const { env } = envFor(rules);
     const body = await json(await app.request('/api/bootstrap', {}, env as never));
     expect(body.code).toBe(Code.OK);
     const d = body.data as { forumlist: { fid: number; lang?: string }[] };
-    expect(d.forumlist[0]!.lang).toBe('ja');
+    expect(d.forumlist[0]!.lang).toBe('zh');
   });
 
   it('GET /api/bootstrap：子版块留空继承父版块，哨兵 none 解除继承，顶级哨兵归一回空串（0024）', async () => {
     const rules = baseRules({
       forum: [
-        { ...FORUM_OPEN, lang: 'ja' },
+        { ...FORUM_OPEN, lang: 'zh' },
         { ...FORUM_OPEN, fid: 2, name: '继承父版块', parent_fid: 1, lang: '' },
         { ...FORUM_OPEN, fid: 3, name: '解除继承', parent_fid: 1, lang: 'none' },
         { ...FORUM_OPEN, fid: 4, name: '顶级显式不限制', lang: 'none' },
@@ -642,8 +642,8 @@ describe('只读接口集成（T1-4 DoD）', () => {
     expect(body.code).toBe(Code.OK);
     const d = body.data as { forumlist: { fid: number; lang?: string }[] };
     const langOf = (fid: number) => d.forumlist.find((f) => f.fid === fid)?.lang;
-    expect(langOf(1)).toBe('ja');
-    expect(langOf(2)).toBe('ja'); // 留空 → 继承
+    expect(langOf(1)).toBe('zh');
+    expect(langOf(2)).toBe('zh'); // 留空 → 继承
     expect(langOf(3)).toBe(''); // 哨兵 → 解除继承
     expect(langOf(4)).toBe(''); // 顶级哨兵归一为空串（不外泄 'none'）
   });

@@ -1,6 +1,6 @@
 /**
  * i18n Provider：前台语言协商链 = 用户偏好（右上角切换器，localStorage 持久）
- *   > 浏览器语言（navigator.languages，命中 AVAILABLE_LOCALES）> 站点 setting.lang > 默认 en-us。
+ *   > 浏览器语言（navigator.languages，命中 AVAILABLE_LOCALES）> 站点 setting.lang > 默认简体。
  * 浏览器语言是「没选过语言」的访客的默认依据，站点语言退为第二回落（站长语言 ≠ 访客语言时不再强制站点语言）。
  */
 import {
@@ -76,11 +76,10 @@ function browserLocale(): string | null {
 }
 
 /**
- * 首屏语言：bootstrap 到达前的依据，优先级 —— 用户偏好 > 浏览器语言 > 壳注入的站点语言 > 默认 en-us。
+ * 首屏语言：bootstrap 到达前的依据，优先级 —— 用户偏好 > 浏览器语言 > 壳注入的站点语言 > 默认简体。
  *
  * 第三个来源（`window.__FI_LANG__`）是性能关键：此前只能按 localStorage/默认值猜，
- * 中文站点首访会先下 en-us 词条包、渲染一帧英文，等 bootstrap 到达后再补下 zh-cn 包
- * （实测同一页面下两个词典 chunk）。拿到注入值后首帧即命中目标语言，少一个请求也不闪。
+ * 等 bootstrap 到达后再补下站点语言包（实测同一页面下两个词典 chunk）。拿到注入值后首帧即命中目标语言，少一个请求也不闪。
  * main.tsx 据此在渲染前预载词条，使首次渲染就拿到可用词典，不出现「先显示 key 再补文案」。
  *
  * 注意顺序与 apps/api 壳注入的内联脚本逐项一致（那边先算偏好与浏览器语言，再回落站点语言）。
@@ -131,8 +130,8 @@ export function useLang(): string {
   const browser = browserLocale();
   if (browser) return browser;
   /* bootstrap 未到达时回落到壳注入的站点语言（与 initialLocale 的末档一致）：
-   * 此前直接落 DEFAULT_LOCALE(en-us)，浏览器语言不在可选清单里的访客会先按 en-us 算内容语言，
-   * 首页因此先发一次 lang=en 的列表请求、bootstrap 到达后再发 lang=zh（与 useContentLangMode 同一问题）。 */
+   * 此前直接落 DEFAULT_LOCALE，浏览器语言不在可选清单里的访客会先按默认语言算内容语言，
+   * 首页因此先发一次默认语言的列表请求、bootstrap 到达后再切站点语言（与 useContentLangMode 同一问题）。 */
   if (siteLang && AVAILABLE_LOCALES.includes(siteLang)) return siteLang;
   const injected = typeof window === 'undefined' ? '' : (window.__FI_LANG__ ?? '');
   return AVAILABLE_LOCALES.includes(injected) ? injected : DEFAULT_LOCALE;
@@ -142,7 +141,7 @@ export function useLang(): string {
  * 语言包订阅（词典按需加载，见 @freeidx/shared/i18n/bundles）：渲染期同步返回可用词典。
  *  - 目标语言已加载 → 直接返回；
  *  - 未加载 → 沿用 DEFAULT_LOCALE 并后台发起加载，到位后切到目标语言。
- * 与既有链路一致：站点语言本就来自 bootstrap，首屏同为「先 en-us 再切换」，不新增可见行为。
+ * 与既有链路一致：站点语言本就来自 bootstrap，首屏同为「先按默认语言再切换」，不新增可见行为。
  *
  * 注意：单语言词典分 bbs / admin 两个分区、**分两批到达**（前台先拉 bbs，进后台才拉 admin）。
  * 因此不能只在 lang 变化时取一次快照——必须订阅分区到位事件重取：
@@ -170,7 +169,7 @@ export function useLocaleBundle(lang: string): LocaleBundles {
 export function I18nProvider({ children }: { children: ReactNode }) {
   const lang = useLang();
   const bundle = useLocaleBundle(lang);
-  // <html lang> 与日期格式化 locale 跟随前台展示语言（SPA 壳静态 en-us 由运行时覆盖）
+  // <html lang> 与日期格式化 locale 跟随前台展示语言（SPA 壳静态语言由运行时覆盖）
   useEffect(() => {
     document.documentElement.lang = lang;
     setUiLocale(lang);

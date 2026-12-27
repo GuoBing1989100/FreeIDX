@@ -1,6 +1,6 @@
 /**
  * 可配置名称的多语言（0027_forum_name_i18n 起）：
- *  - 版块名：`bbs_forum.name` + `name_i18n`（JSON `{"zh-cn":"综合","en-us":"General"}`）；
+ *  - 版块名：`bbs_forum.name` + `name_i18n`（JSON `{"zh-cn":"综合","zh-tw":"綜合"}`）；
  *  - 导航项名：kv setting.nav 每项的 `label` + `labels`（同一结构）。
  *
  * 事实源始终是主名称（版块 name / 导航 label）：后台列表、SEO、缺省回退都用它；

@@ -2,7 +2,7 @@
  * 基础设置文案多语言（后台「基础设置」：站点名称 / 站点介绍 / 关闭原因 / 关键词 / 站点描述）。
  *
  * 存储：kv setting 的 `sitename_i18n` / `brief_i18n` / `runlevel_reason_i18n` / `kw_i18n` / `desc_i18n`，
- * 值形如 `{"zh-cn":"…","en-us":"…"}`（与版块名、导航项名同一套 NameI18nMap）。
+ * 值形如 `{"zh-cn":"…","zh-tw":"…"}`（与版块名、导航项名同一套 NameI18nMap）。
  * 主字段（sitename 等）仍是缺省文案：未配置当前语言时回退它。
  */
 import { nameI18nOf } from './forum-name';

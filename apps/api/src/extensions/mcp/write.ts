@@ -118,18 +118,7 @@ export const MCP_WRITE_TOOLS: McpToolDef[] = [
   {
     name: 'thread_create',
     scope: 'write',
-    description: L(
-      '在指定版块发布主题（标题 + HTML 正文）。需要令牌具备 write 档位，且版块允许发帖；命中审核规则时返回 pending=true（不会立即公开）。',
-      '在指定版塊發佈主題（標題 + HTML 正文）。需要權杖具備 write 檔位，且版塊允許發帖；命中審核規則時回傳 pending=true（不會立即公開）。',
-      'Publish a thread (subject + HTML body) in a forum. Requires the write scope on the token and post permission in the forum; when moderation applies it returns pending=true (not public yet).',
-      'Создать тему (заголовок + HTML) в разделе. Нужен уровень write у токена и право писать в разделе; при модерации вернётся pending=true.',
-      'สร้างกระทู้ (หัวข้อ + เนื้อหา HTML) ในบอร์ด ต้องมีระดับ write และสิทธิ์โพสต์ในบอร์ด หากต้องตรวจสอบจะคืน pending=true',
-      'Thema erstellen (Titel + HTML-Text) in einem Forum. Erfordert die Stufe write und Schreibrecht im Forum; bei Moderation kommt pending=true zurück.',
-      '指定フォーラムにスレッドを投稿します（タイトル + HTML 本文）。write レベルと投稿権限が必要で、審査対象の場合は pending=true を返します。',
-      '지정 게시판에 스레드를 작성합니다(제목 + HTML 본문). write 범위와 게시 권한이 필요하며, 심사 대상이면 pending=true를 반환합니다.',
-      'Publica un tema (asunto + cuerpo HTML) en un foro. Requiere el nivel write y permiso de publicación; si hay moderación devuelve pending=true.',
-      'Publie un sujet (titre + corps HTML) dans un forum. Nécessite le niveau write et le droit de publier ; en cas de modération, renvoie pending=true.',
-    ),
+    description: L('在指定版块发布主题（标题 + HTML 正文）。需要令牌具备 write 档位，且版块允许发帖；命中审核规则时返回 pending=true（不会立即公开）。', '在指定版塊發佈主題（標題 + HTML 正文）。需要權杖具備 write 檔位，且版塊允許發帖；命中審核規則時回傳 pending=true（不會立即公開）。'),
     inputSchema: {
       type: 'object',
       properties: {
@@ -154,18 +143,7 @@ export const MCP_WRITE_TOOLS: McpToolDef[] = [
   {
     name: 'reply_create',
     scope: 'write',
-    description: L(
-      '回复指定主题（HTML 正文）。主题关闭时仅管理组可回；可带 quotepid 引用同帖楼层。命中审核规则时返回 pending=true。',
-      '回覆指定主題（HTML 正文）。主題關閉時僅管理組可回；可帶 quotepid 引用同帖樓層。命中審核規則時回傳 pending=true。',
-      'Reply to a thread (HTML body). Closed threads accept replies from moderators only; quotepid quotes a post in the same thread. Returns pending=true when moderation applies.',
-      'Ответ в тему (HTML). В закрытую тему могут писать только модераторы; quotepid цитирует сообщение той же темы. При модерации вернётся pending=true.',
-      'ตอบกลับกระทู้ (เนื้อหา HTML) กระทู้ที่ปิดรับเฉพาะผู้ดูแล; quotepid ใช้อ้างอิงโพสต์ในกระทู้เดียวกัน หากต้องตรวจสอบจะคืน pending=true',
-      'Auf ein Thema antworten (HTML). Geschlossene Themen nur für Moderatoren; quotepid zitiert einen Beitrag desselben Themas. Bei Moderation pending=true.',
-      'スレッドへ返信します（HTML 本文）。閉鎖中は管理組のみ、quotepid で同一スレッドの投稿を引用できます。審査対象なら pending=true。',
-      '스레드에 답글을 작성합니다(HTML 본문). 닫힌 스레드는 관리자만 가능하며, quotepid로 같은 스레드의 글을 인용합니다. 심사 대상이면 pending=true.',
-      'Responde a un tema (cuerpo HTML). Los temas cerrados solo admiten respuestas de moderadores; quotepid cita un mensaje del mismo tema. Devuelve pending=true si hay moderación.',
-      'Répond à un sujet (corps HTML). Les sujets fermés n’acceptent que les modérateurs ; quotepid cite un message du même sujet. Renvoie pending=true en cas de modération.',
-    ),
+    description: L('回复指定主题（HTML 正文）。主题关闭时仅管理组可回；可带 quotepid 引用同帖楼层。命中审核规则时返回 pending=true。', '回覆指定主題（HTML 正文）。主題關閉時僅管理組可回；可帶 quotepid 引用同帖樓層。命中審核規則時回傳 pending=true。'),
     inputSchema: {
       type: 'object',
       properties: {

@@ -252,7 +252,7 @@ export function AdminIndexPage() {
               <ServerItem label="Web Server">Cloudflare Workers</ServerItem>
               <ServerItem label={t('client_ip', '客户端 IP')}>{d.server.client_ip || '—'}</ServerItem>
               <ServerItem label={t('admin_runlevel_label', '运行级别')}>{RUNLEVEL_TEXT[Number(setting?.runlevel ?? 5)] ?? String(setting?.runlevel ?? 5)}</ServerItem>
-              <ServerItem label={t('lang', '语言')}>{setting?.lang ?? 'en-us'}</ServerItem>
+              <ServerItem label={t('lang', '语言')}>{setting?.lang ?? 'zh-cn'}</ServerItem>
               <ServerItem label={t('admin_upload_max_size', '上传上限')}>
                 {Math.round(Number(setting?.uploadMaxSize ?? 0) / 1024 / 1024)} MB
               </ServerItem>

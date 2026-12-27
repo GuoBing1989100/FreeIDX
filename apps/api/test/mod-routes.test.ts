@@ -213,12 +213,12 @@ describe('版务批量接口（T3-1 DoD）', () => {
 
   it('move：移入绑定版块 → 主题语言对齐（0024 强一致）', async () => {
     const rules = baseRules();
-    rules.find((x) => /FROM bbs_forum ORDER BY/.test(x.test.source))!.rows = [FORUM1, { ...FORUM2, lang: 'ja' }];
+    rules.find((x) => /FROM bbs_forum ORDER BY/.test(x.test.source))!.rows = [FORUM1, { ...FORUM2, lang: 'zh' }];
     const r = makeEnv(rules);
     const body = await jsonOf(await post(r, { tids: [9], action: 'move', value: 2 }));
     expect(body.code).toBe(Code.OK);
     const upd = r.calls.find((c) => /UPDATE bbs_thread SET lang = \?/.test(c.sql));
-    expect(upd?.params).toEqual(['ja', 9]);
+    expect(upd?.params).toEqual(['zh', 9]);
   });
 
   it('move：目标版块不存在 → NOT_FOUND', async () => {

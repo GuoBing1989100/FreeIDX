@@ -46,7 +46,7 @@ export function listPreloadScript(): string {
   return (
     `try{` +
     `function fiCL(v){v=String(v||"").trim().toLowerCase();if(!v||v==="all")return "";` +
-    `var L=["zh","en","ja","ko","ru","th","de","fr","es","other"];` +
+    `var L=["zh","other"];` +
     `if(L.indexOf(v)>=0)return v;var b=v.split("-")[0];return L.indexOf(b)>=0?b:""}` +
     `var mode=Number(window.__FI_CONTENT_LANG_MODE__)||0;var cl="";` +
     `if(mode>0){var cp=null;try{cp=localStorage.getItem("freeidx.contentLang")}catch(e){}` +

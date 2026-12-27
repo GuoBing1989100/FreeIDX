@@ -227,9 +227,9 @@ export async function loadSetting(cache: Cache, db: D1b): Promise<SiteSetting> {
       postInterval: Number(raw.post_interval ?? 60) || 0,
       replyInterval: Number(raw.reply_interval ?? 20) || 0,
       replySameInterval: Number(raw.reply_same_interval ?? 10) || 0,
-      lang: String(raw.lang ?? 'en-us'),
+      lang: String(raw.lang ?? 'zh-cn'),
       /* 后台界面语言（与前台站点语言相互独立；缺省跟随站点语言） */
-      adminLang: String(raw.admin_lang ?? raw.lang ?? 'en-us'),
+      adminLang: String(raw.admin_lang ?? raw.lang ?? 'zh-cn'),
       creditThread: Number(raw.credit_thread ?? 0),
       creditReply: Number(raw.credit_reply ?? 0),
       creditDailyFirst: Number(raw.credit_daily_first ?? 0),

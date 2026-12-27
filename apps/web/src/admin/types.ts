@@ -573,7 +573,7 @@ export interface AdminPointLogRow {
 }
 
 /**
- * GET /api/admin/extensions 行：manifest 里 name 是多语言 map（`{'zh-cn':…,'en-us':…}`），
+ * GET /api/admin/extensions 行：manifest 里 name 是多语言 map（`{'zh-cn':…,'zh-tw':…}`），
  * 取词由前端按后台语言（setting.adminLang）做；brief 来自插件自声明 schema（卡片简介）。
  */
 export interface ExtensionRow {

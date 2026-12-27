@@ -16,7 +16,7 @@ import { L } from '../../core/i18n';
 
 const CARD_MANIFEST: ExtensionManifest = {
   id: 'card',
-  name: L('卡密充值', '卡密儲值', 'Redemption Card', 'Пополнение кодом', 'เติมเงินด้วยรหัส', 'Einlösecode-Aufladung', '引き換えコード', '교환 코드 충전', 'Recarga con código', 'Recharge par code'),
+  name: L('卡密充值', '卡密儲值'),
   version: '1.0.0',
   installed: 1,
   enable: 1,
@@ -26,30 +26,8 @@ const CARD_MANIFEST: ExtensionManifest = {
 
 /** 后台配置表单 schema（插件自声明）：卡密零配置，无字段 */
 const CARD_SCHEMA: ExtSchema = {
-  brief: L(
-    '卡密充值通道：后台批量生成 VIP 兑换卡密，用户在收银台输入兑换码即时开通，零外部依赖。',
-    '卡密儲值通道：後台批次產生 VIP 兌換卡密，使用者在收銀台輸入兌換碼即時開通，零外部依賴。',
-    'Redemption-card top-up: generate VIP codes in the admin panel; users redeem at the checkout for instant activation. Zero external dependencies.',
-    'Пополнение кодами: массовая генерация VIP-кодов в админке; пользователь активирует их на кассе мгновенно. Без внешних зависимостей.',
-    'ช่องทางเติมเงินด้วยรหัส: สร้างรหัสแลก VIP แบบกลุ่มในแผงผู้ดูแล ผู้ใช้กรอกรหัสที่หน้าชำระเงินเพื่อเปิดใช้ทันที ไม่พึ่งบริการภายนอก',
-    'Code-Aufladung: VIP-Codes im Admin-Panel als Batch erzeugen; Nutzer lösen sie an der Kasse zur sofortigen Aktivierung ein. Ohne externe Abhängigkeiten.',
-    '引き換えコード決済：管理画面で VIP 引き換えコードを一括生成し、ユーザーがレジでコードを入力すると即時開通します。外部依存なし。',
-    '교환 코드 충전 채널: 관리자 페이지에서 VIP 교환 코드를 일괄 생성하고, 사용자가 결제 화면에서 코드를 입력하면 즉시 개통됩니다. 외부 의존성 없음.',
-    'Canal de recarga con códigos: genera códigos VIP por lotes en el panel de administración; los usuarios los canjean en la caja para activarse al instante. Sin dependencias externas.',
-    'Canal de recharge par codes : générez des codes VIP par lots dans le panneau d’administration ; les utilisateurs les échangent à la caisse pour une activation immédiate. Aucune dépendance externe.',
-  ),
-  intro: L(
-    '本插件**无需任何配置**——启用后在「支付管理 → 卡密」页生成卡密即可；用户在收银台输入兑换码，验证通过即时开通 VIP。',
-    '本外掛**無需任何設定**——啟用後在「支付管理 → 卡密」頁產生卡密即可；使用者在收銀台輸入兌換碼，驗證通過即時開通 VIP。',
-    'This plugin requires **no configuration** — after enabling, generate codes on the “Payments → Cards” page; users enter a code at the checkout and VIP activates instantly upon verification.',
-    'Плагин **не требует настройки** — после включения генерируйте коды на странице «Платежи → Карты»; пользователь вводит код на кассе, и VIP активируется мгновенно после проверки.',
-    'ปลั๊กอินนี้**ไม่ต้องตั้งค่าใดๆ** — เปิดใช้งานแล้วสร้างรหัสที่หน้า “จัดการการชำระเงิน → บัตร” ได้เลย ผู้ใช้กรอกรหัสที่หน้าชำระเงิน เมื่อยืนยันผ่านจะเปิด VIP ทันที',
-    'Dieses Plugin erfordert **keine Konfiguration** — nach der Aktivierung Codes auf der Seite „Zahlungen → Karten“ erzeugen; Nutzer geben an der Kasse einen Code ein, die VIP-Aktivierung erfolgt sofort nach Prüfung.',
-    'このプラグインは**設定不要**です。有効化後「決済管理 → カード」ページでコードを生成してください。ユーザーがレジでコードを入力すると、検証後に即時 VIP が開通します。',
-    '이 플러그인은 **설정이 필요 없습니다** — 활성화한 뒤 “결제 관리 → 카드” 페이지에서 코드를 생성하면 됩니다. 사용자가 결제 화면에 코드를 입력하면 검증 후 즉시 VIP가 개통됩니다.',
-    'Este complemento **no requiere configuración**: tras activarlo, genera códigos en la página «Pagos → Tarjetas»; los usuarios introducen un código en la caja y el VIP se activa al instante tras la verificación.',
-    'Ce plugin **ne nécessite aucune configuration** — après activation, générez les codes sur la page « Paiements → Cartes » ; les utilisateurs saisissent un code à la caisse et le VIP s’active immédiatement après vérification.',
-  ),
+  brief: L('卡密充值通道：后台批量生成 VIP 兑换卡密，用户在收银台输入兑换码即时开通，零外部依赖。', '卡密儲值通道：後台批次產生 VIP 兌換卡密，使用者在收銀台輸入兌換碼即時開通，零外部依賴。'),
+  intro: L('本插件**无需任何配置**——启用后在「支付管理 → 卡密」页生成卡密即可；用户在收银台输入兑换码，验证通过即时开通 VIP。', '本外掛**無需任何設定**——啟用後在「支付管理 → 卡密」頁產生卡密即可；使用者在收銀台輸入兌換碼，驗證通過即時開通 VIP。'),
   fields: [],
 };
 

@@ -183,9 +183,8 @@ class HtmlWhite {
 
   parse(doc: string): string {
     let s = doc;
-    // parse() 预处理三连（原第四步泰语剥离已移除：th-th 为受支持语言，
-    // 全盘剥离会清空正常泰语内容；本实现标签解析为字面量 '<' 扫描、
-    // 实体解码仅处理数字实体，泰语字符不构成绕过面）
+    // parse() 预处理三连（早期泰语剥离逻辑早已移除：本实现标签解析为字面量 '<' 扫描、
+    // 实体解码仅处理数字实体，非 CJK 字符不构成绕过面）
     s = s.replace(/<(?=[^a-zA-Z/!?%])/g, '&lt;');
     s = s.split('\x00').join('');
     s = s.split('\u00c0\u00bc').join('&lt;'); // \xC0\xBC（Opera6 乱码 '<'）字节等位

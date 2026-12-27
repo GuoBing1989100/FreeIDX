@@ -181,13 +181,13 @@ describe('版块管理 CRUD（T3-5）', () => {
     const { env, calls } = makeEnv();
     const res = await app.request(
       '/api/admin/forums/8',
-      { method: 'PUT', headers: writeHeaders(await token()), body: JSON.stringify({ lang: 'ja' }) },
+      { method: 'PUT', headers: writeHeaders(await token()), body: JSON.stringify({ lang: 'zh' }) },
       env as never,
     );
     expect((await jsonOf(res)).code).toBe(Code.OK);
     const upd = calls.find((c) => /UPDATE bbs_forum SET/.test(c.sql));
     expect(upd?.sql).toBe('UPDATE bbs_forum SET lang=? WHERE fid=?');
-    expect(upd?.params).toEqual(['ja', 8]);
+    expect(upd?.params).toEqual(['zh', 8]);
   });
 
   it('PUT：只提交 icon_show → 只更新 icon_show 列（0029 逐版块开关）', async () => {
@@ -364,27 +364,27 @@ describe('版块绑定内容语言（0024_forum_lang）', () => {
     const { env, calls } = envOf(rules());
     const res = await app.request(
       '/api/admin/forums',
-      { method: 'POST', headers: writeHeaders(await token()), body: JSON.stringify({ name: '日语区', lang: 'ja' }) },
+      { method: 'POST', headers: writeHeaders(await token()), body: JSON.stringify({ name: '中文区', lang: 'zh' }) },
       env,
     );
     expect((await jsonOf(res)).code).toBe(Code.OK);
     const ins = calls.find((c) => /INSERT INTO bbs_forum \(name/.test(c.sql));
     expect(ins?.sql).toContain('lang');
-    expect(ins?.params).toContain('ja');
+    expect(ins?.params).toContain('zh');
   });
 
   it('PUT：写 lang，且乱序/大写值归一化为合法内容语言', async () => {
     const { env, calls } = envOf(rules());
     const res = await app.request(
       '/api/admin/forums/8',
-      { method: 'PUT', headers: writeHeaders(await token()), body: JSON.stringify({ name: '综合区', lang: 'JA-jp' }) },
+      { method: 'PUT', headers: writeHeaders(await token()), body: JSON.stringify({ name: '综合区', lang: 'ZH-CN' }) },
       env,
     );
     expect((await jsonOf(res)).code).toBe(Code.OK);
     const upd = calls.find((c) => /UPDATE bbs_forum SET/.test(c.sql));
     expect(upd?.sql).toContain('lang=?');
     // 末位是 fid，lang 在它前一位
-    expect(upd?.params?.at(-2)).toBe('ja');
+    expect(upd?.params?.at(-2)).toBe('zh');
   });
 
   it('PUT：子版块可写入哨兵 none（显式不限制，解除对父版块的继承）', async () => {
@@ -478,15 +478,15 @@ describe('主题管理列表（T3-5）', () => {
 
   it('PUT 编辑：移动主题进绑定版块 → 主题语言对齐（0024 强一致）', async () => {
     const rs = rules();
-    // 目标版块 fid=5 绑定 ja；移动前主题在 fid=8
+    // 目标版块 fid=5 绑定 zh；移动前主题在 fid=8
     const fl = rs.find((x) => /SELECT .* FROM bbs_forum ORDER BY/.test(x.test.source));
-    if (fl) fl.rows = [{ fid: 5, name: '日语区', accesson: 0, rank: 1, threads: 0, lang: 'ja', parent_fid: 0 }];
+    if (fl) fl.rows = [{ fid: 5, name: '中文区', accesson: 0, rank: 1, threads: 0, lang: 'zh', parent_fid: 0 }];
     const { db, calls } = fakeD1Sql(rs);
     const env = { JWT_SECRET: SECRET, SITE_URL: 'http://localhost', DB: db, CACHE: fakeKv(), FILES: {} } as never;
     const res = await app.request('/api/admin/threads/101', { method: 'PUT', headers: writeHeaders(await token()), body: JSON.stringify({ fid: 5 }) }, env);
     expect((await jsonOf(res)).code).toBe(Code.OK);
     const upd = calls.find((c) => /UPDATE bbs_thread SET lang = \?/.test(c.sql));
-    expect(upd?.params).toEqual(['ja', 101]);
+    expect(upd?.params).toEqual(['zh', 101]);
   });
 
   it('PUT 编辑：81~128 字存量标题可保存（历史 80 上限已统一为 128）', async () => {

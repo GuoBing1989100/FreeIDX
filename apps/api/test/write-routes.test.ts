@@ -155,50 +155,50 @@ describe('内容写接口集成（T2-6 DoD）', () => {
   it('POST 主题：版块绑定语言（0024）→ 忽略用户选择与自动检测，强制落该语言', async () => {
     const rules = baseRules();
     const fl = rules.find((x) => /FROM bbs_forum ORDER BY/.test(x.test.source));
-    if (fl) fl.rows = [{ ...FORUM1, lang: 'ja' }, FORUM2];
+    if (fl) fl.rows = [{ ...FORUM1, lang: 'zh' }, FORUM2];
     const r = makeEnv(rules);
     const res = await app.request(
       '/api/threads',
-      { method: 'POST', headers: authed(r), body: JSON.stringify({ fid: 1, subject: '中文标题', message: '<p>中文正文</p>', doctype: 0, lang: 'en' }) },
+      { method: 'POST', headers: authed(r), body: JSON.stringify({ fid: 1, subject: '中文标题', message: '<p>中文正文</p>', doctype: 0, lang: 'other' }) },
       r.env as never,
     );
     expect((await jsonOf(res)).code).toBe(Code.OK);
     const ins = r.calls.find((c) => /INSERT INTO bbs_thread/.test(c.sql));
     // 按列名定位 lang（reply_gold 等新列加在其后，不再依赖末位位置）
     const cols = (/INSERT INTO bbs_thread \(([^)]+)\)/.exec(ins?.sql ?? '')?.[1] ?? '').split(',').map((s) => s.trim());
-    expect(ins?.params[cols.indexOf('lang')]).toBe('ja');
+    expect(ins?.params[cols.indexOf('lang')]).toBe('zh');
   });
 
   it('POST 主题：子版块未绑定 → 继承父版块语言（0024 继承）', async () => {
     const rules = baseRules();
     const fl = rules.find((x) => /FROM bbs_forum ORDER BY/.test(x.test.source));
-    if (fl) fl.rows = [{ ...FORUM1, lang: 'ja' }, { ...FORUM2, parent_fid: 1, lang: '' }];
+    if (fl) fl.rows = [{ ...FORUM1, lang: 'zh' }, { ...FORUM2, parent_fid: 1, lang: '' }];
     const r = makeEnv(rules);
     const res = await app.request(
       '/api/threads',
-      { method: 'POST', headers: authed(r), body: JSON.stringify({ fid: 2, subject: '中文标题', message: '<p>中文正文</p>', doctype: 0, lang: 'en' }) },
+      { method: 'POST', headers: authed(r), body: JSON.stringify({ fid: 2, subject: '中文标题', message: '<p>中文正文</p>', doctype: 0, lang: 'other' }) },
       r.env as never,
     );
     expect((await jsonOf(res)).code).toBe(Code.OK);
     const ins = r.calls.find((c) => /INSERT INTO bbs_thread/.test(c.sql));
     const cols = (/INSERT INTO bbs_thread \(([^)]+)\)/.exec(ins?.sql ?? '')?.[1] ?? '').split(',').map((s) => s.trim());
-    expect(ins?.params[cols.indexOf('lang')]).toBe('ja');
+    expect(ins?.params[cols.indexOf('lang')]).toBe('zh');
   });
 
   it('POST 主题：子版块哨兵 none → 解除继承，按用户选择落库', async () => {
     const rules = baseRules();
     const fl = rules.find((x) => /FROM bbs_forum ORDER BY/.test(x.test.source));
-    if (fl) fl.rows = [{ ...FORUM1, lang: 'ja' }, { ...FORUM2, parent_fid: 1, lang: 'none' }];
+    if (fl) fl.rows = [{ ...FORUM1, lang: 'zh' }, { ...FORUM2, parent_fid: 1, lang: 'none' }];
     const r = makeEnv(rules);
     const res = await app.request(
       '/api/threads',
-      { method: 'POST', headers: authed(r), body: JSON.stringify({ fid: 2, subject: '中文标题', message: '<p>中文正文</p>', doctype: 0, lang: 'en' }) },
+      { method: 'POST', headers: authed(r), body: JSON.stringify({ fid: 2, subject: '中文标题', message: '<p>中文正文</p>', doctype: 0, lang: 'other' }) },
       r.env as never,
     );
     expect((await jsonOf(res)).code).toBe(Code.OK);
     const ins = r.calls.find((c) => /INSERT INTO bbs_thread/.test(c.sql));
     const cols = (/INSERT INTO bbs_thread \(([^)]+)\)/.exec(ins?.sql ?? '')?.[1] ?? '').split(',').map((s) => s.trim());
-    expect(ins?.params[cols.indexOf('lang')]).toBe('en');
+    expect(ins?.params[cols.indexOf('lang')]).toBe('other');
   });
 
   it('POST 主题：subject 超长 / 空正文 → 校验错误', async () => {
@@ -275,12 +275,12 @@ describe('内容写接口集成（T2-6 DoD）', () => {
     const tr = rules.find((x) => /FROM bbs_thread WHERE tid = \?/.test(x.test.source));
     if (tr) tr.first = () => threadRow({ lang: 'zh' });
     const fl = rules.find((x) => /FROM bbs_forum ORDER BY/.test(x.test.source));
-    if (fl) fl.rows = [{ ...FORUM1, lang: 'ja' }, FORUM2];
+    if (fl) fl.rows = [{ ...FORUM1, lang: 'zh' }, FORUM2];
     const r = makeEnv(rules);
     const res = await app.request('/api/posts/100', { method: 'PUT', headers: authed(r), body: JSON.stringify({ message: '编辑正文', doctype: 0 }) }, r.env as never);
     expect((await jsonOf(res)).code).toBe(Code.OK);
     const upd = r.calls.find((c) => /UPDATE bbs_thread SET lang = \?/.test(c.sql));
-    expect(upd?.params).toEqual(['ja', 9]);
+    expect(upd?.params).toEqual(['zh', 9]);
   });
 
   it('编辑 isfirst：可改标签（白名单过滤 + 去重，未定义标签被丢弃）', async () => {

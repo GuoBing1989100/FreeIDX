@@ -10,7 +10,7 @@ import { AVAILABLE_LOCALES, DEFAULT_LOCALE, type LocaleBundles } from '@freeidx/
 import { getLoadedBundle, loadAllLocaleBundles } from '@freeidx/shared/i18n/bundles';
 
 const CJK = /[\u3400-\u4dbf\u4e00-\u9fff]/;
-const NON_CJK = AVAILABLE_LOCALES.filter((l) => l !== 'zh-cn' && l !== 'zh-tw' && l !== 'ja-jp');
+const NON_CJK = AVAILABLE_LOCALES.filter((l) => l !== 'zh-cn' && l !== 'zh-tw');
 const flatten = (loc: string): Record<string, string> => {
   const b: LocaleBundles | undefined = getLoadedBundle(loc);
   if (!b) return {};

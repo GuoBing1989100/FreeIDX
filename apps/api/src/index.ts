@@ -367,8 +367,7 @@ const CJK_FONT_URL = '/fonts/HarmonyOS_Sans_SC_Medium.subset.v2-00.woff2';
  *
  *  - `window.__FI_THEME__`：省掉一次 /api/theme/active 引导请求，也避免「先默认主题再换肤」的闪烁；
  *  - `window.__FI_LANG__`：**站点语言**。前端据此直接拉对应语言包——此前首帧只能按
- *    localStorage/DEFAULT_LOCALE(en-us) 猜，中文站点首访会先下 en-us 包、渲染一帧英文，
- *    bootstrap 到达后再补下 zh-cn 包（实测同一页面下载两个词典 chunk）。
+ *    localStorage/DEFAULT_LOCALE 猜，bootstrap 到达后再补下站点语言包（实测同一页面下载两个词典 chunk）。
  *  - `<html lang>`：落 CSS 用的语言标记，让 --font-app 从一开始就选中正确字体。按完整协商链取值：
  *    用户偏好（localStorage）> 浏览器语言（navigator.languages）> 站点语言 —— 与 lib/i18n 的
  *    initialLocale 同序，避免首帧先按站点语言下字体、挂载后再换（中文站点的英文浏览器访客同理）。

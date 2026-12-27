@@ -75,7 +75,7 @@ describe('站点设置后台（T3-4 DoD）', () => {
         headers: { cookie: `admin_at=${await token()}; csrf=t`, 'content-type': 'application/json', 'x-csrf-token': 't' },
         body: JSON.stringify({
           nav: JSON.stringify([
-            { label: '测试', labels: { 'zh-cn': '测试', 'en-us': 'Test', 'xx-xx': 'nope' }, icon: 'home', iconUrl: '/files/site/nav/a1b2c3.png', url: '/forum/1', sort: 0, on: 1 },
+            { label: '测试', labels: { 'zh-cn': '测试', 'zh-tw': '測試', 'xx-xx': 'nope' }, icon: 'home', iconUrl: '/files/site/nav/a1b2c3.png', url: '/forum/1', sort: 0, on: 1 },
             { label: '停用项', url: '/new', sort: 1, on: 0, iconUrl: 'https://cdn.example.com/x.png' }, // 外链图标 → 丢弃
             { label: '', url: '/drop' }, // 缺名称 → 丢弃
             { label: '缺链接', url: '' }, // 缺链接 → 丢弃
@@ -89,7 +89,7 @@ describe('站点设置后台（T3-4 DoD）', () => {
     const nav = JSON.parse(String(written.nav)) as Record<string, unknown>[];
     expect(nav).toHaveLength(2);
     expect(nav[0]).toMatchObject({ label: '测试', icon: 'home', iconUrl: '/files/site/nav/a1b2c3.png', url: '/forum/1', sort: 0, on: 1 });
-    expect(nav[0]!.labels).toEqual({ 'zh-cn': '测试', 'en-us': 'Test' }); // 不支持语言被剔除
+    expect(nav[0]!.labels).toEqual({ 'zh-cn': '测试', 'zh-tw': '測試' }); // 不支持语言被剔除
     expect(nav[1]).toMatchObject({ label: '停用项', url: '/new', on: 0 }); // 停用项保留，不加默认 icon/labels
     expect(nav[1]!.icon).toBeUndefined();
     expect(nav[1]!.labels).toBeUndefined();

@@ -56,18 +56,10 @@ const str = (v: unknown, fb = ''): string => (v === undefined || v === null ? fb
 const num = (v: unknown, fb = 0): number => (Number.isFinite(Number(v)) ? Number(v) : fb);
 const bool01 = (v: unknown): number => (v === true || v === 1 || v === '1' || v === 'true' ? 1 : 0);
 
-/** lang 下拉十个 locale → 显示名 */
+/** lang 下拉 locale → 显示名 */
 const LANG_NAMES: Record<string, AdminKey> = {
   'zh-cn': 'lang_zh_cn',
   'zh-tw': 'lang_zh_tw',
-  'en-us': 'lang_en_us',
-  'ru-ru': 'lang_ru_ru',
-  'th-th': 'lang_th_th',
-  'de-de': 'lang_de_de',
-  'ja-jp': 'lang_ja_jp',
-  'ko-kr': 'lang_ko_kr',
-  'es-es': 'lang_es_es',
-  'fr-fr': 'lang_fr_fr',
 };
 
 /**
@@ -130,8 +122,8 @@ export function SettingPage() {
       reply_interval: num(raw.reply_interval, 20),
       reply_same_interval: num(raw.reply_same_interval, 10),
       upload_max_size: num(raw.upload_max_size, 20 * 1024 * 1024),
-      lang: str(raw.lang, 'en-us'),
-      admin_lang: str(raw.admin_lang, str(raw.lang, 'en-us')),
+      lang: str(raw.lang, 'zh-cn'),
+      admin_lang: str(raw.admin_lang, str(raw.lang, 'zh-cn')),
       /* 基础设置文案多语言（locale → 文本）：未配置 = 空对象，回退主字段 */
       sitename_i18n: normNameI18n(raw.sitename_i18n),
       brief_i18n: normNameI18n(raw.brief_i18n),
@@ -471,7 +463,7 @@ export function SettingPage() {
         >
           <Select
             id="s-lang"
-            value={form.lang ?? 'en-us'}
+            value={form.lang ?? 'zh-cn'}
             onChange={(e) => set('lang', e.target.value)}
           >
             {AVAILABLE_LOCALES.map((l) => (
@@ -489,7 +481,7 @@ export function SettingPage() {
         >
           <Select
             id="s-admin-lang"
-            value={form.admin_lang ?? 'en-us'}
+            value={form.admin_lang ?? 'zh-cn'}
             onChange={(e) => set('admin_lang', e.target.value)}
           >
             {AVAILABLE_LOCALES.map((l) => (

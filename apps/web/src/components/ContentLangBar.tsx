@@ -5,7 +5,7 @@
  * 首页/版块页行为与升级前完全一致（连外层卡片/分隔线都不会出现）。
  *
  * 选中语义见 store/contentLang.ts：'' 未选择（跟随站点默认）、'all' 显式全部、其余为具体语言。
- * 语言名使用原生名（中文/English/日本語…），不随界面语言翻译。
+ * 语言名使用原生名（中文/其他），不随界面语言翻译。
  */
 import { CONTENT_LANGS, CONTENT_LANG_NATIVE_NAMES, type ContentLang } from '@freeidx/shared';
 import { useT } from '../lib/i18n';

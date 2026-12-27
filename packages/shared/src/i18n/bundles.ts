@@ -2,7 +2,7 @@
  * 语言包按需加载（前端专用，经子路径 `@freeidx/shared/i18n/bundles` 导出）。
  *
  * 两级按需（动机见源码注释，实测数据见 docs）：
- *  1. 按语言：10 个语言包各自成 chunk，首屏只下载当前语言（约 70~105KB 原始体积），切换语言时才拉取；
+ *  1. 按语言：各语言包各自成 chunk，首屏只下载当前语言，切换语言时才拉取；
  *  2. 按命名空间：bbs（前台）与 admin（后台）分属不同 chunk —— 后台词条约占单语言体积一半，
  *     普通访客不再下载，进入 /admin 时才拉取（见 loadAdminBundle）。
  *
@@ -24,27 +24,11 @@ type PartLoader = () => Promise<{ default: LangDict }>;
 const BBS_LOADERS: Record<string, PartLoader> = {
   'zh-cn': () => import('virtual:freeidx-i18n/bbs/zh-cn'),
   'zh-tw': () => import('virtual:freeidx-i18n/bbs/zh-tw'),
-  'en-us': () => import('virtual:freeidx-i18n/bbs/en-us'),
-  'ru-ru': () => import('virtual:freeidx-i18n/bbs/ru-ru'),
-  'th-th': () => import('virtual:freeidx-i18n/bbs/th-th'),
-  'de-de': () => import('virtual:freeidx-i18n/bbs/de-de'),
-  'ja-jp': () => import('virtual:freeidx-i18n/bbs/ja-jp'),
-  'ko-kr': () => import('virtual:freeidx-i18n/bbs/ko-kr'),
-  'es-es': () => import('virtual:freeidx-i18n/bbs/es-es'),
-  'fr-fr': () => import('virtual:freeidx-i18n/bbs/fr-fr'),
 };
 
 const ADMIN_LOADERS: Record<string, PartLoader> = {
   'zh-cn': () => import('virtual:freeidx-i18n/admin/zh-cn'),
   'zh-tw': () => import('virtual:freeidx-i18n/admin/zh-tw'),
-  'en-us': () => import('virtual:freeidx-i18n/admin/en-us'),
-  'ru-ru': () => import('virtual:freeidx-i18n/admin/ru-ru'),
-  'th-th': () => import('virtual:freeidx-i18n/admin/th-th'),
-  'de-de': () => import('virtual:freeidx-i18n/admin/de-de'),
-  'ja-jp': () => import('virtual:freeidx-i18n/admin/ja-jp'),
-  'ko-kr': () => import('virtual:freeidx-i18n/admin/ko-kr'),
-  'es-es': () => import('virtual:freeidx-i18n/admin/es-es'),
-  'fr-fr': () => import('virtual:freeidx-i18n/admin/fr-fr'),
 };
 
 const LOADERS: Record<Namespace, Record<string, PartLoader>> = { bbs: BBS_LOADERS, admin: ADMIN_LOADERS };

@@ -1,52 +1,35 @@
 /**
  * 语言元数据 + 浏览器语言匹配 + 内置用户组名判定（唯一事实源）。
  *
- * 词典加载策略：**本模块不静态引入任何语言包**。10 个语言包（gen + override 合并后）源码体积
- * 约 740KB，此前被整体打进前端主包（主包 837KB 的绝大部分）。按需加载器在同目录 ./bundles.ts，
+ * 词典加载策略：**本模块不静态引入任何语言包**。语言包（gen + override 合并后）源码体积
+ * 较大，此前被整体打进前端主包。按需加载器在同目录 ./bundles.ts，
  * 经子路径 `@freeidx/shared/i18n/bundles` 只由前端引用，后端不会把 JSON 拉进 Worker 包。
  *
  * 为保持本模块零「完整词典」依赖：语言清单改为静态常量，内置组名判定改走预生成的
- * ./group-names.json（14 键 × 10 语言 ≈ 2KB 数据），因此 builtinGroupName 仍是同步纯函数，
+ * ./group-names.json，因此 builtinGroupName 仍是同步纯函数，
  * 且不再依赖任何词典是否已加载。
+ *
+ * 本站面向中文用户，界面语言只保留简体 / 繁体两种。
  */
 import groupNames from './group-names.json';
 
 const GROUP_NAME_TABLE = groupNames.table as Record<string, Record<string, string>>;
 
-export const DEFAULT_LOCALE = 'en-us';
+export const DEFAULT_LOCALE = 'zh-cn';
 
 /**
- * 可选语言清单。
- * 注意：顺序即语言切换器的展示顺序，与改版前词典表的声明顺序逐项一致（不可随意调整）。
+ * 可选语言清单（仅简体 / 繁体）。
+ * 注意：顺序即语言切换器的展示顺序，不可随意调整。
  */
-export const AVAILABLE_LOCALES: string[] = [
-  'zh-cn',
-  'zh-tw',
-  'en-us',
-  'ru-ru',
-  'th-th',
-  'de-de',
-  'ja-jp',
-  'ko-kr',
-  'es-es',
-  'fr-fr',
-];
+export const AVAILABLE_LOCALES: string[] = ['zh-cn', 'zh-tw'];
 
 /**
  * 语言原生名（前台右上角语言切换器展示用）。
- * 原生名是语言自身的「专名」（Deutsch/English/…），不随界面语言翻译，故为固定数据而非 UI 词条。
+ * 原生名是语言自身的「专名」（简体中文/正體中文），不随界面语言翻译，故为固定数据而非 UI 词条。
  */
 export const NATIVE_LANG_NAMES: Record<string, string> = {
   'zh-cn': '简体中文',
   'zh-tw': '正體中文',
-  'en-us': 'English',
-  'ru-ru': 'Русский',
-  'th-th': 'ไทย',
-  'de-de': 'Deutsch',
-  'ja-jp': '日本語',
-  'ko-kr': '한국어',
-  'es-es': 'Español',
-  'fr-fr': 'Français',
 };
 
 /**
@@ -56,10 +39,9 @@ export const NATIVE_LANG_NAMES: Record<string, string> = {
  * 协商、以及 SPA 壳的内联首屏脚本（内联脚本无法 import，是这里的镜像，改规则须同步两处）。
  *
  * 三条规则（按优先级逐条对每个标签尝试）：
- *  1. 完全一致：`en-us` → `en-us`；
- *  2. 中文特例：`zh` / `zh-*` 按字形与地区分流 —— 含 hant/tw/hk/mo → `zh-tw`，其余（含 hans）→ `zh-cn`。
- *     不能走规则 3（`AVAILABLE_LOCALES` 里 zh-cn 在前，会把所有 zh-* 判成简体）；
- *  3. 同主语言：`de-AT` → `de-de`、`es-419` → `es-es`、`en-GB` → `en-us`，取清单里该主语言的第一项。
+ *  1. 完全一致：`zh-cn` → `zh-cn`；
+ *  2. 中文特例：`zh` / `zh-*` 按字形与地区分流 —— 含 hant/tw/hk/mo → `zh-tw`，其余（含 hans）→ `zh-cn`；
+ *  3. 同主语言：取清单里该主语言的第一项（本站仅 zh 主语言）。
  *
  * 标签顺序即用户偏好顺序（Accept-Language 需先按 q 值排序，见 parseAcceptLanguage）；
  * 全部未命中时由调用方回落站点语言。
