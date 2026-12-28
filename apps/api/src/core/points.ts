@@ -42,7 +42,9 @@ type PointReason =
   | 'gold_card'
   | 'vip_buy_gold'
   /* 抽奖轮盘中奖发放（v16）：经验走 point_log，金币/狗币仅余额变动 */
-  | 'lottery';
+  | 'lottery'
+  /* VIP 每日礼包：经验/金币/狗币固定数额，每日一次 */
+  | 'vip_gift';
 
 /** UTC 日序号（每日首帖/每日加分上限幂等键用） */
 export function dayNo(ts: number): number {

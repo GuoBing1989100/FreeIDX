@@ -15,6 +15,7 @@ import { useAuthModal } from '../../../store/authModal';
 import { useT } from '../../../lib/i18n';
 import { Breadcrumb, Button, Card, cx } from '../../../components/ui';
 import { Icon } from '../../../components/icons';
+import { VipGiftCard } from '../../../components/VipGiftCard';
 import { displayCurrency } from '../../../lib/currency';
 
 /** 分 → 元（2 位小数），币种以 ISO 代码展示（与后台订单口径一致） */
@@ -136,6 +137,7 @@ export function VipPage() {
             {t('vip_half_compare')}
           </p>
         </div>
+        <VipGiftCard />
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {plans.map((plan) => {
             const credits = Number(plan.perks?.credits ?? 0);

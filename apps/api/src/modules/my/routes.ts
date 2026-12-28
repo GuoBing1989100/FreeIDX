@@ -8,10 +8,11 @@
  *   GET /api/my/following|followers 关注/粉丝用户列表、GET /api/my/following-threads 关注动态流。
  */
 import { Hono, type Context } from 'hono';
-import { Code, PageSize, type ThreadListItem } from '@freeidx/shared';
+import { Code, GroupId, PageSize, type ThreadListItem } from '@freeidx/shared';
 import { AppError, ok } from '../../middleware/envelope';
 import { loadViewer, loadGrouplist, loadForumlist, makeAccessCtx } from '../../core/loaders';
 import { threadListAccessFilter } from '../../core/access';
+import { creditDeltaStmts, dayNo } from '../../core/points';
 import { remember } from '../../core/cache';
 import { USER_PUBLIC_COLS, THREAD_LIST_COLS_T } from '../../core/db/columns';
 import { cursorCond } from '../../core/db/paginate';
@@ -20,7 +21,7 @@ import { destroyUserSessions } from '../../core/auth/session';
 import { isPassword } from '../../core/auth/validate';
 import { loadExtConfig } from '../../core/ext-store';
 import { LIGHT_EXT_ID, parseLightConfig } from '../../extensions/light';
-import type { Stmt } from '../../core/db';
+import type { Stmt, D1b } from '../../core/db';
 import type { Env } from '../../types/env';
 import type { ReadEnv } from '../shared';
 import { decodeBase64, intParam, avatarAutoOf } from '../shared';
@@ -288,6 +289,58 @@ async function meStats(c: Ctx): Promise<Response> {
       new_replies: Number(newReplies?.c ?? 0),
     },
   });
+}
+
+/** VIP 每日礼包固定数额：经验+2、金币+2、狗币+0.01（rmb 入账 1 分） */
+const VIP_GIFT = { exp: 2, gold: 2, rmb: 1 };
+
+/** 今日礼包是否已领（point_log biz_key 幂等键） */
+async function giftClaimed(db: D1b, uid: number, day: number): Promise<boolean> {
+  const row = await db
+    .prepare<{ uid: number }>('SELECT uid FROM bbs_point_log WHERE uid = ? AND biz_key = ?')
+    .bind(uid, `vip_gift:${uid}:${day}`)
+    .first<{ uid: number }>();
+  return !!row;
+}
+
+/** GET /api/me/vip-gift：VIP 礼包状态（isVip / 今日已领 / 固定奖励明细） */
+async function vipGiftStatus(c: Ctx): Promise<Response> {
+  const t = c.get('t');
+  const db = c.get('db');
+  const cache = c.get('cache');
+  const v = await loadViewer(cache, db, c);
+  if (v.uid <= 0) throw new AppError(Code.NOT_LOGIN, t('common.pleaseLogin'));
+  const isVip = v.gid === GroupId.VIP;
+  const claimed = isVip ? await giftClaimed(db, v.uid, dayNo(Math.floor(Date.now() / 1000))) : false;
+  return ok(c, 'ok', { data: { isVip, claimed, rewards: { exp: VIP_GIFT.exp, gold: VIP_GIFT.gold, rmb: 0.01 } } });
+}
+
+/** POST /api/me/vip-gift/claim：VIP 每日礼包，三币同批入账，point_log biz_key 幂等 */
+async function claimVipGift(c: Ctx): Promise<Response> {
+  const t = c.get('t');
+  const db = c.get('db');
+  const cache = c.get('cache');
+  const v = await loadViewer(cache, db, c);
+  if (v.uid <= 0) throw new AppError(Code.NOT_LOGIN, t('common.pleaseLogin'));
+  if (v.gid !== GroupId.VIP) throw new AppError(Code.NO_PERMISSION, t('vip_gift.notVip'));
+  const ts = Math.floor(Date.now() / 1000);
+  const day = dayNo(ts);
+  const biz = `vip_gift:${v.uid}:${day}`;
+  if (await giftClaimed(db, v.uid, day)) throw new AppError(Code.NO_PERMISSION, t('vip_gift.already'));
+  const stmts = [
+    ...creditDeltaStmts({ db }, { uid: v.uid, creditType: 1, change: VIP_GIFT.exp, reason: 'vip_gift', bizKey: biz, ts }),
+    ...creditDeltaStmts({ db }, { uid: v.uid, creditType: 2, change: VIP_GIFT.gold, reason: 'vip_gift', bizKey: `${biz}:gold`, ts }),
+    ...creditDeltaStmts({ db }, { uid: v.uid, creditType: 3, change: VIP_GIFT.rmb, reason: 'vip_gift', bizKey: `${biz}:rmb`, ts }),
+  ];
+  try {
+    await db.batch(stmts);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    if (/UNIQUE constraint failed: bbs_point_log/i.test(msg)) throw new AppError(Code.NO_PERMISSION, t('vip_gift.already'));
+    throw e;
+  }
+  await cache.del(`user:${v.uid}`);
+  return ok(c, t('vip_gift.ok'), { data: { rewards: { exp: VIP_GIFT.exp, gold: VIP_GIFT.gold, rmb: 0.01 } } });
 }
 
 /** POST /api/user/password：改密（A 组 A2）。入参均为前端预哈希 32hex（§8.4，与 login/register 口径一致）；旧口令走 verifyClientPassword 兼容存量 md5。 */
@@ -659,5 +712,7 @@ export function myRoutes(): Hono<ReadEnv> {
   app.post('/api/my/follow-dynamic', saveFollowDynamic);
   app.get('/api/online', onlineList);
   app.get('/api/me', meStats);
+  app.get('/api/me/vip-gift', vipGiftStatus);
+  app.post('/api/me/vip-gift/claim', claimVipGift);
   return app;
 }

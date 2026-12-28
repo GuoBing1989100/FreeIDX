@@ -948,3 +948,20 @@ export function avatarUrl(uid: number, v: number): string {
   const dir = String(uid).padStart(9, '0').slice(0, 3);
   return `/files/avatar/${dir}/${uid}.png?v=${v}`;
 }
+
+/** VIP 每日礼包状态（奖励固定：经验+2、金币+2、狗币+0.01） */
+export interface VipGiftState {
+  isVip: boolean;
+  claimed: boolean;
+  rewards: { exp: number; gold: number; rmb: number };
+}
+
+/** GET /api/me/vip-gift：礼包可领/已领状态 */
+export function getVipGift(): Promise<VipGiftState> {
+  return apiGet<VipGiftState>('/api/me/vip-gift');
+}
+
+/** POST /api/me/vip-gift/claim：领取今日礼包（每日一次，幂等） */
+export function claimVipGift(): Promise<VipGiftState> {
+  return apiSend<VipGiftState>('POST', '/api/me/vip-gift/claim');
+}

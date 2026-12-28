@@ -42,6 +42,7 @@ import { Pagination } from '../../../components/Pagination';
 import { ThreadList } from '../../../components/ThreadList';
 import { UserReplyList } from '../../../components/UserReplyList';
 import { MedalCard, MedalWall, MedalPill } from '../../../components/Badge';
+import { VipGiftCard } from '../../../components/VipGiftCard';
 import { useCursorThreads } from '../../../hooks/useCursorThreads';
 import { Button, Card, CardTabs, IconInput, TitleBadge, UserCountTile, UserInfoRow, UserSideItem, cx, inputCls } from '../../../components/ui';
 import { GroupTag, vipNameClass } from '../../../components/GroupTag';
@@ -405,6 +406,9 @@ export function MePage() {
                   <UserCountTile label={t('following_count')} value={profile.data?.following ?? 0} desc={t('following_desc')} icon="users" />
                   <UserCountTile label={t('followers_count')} value={profile.data?.followers ?? 0} desc={t('followers_desc')} icon="user" />
                 </ul>
+                <div className="mt-3">
+                  <VipGiftCard />
+                </div>
                 <div className="mt-4 divide-y divide-zh-line border-t border-zh-line">
                   <UserInfoRow title={t('nickname_colon')}>{me.username}</UserInfoRow>
                   <UserInfoRow title={t('user_group_colon')}>{groupName}</UserInfoRow>
