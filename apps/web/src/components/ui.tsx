@@ -11,6 +11,7 @@ import { Icon, type IconName } from './icons';
 import { Avatar } from './Avatar';
 import { Skeleton } from './Skeleton';
 import { UserBadge, BadgeIcon, MedalCard } from './Badge';
+import { GroupTag, vipNameClass } from './GroupTag';
 import { useForumName, useT } from '../lib/i18n';
 import { fmtGold } from '../lib/currency';
 import { useAuthModal } from '../store/authModal';
@@ -709,12 +710,10 @@ export function UserSideCard(props: {
             to={`/user/${me.uid}`}
             className="mt-2 max-w-full truncate text-sm font-bold text-foreground hover:text-brand"
           >
-            {me.username}
+            <span className={vipNameClass(me.gid)}>{me.username}</span>
           </Link>
           {props.groupName && (
-            <span className="mt-1.5 inline-flex rounded bg-brand px-1.5 py-0.5 text-[11px] leading-none text-white">
-              {props.groupName}
-            </span>
+            <GroupTag gid={me.gid} groupName={props.groupName} className="mt-1.5 rounded" />
           )}
           <TitleBadge text={me.title} className="mt-1" />
           {/* 徽章区：当前最高档徽章以大图标+名称+档位醒目展示，多枚时下方横排；无徽章回退 v{gid} */}

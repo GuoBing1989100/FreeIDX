@@ -20,6 +20,7 @@ import { useAuth } from '../../../store/auth';
 import { useAuthModal } from '../../../store/authModal';
 import { useLight, userBgImage } from '../../../store/theme';
 import { Button, LinkButton, TitleBadge, UserInfoRow, UserSideItem, cx } from '../../../components/ui';
+import { GroupTag, vipNameClass } from '../../../components/GroupTag';
 
 export interface UserProfile {
   uid: number;
@@ -211,7 +212,7 @@ export function UserPage() {
                   )}
                 </div>
                 <h1 className="mt-3 flex flex-wrap items-center gap-2 break-all text-xl font-bold text-foreground">
-                  {p.username}
+                  <span className={vipNameClass(p.gid)}>{p.username}</span>
                   {p.online && (
                     <span className="inline-flex items-center gap-1 text-xs font-normal text-[#00b96b]" title={t('online_label')}>
                       <span className="size-1.5 rounded-full bg-[#00b96b]" />
@@ -222,7 +223,7 @@ export function UserPage() {
                 <div className="mt-2 flex flex-wrap items-center gap-1.5">
                   <span className="inline-flex rounded-full bg-brand px-2 py-0.5 text-[12px] leading-none text-white">UID:{p.uid}</span>
                   {p.groupName && (
-                    <span className="inline-flex rounded-full bg-info px-2 py-0.5 text-[12px] leading-none text-white">{gn(p.gid, p.groupName)}</span>
+                    <GroupTag gid={p.gid} groupName={gn(p.gid, p.groupName)} />
                   )}
                   <TitleBadge text={p.title} />
                   {p.topBadge && <UserBadge badge={p.topBadge} size="md" showName />}

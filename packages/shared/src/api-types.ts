@@ -173,6 +173,8 @@ export interface ThreadListItem {
   uv?: string;
   /** 作者预设头像路径（如 /avatars/7.png；avatar=0 且 avatar_auto 非 '0' 时下发） */
   avatar_auto?: string;
+  /** 作者用户组 gid（按页批量补查，用于前台 VIP 等身份高亮；普通组不下发） */
+  gid?: number;
   /** 标签（简蓝主题 idx_tag 轻量实现）：逗号分隔的标签名（≤4），空/缺省 = 无标签 */
   tags?: string;
   /** 列表图片组（thread_summary_pic）：首帖图片地址，逗号分隔（≤9），空/缺省 = 无图 */
@@ -209,6 +211,8 @@ export interface PostReplyItem {
   uid: number;
   username: string;
   avatar: number;
+  /** 作者用户组 gid（用于前台 VIP 等身份高亮；普通组不下发） */
+  gid?: number;
   /** 预设头像路径（avatar=0 且 avatar_auto 非 '0' 时下发） */
   avatar_auto?: string;
   /** 作者最高徽章（热门回复楼层） */
@@ -255,6 +259,8 @@ export interface PostItem {
   avatar: number;
   /** 作者认证头衔（'0'=未认证；楼层头像旁 V 标 title） */
   v?: string;
+  /** 作者用户组 gid（按页批量补查，用于前台 VIP 等身份高亮；普通组不下发） */
+  gid?: number;
   /** 作者预设头像路径（avatar=0 且 avatar_auto 非 '0' 时下发） */
   avatar_auto?: string;
   /** 作者最高徽章（所有人可见；无徽章不下发） */

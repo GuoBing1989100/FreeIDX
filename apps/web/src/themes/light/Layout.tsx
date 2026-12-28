@@ -25,6 +25,7 @@ import {
   useLocalizedSetting,
 } from '../../lib/i18n';
 import { Avatar } from '../../components/Avatar';
+import { GroupTag, vipNameClass } from '../../components/GroupTag';
 import { Icon, isIconName, type IconName } from '../../components/icons';
 import { InsertCode, useInsertCodes } from '../../components/InsertCode';
 import { Button, cx } from '../../components/ui';
@@ -367,16 +368,14 @@ function UserMenu() {
                 onClick={() => setOpen(false)}
                 className="block truncate text-sm font-bold text-foreground hover:text-brand"
               >
-                {me.username}
+                <span className={vipNameClass(me.gid)}>{me.username}</span>
               </Link>
               <div className="mt-1 flex flex-wrap items-center gap-1 text-[12px] leading-none">
                 <span className="rounded-[3px] bg-brand px-1.5 py-0.5 text-white">
                   UID:{me.uid}
                 </span>
                 {group && (
-                  <span className="rounded-[3px] bg-[#00b8d8] px-1.5 py-0.5 text-white">
-                    {gn(group.gid, group.name)}
-                  </span>
+                  <GroupTag gid={group.gid} groupName={gn(group.gid, group.name)} className="rounded-[3px]" />
                 )}
               </div>
             </div>

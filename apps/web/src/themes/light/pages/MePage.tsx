@@ -44,6 +44,7 @@ import { UserReplyList } from '../../../components/UserReplyList';
 import { MedalCard, MedalWall, MedalPill } from '../../../components/Badge';
 import { useCursorThreads } from '../../../hooks/useCursorThreads';
 import { Button, Card, CardTabs, IconInput, TitleBadge, UserCountTile, UserInfoRow, UserSideItem, cx, inputCls } from '../../../components/ui';
+import { GroupTag, vipNameClass } from '../../../components/GroupTag';
 import { useAuth } from '../../../store/auth';
 import { useAuthModal } from '../../../store/authModal';
 import { useLight, userBgImage } from '../../../store/theme';
@@ -282,11 +283,11 @@ export function MePage() {
       >
         <div className="flex items-center justify-between gap-3 px-4 pt-4">
           <div className="min-w-0">
-            <div className="truncate text-lg font-bold text-foreground">{me.username}</div>
+            <div className="truncate text-lg font-bold text-foreground"><span className={vipNameClass(me.gid)}>{me.username}</span></div>
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               <span className="inline-flex rounded-full bg-brand px-2 py-0.5 text-[12px] leading-none text-white">UID:{me.uid}</span>
               {groupName && (
-                <span className="inline-flex rounded-full bg-info px-2 py-0.5 text-[12px] leading-none text-white">{groupName}</span>
+                <GroupTag gid={me.gid} groupName={groupName} />
               )}
               <TitleBadge text={me.title} />
               {profile.data?.topMedal && <MedalPill medal={profile.data.topMedal} size="xs" />}
@@ -335,9 +336,9 @@ export function MePage() {
                   className="rounded-[1rem]! border-[3px] border-card"
                 />
               )}
-              <div className="mt-3 max-w-full truncate text-base font-bold text-foreground">{me.username}</div>
+              <div className="mt-3 max-w-full truncate text-base font-bold text-foreground"><span className={vipNameClass(me.gid)}>{me.username}</span></div>
               {groupName && (
-                <span className="mt-2 inline-flex rounded-full bg-brand px-2 py-0.5 text-[12px] leading-none text-white">{groupName}</span>
+                <GroupTag gid={me.gid} groupName={groupName} className="mt-2" />
               )}
               <TitleBadge text={me.title} className="mt-1.5" />
               {profile.data?.topMedal && (
@@ -1059,7 +1060,7 @@ function CreditsSection() {
                 <div className="min-w-0">
                   <span className="text-sm font-medium text-foreground">{d.username}</span>
                   <div className="mt-1.5 text-xs text-ink-soft">
-                    {t('user_group_colon_space')} <span className="inline-flex rounded bg-brand px-1.5 py-0.5 text-[11px] leading-none text-white">{gn(d.gid, d.groupName)}</span>
+                    {t('user_group_colon_space')} <GroupTag gid={d.gid} groupName={gn(d.gid, d.groupName)} className="rounded" />
                   </div>
                 </div>
               </div>

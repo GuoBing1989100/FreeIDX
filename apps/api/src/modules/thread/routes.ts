@@ -9,7 +9,7 @@
  */
 import { Hono } from 'hono';
 import type { Context } from 'hono';
-import { Code, PageSize, normalizeContentLang, normForumNameI18n, normNameI18n, type AttachItem, type FavoriterItem, type PostItem, type PostReplyItem, type SearchUserHit, type ThreadListItem, type ThreadDetail, type ThreadDetailMe, type ThreadContentData } from '@freeidx/shared';
+import { Code, GroupId, PageSize, normalizeContentLang, normForumNameI18n, normNameI18n, type AttachItem, type FavoriterItem, type PostItem, type PostReplyItem, type SearchUserHit, type ThreadListItem, type ThreadDetail, type ThreadDetailMe, type ThreadContentData } from '@freeidx/shared';
 import { AppError, ok } from '../../middleware/envelope';
 import type { D1b, Stmt } from '../../core/db';
 import type { Cache } from '../../core/cache';
@@ -127,15 +127,16 @@ interface AuthorExtras {
   uv: string;
   avatarAuto: string;
   badge: BadgeView | null;
+  gid: number;
 }
 
 async function fetchUserExtrasMap(db: D1b, uids: number[]): Promise<Map<number, AuthorExtras>> {
   const uniq = [...new Set(uids.map(Number).filter((u) => u > 0))];
   if (!uniq.length) return new Map();
-  // 作者 V 头衔/预设头像/经验一次 IN 查出；徽章批量复用 credits，避免再发一次 bbs_user 补查
+  // 作者 V 头衔/预设头像/经验/组 gid 一次 IN 查出；徽章批量复用 credits，避免再发一次 bbs_user 补查
   const r = await db
-    .prepare<{ uid: number; v: string; avatar: number; avatar_auto: string; credits: number }>(
-      `SELECT uid,v,avatar,avatar_auto,credits FROM bbs_user WHERE uid IN (${uniq.map(() => '?').join(',')})`,
+    .prepare<{ uid: number; v: string; avatar: number; avatar_auto: string; credits: number; gid: number }>(
+      `SELECT uid,v,avatar,avatar_auto,credits,gid FROM bbs_user WHERE uid IN (${uniq.map(() => '?').join(',')})`,
     )
     .bind(...uniq)
     .all();
@@ -151,12 +152,13 @@ async function fetchUserExtrasMap(db: D1b, uids: number[]): Promise<Map<number, 
         uv: String(u.v ?? '0'),
         avatarAuto: avatarAutoOf(Number(u.avatar), u.avatar_auto),
         badge: badgeMap.get(Number(u.uid)) ?? null,
+        gid: Number(u.gid ?? 0),
       },
     ]),
   );
 }
 
-/** 仅激活者随行下发字段（uv 认证头衔 / avatar_auto 预设头像 / badge 最高徽章），未激活不占带宽 */
+/** 仅激活者随行下发字段（uv 认证头衔 / avatar_auto 预设头像 / badge 最高徽章 / gid 仅 VIP 下发），未激活不占带宽 */
 function attachAuthorExtras<T extends ThreadListItem>(item: T, extra?: Partial<AuthorExtras>): T {
   if (!extra) return item;
   return {
@@ -164,6 +166,7 @@ function attachAuthorExtras<T extends ThreadListItem>(item: T, extra?: Partial<A
     ...(extra.uv !== '0' ? { uv: extra.uv } : {}),
     ...(extra.avatarAuto ? { avatar_auto: extra.avatarAuto } : {}),
     ...(extra.badge ? { badge: extra.badge } : {}),
+    ...(extra.gid === GroupId.VIP ? { gid: extra.gid } : {}),
   };
 }
 
@@ -719,7 +722,7 @@ export function threadRoutes(): Hono<ReadEnv> {
         // 主题作者（th 头部头像用）+ 本页回帖作者一次 IN，同查询带出 V 头衔与预设头像（§7 禁 N+1）
         db
           .prepare(
-            `SELECT uid,username,avatar,v,avatar_auto,credits FROM bbs_user WHERE uid IN (${pageUids.map(() => '?').join(',')})`,
+            `SELECT uid,username,avatar,v,avatar_auto,credits,gid FROM bbs_user WHERE uid IN (${pageUids.map(() => '?').join(',')})`,
           )
           .bind(...pageUids),
       );
@@ -778,7 +781,7 @@ export function threadRoutes(): Hono<ReadEnv> {
     const neighborRows = takeC('neighbors') as unknown as Array<{ tid: number; subject: string }>;
 
     /* 批 ④：引用作者补齐（付费/回复/已购个人态归 /me、/content） */
-    const usersMap = new Map<number, { username: string; avatar: number; uv: string; avatarAuto: string; credits: number }>();
+    const usersMap = new Map<number, { username: string; avatar: number; uv: string; avatarAuto: string; credits: number; gid: number }>();
     const addUsers = (rows: Array<Record<string, unknown>>): void => {
       for (const u of rows) {
         usersMap.set(Number(u.uid), {
@@ -787,6 +790,7 @@ export function threadRoutes(): Hono<ReadEnv> {
           uv: String(u.v ?? '0'),
           avatarAuto: avatarAutoOf(Number(u.avatar), u.avatar_auto as string | null | undefined),
           credits: Number(u.credits ?? 0),
+          gid: Number(u.gid ?? 0),
         });
       }
     };
@@ -808,7 +812,7 @@ export function threadRoutes(): Hono<ReadEnv> {
         'users',
         db
           .prepare(
-            `SELECT uid,username,avatar,v,avatar_auto FROM bbs_user WHERE uid IN (${missingQuoteUids.map(() => '?').join(',')})`,
+            `SELECT uid,username,avatar,v,avatar_auto,gid FROM bbs_user WHERE uid IN (${missingQuoteUids.map(() => '?').join(',')})`,
           )
           .bind(...missingQuoteUids),
       );
@@ -876,6 +880,8 @@ export function threadRoutes(): Hono<ReadEnv> {
         ...((author?.uv ?? '0') !== '0' ? { v: author!.uv } : {}),
         /** 作者预设头像路径（仅生效者下发） */
         ...(author?.avatarAuto ? { avatar_auto: author.avatarAuto } : {}),
+        /** 作者用户组 gid（仅 VIP 下发，前台金色身份高亮） */
+        ...(author?.gid === GroupId.VIP ? { gid: author.gid } : {}),
         /** 作者最高徽章（所有人可见，无徽章不下发） */
         ...(detailBadgeMap.get(p.uid) ? { badge: detailBadgeMap.get(p.uid) } : {}),
         isfirst: p.isfirst,
@@ -1029,11 +1035,11 @@ export function threadRoutes(): Hono<ReadEnv> {
       (x) => canSeeUnapproved(Number(x.ok), { seeCheck, isAuthor: Number(x.uid) === viewer.uid }) && threadVisible,
     );
     const uids = [...new Set([Number(head.uid), ...rows.map((x) => Number(x.uid))])];
-    const usersMap = new Map<number, { username: string; avatar: number; avatarAuto: string; credits: number }>();
+    const usersMap = new Map<number, { username: string; avatar: number; avatarAuto: string; credits: number; gid: number }>();
     if (uids.length) {
       const users = await db
-        .prepare<{ uid: number; username: string; avatar: number; avatar_auto: string; credits: number }>(
-          `SELECT uid,username,avatar,avatar_auto,credits FROM bbs_user WHERE uid IN (${uids.map(() => '?').join(',')})`,
+        .prepare<{ uid: number; username: string; avatar: number; avatar_auto: string; credits: number; gid: number }>(
+          `SELECT uid,username,avatar,avatar_auto,credits,gid FROM bbs_user WHERE uid IN (${uids.map(() => '?').join(',')})`,
         )
         .bind(...uids)
         .all();
@@ -1043,6 +1049,7 @@ export function threadRoutes(): Hono<ReadEnv> {
           avatar: Number(u.avatar),
           avatarAuto: avatarAutoOf(Number(u.avatar), u.avatar_auto),
           credits: Number(u.credits) || 0,
+          gid: Number(u.gid ?? 0),
         });
       }
     }
@@ -1057,6 +1064,7 @@ export function threadRoutes(): Hono<ReadEnv> {
         uid,
         username: u?.username ?? '',
         avatar: u?.avatar ?? 0,
+        ...(u?.gid === GroupId.VIP ? { gid: u.gid } : {}),
         ...(u?.avatarAuto ? { avatar_auto: u.avatarAuto } : {}),
         ...(hotBadgeMap.get(uid) ? { badge: hotBadgeMap.get(uid) } : {}),
         createDate,
@@ -1658,11 +1666,11 @@ export function threadRoutes(): Hono<ReadEnv> {
         .all();
       for (const m of mine.results) likedPids.add(Number(m.pid));
     }
-    const uMap = new Map<number, { username: string; avatar: number; uv: string; avatarAuto: string }>();
+    const uMap = new Map<number, { username: string; avatar: number; uv: string; avatarAuto: string; gid: number }>();
     if (uids.length) {
       const us = await db
-        .prepare<{ uid: number; username: string; avatar: number; v: string; avatar_auto: string }>(
-          `SELECT uid,username,avatar,v,avatar_auto FROM bbs_user WHERE uid IN (${uids.map(() => '?').join(',')})`,
+        .prepare<{ uid: number; username: string; avatar: number; v: string; avatar_auto: string; gid: number }>(
+          `SELECT uid,username,avatar,v,avatar_auto,gid FROM bbs_user WHERE uid IN (${uids.map(() => '?').join(',')})`,
         )
         .bind(...uids)
         .all();
@@ -1672,6 +1680,7 @@ export function threadRoutes(): Hono<ReadEnv> {
           avatar: Number(u.avatar),
           uv: String(u.v ?? '0'),
           avatarAuto: avatarAutoOf(Number(u.avatar), u.avatar_auto),
+          gid: Number(u.gid ?? 0),
         });
       }
     }
@@ -1695,6 +1704,7 @@ export function threadRoutes(): Hono<ReadEnv> {
         avatar: u?.avatar ?? 0,
         ...((u?.uv ?? '0') !== '0' ? { v: u!.uv } : {}),
         ...(u?.avatarAuto ? { avatar_auto: u.avatarAuto } : {}),
+        ...(u?.gid === GroupId.VIP ? { gid: u.gid } : {}),
         isfirst: Number(x.isfirst) as PostItem['isfirst'],
         doctype: Number(x.doctype) as PostItem['doctype'],
         quotepid: Number(x.quotepid),

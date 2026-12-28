@@ -13,6 +13,7 @@ import { CONTENT_LANG_NATIVE_NAMES, type ContentLang, type ForumNode, type Threa
 import { fmtDate, threadThumbSrc } from '../lib/api';
 import { Avatar } from './Avatar';
 import { UserBadge } from './Badge';
+import { GroupTag, vipNameClass } from './GroupTag';
 import { Icon } from './icons';
 import { VBadge } from './VBadge';
 import { Pill, TagBadge, cx } from './ui';
@@ -405,8 +406,9 @@ export function ThreadList(props: {
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5 text-xs text-lt-grey">
                   <Link className="transition-colors hover:text-brand" to={`/user/${th.uid}`}>
-                    {th.username}
+                    <span className={vipNameClass(th.gid)}>{th.username}</span>
                   </Link>
+                  <GroupTag gid={th.gid} />
                   <UserBadge badge={th.badge} size="xs" />
                   <span className="truncate">{fmtDate(th.createDate)}</span>
                   {(light.threadForumName || th.top === 3) && (
@@ -475,8 +477,9 @@ export function ThreadList(props: {
                     {t('forum_label')}
                   </Link>
                   <Link className="shrink-0 transition-colors hover:text-brand" to={`/user/${th.uid}`}>
-                    {th.username}
+                    <span className={vipNameClass(th.gid)}>{th.username}</span>
                   </Link>
+                  <GroupTag gid={th.gid} />
                   <UserBadge badge={th.badge} size="xs" />
                   {light.threadLastReply && th.lastuid > 0 && (
                     <span className="min-w-0 truncate">

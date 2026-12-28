@@ -26,6 +26,7 @@ import { ThreadRewards } from '../../../components/ThreadRewards';
 import { NotFoundPage } from './NotFoundPage';
 import { Turnstile, turnstileDisabled } from '../../../components/Turnstile';
 import { Alert, Breadcrumb, Button, Card, Modal, Pill, TagBadge, TitleBadge, cx, inputCls } from '../../../components/ui';
+import { GroupTag, vipNameClass } from '../../../components/GroupTag';
 import { useReadUnread } from '../../../hooks/useReadUnread';
 import { useAuth } from '../../../store/auth';
 import { useAuthModal } from '../../../store/authModal';
@@ -1313,8 +1314,9 @@ export function ThreadPage() {
                       </span>
                     </Link>
                     <Link className="text-sm font-medium text-foreground transition-colors hover:text-brand" to={`/user/${th.uid}`}>
-                      {th.username}
+                      <span className={vipNameClass(th.gid)}>{th.username}</span>
                     </Link>
+                    <GroupTag gid={th.gid} />
                     <UserBadge badge={th.badge} size="xs" />
                     {au?.topMedal && <MedalPill medal={au.topMedal} size="xs" />}
                     <span>·</span>
@@ -1905,16 +1907,14 @@ export function ThreadPage() {
                       <Avatar uid={th.uid} avatar={th.avatar} username={th.username} dim="64px" className="border-[3px] border-white bg-card" />
                     </Link>
                     <Link to={`/user/${th.uid}`} className="mt-2 max-w-full truncate text-sm font-bold text-foreground hover:text-brand">
-                      {th.username}
+                      <span className={vipNameClass(au?.gid)}>{th.username}</span>
                     </Link>
                     <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1">
                       <span className="inline-flex rounded-[3px] bg-brand px-1.5 py-0.5 text-[12px] leading-none text-white">
                         {t('uid')}:{th.uid}
                       </span>
                       {au?.groupName && (
-                        <span className="inline-flex rounded-[3px] bg-[#00b8d8] px-1.5 py-0.5 text-[12px] leading-none text-white">
-                          {gn(au.gid, au.groupName)}
-                        </span>
+                        <GroupTag gid={au.gid} groupName={gn(au.gid, au.groupName)} className="rounded-[3px]" />
                       )}
                       <TitleBadge text={au?.title} />
                     </div>

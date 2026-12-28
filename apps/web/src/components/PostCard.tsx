@@ -10,6 +10,7 @@ import { Avatar } from './Avatar';
 import { Icon } from './icons';
 import { VBadge } from './VBadge';
 import { UserBadge } from './Badge';
+import { GroupTag, vipNameClass } from './GroupTag';
 import type { ComposerChange } from './Composer';
 import { LazyComposer } from './ComposerAsync';
 import { PostBody } from './PostBody';
@@ -180,8 +181,9 @@ export function PostCard(props: {
         <div className="flex items-start justify-between gap-3 text-xs text-lt-grey">
           <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
             <Link className="text-sm font-bold text-lt-grey transition-colors hover:text-brand" to={`/user/${p.uid}`}>
-              {p.username}
+              <span className={vipNameClass(p.gid)}>{p.username}</span>
             </Link>
+            <GroupTag gid={p.gid} />
             <UserBadge badge={p.badge} size="xs" />
             {!light.postShowTime && <span className="text-lt-grey">{fmtDate(p.createDate)}</span>}
             {p.userip !== undefined && <span title={t('ip_visible_tip')}>IP {fmtIp(p.userip)}</span>}

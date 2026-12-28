@@ -118,17 +118,32 @@ export function VipPage() {
             </div>
           </div>
         )}
+        <div className="mb-5 rounded-xl border border-[#f59e0b]/30 bg-gradient-to-br from-[#fbbf24]/10 to-transparent p-4">
+          <div className="flex items-center gap-2 font-bold text-[#b45309]">
+            <Icon name="crown" className="size-5" />
+            {t('vip_perks_title')}
+          </div>
+          <p className="mt-1 text-sm text-muted-foreground">{t('vip_intro')}</p>
+          <ul className="mt-3 grid gap-x-4 gap-y-2 sm:grid-cols-2">
+            {[t('vip_perk_identity'), t('vip_perk_title'), t('vip_perk_honor'), t('vip_perk_credits')].map((p) => (
+              <li key={p} className="flex items-center gap-1.5 text-sm text-ink-soft">
+                <Icon name="crown" className="size-3.5 text-[#f59e0b]" />
+                {p}
+              </li>
+            ))}
+          </ul>
+        </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {plans.map((plan) => {
             const credits = Number(plan.perks?.credits ?? 0);
             const usable = providers.filter((p) => supportsCurrency(p, plan.currency));
             return (
-              <div key={plan.id} className="rounded border border-border p-5">
+              <div key={plan.id} className="rounded-xl border border-[#f59e0b]/40 bg-gradient-to-br from-[#fbbf24]/10 to-transparent p-5">
                 <div className="flex items-center gap-2">
-                  <Icon name="gem" className="size-5 text-brand" />
-                  <p className="font-bold">{plan.name}</p>
+                  <Icon name="crown" className="size-5 text-[#b45309]" />
+                  <p className="font-bold text-[#b45309]">{plan.name}</p>
                 </div>
-                <p className="mt-3 text-2xl font-bold tabular-nums">{priceOf(plan.price_cents, plan.currency, t('credits_rmb'))}</p>
+                <p className="mt-3 text-2xl font-bold tabular-nums text-ink-soft">{priceOf(plan.price_cents, plan.currency, t('credits_rmb'))}</p>
                 <p className="mt-1 text-sm text-muted-foreground">{t('vip_plan_days', { days: plan.duration_days })}</p>
                 {credits > 0 && (
                   <p className="mt-1 text-sm text-muted-foreground">{t('vip_plan_credits_perk', { n: credits })}</p>
@@ -139,6 +154,7 @@ export function VipPage() {
                   variant="primary"
                   loading={busyPlanId === plan.id}
                   disabled={!usable.length}
+                  style={{ background: 'linear-gradient(135deg,#fbbf24,#f59e0b)' }}
                   onClick={() => void buy(plan)}
                 >
                   {me ? t('vip_buy') : t('vip_login_to_buy')}
