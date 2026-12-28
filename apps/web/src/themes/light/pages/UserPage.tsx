@@ -20,7 +20,7 @@ import { useAuth } from '../../../store/auth';
 import { useAuthModal } from '../../../store/authModal';
 import { useLight, userBgImage } from '../../../store/theme';
 import { Button, LinkButton, TitleBadge, UserInfoRow, UserSideItem, cx } from '../../../components/ui';
-import { GroupTag, vipNameClass } from '../../../components/GroupTag';
+import { GroupTag, vipNameClass, isVipGroup } from '../../../components/GroupTag';
 
 export interface UserProfile {
   uid: number;
@@ -86,6 +86,11 @@ export function UserPage() {
   const p = profile.data;
   const bp = p?.badgeProgress;
   const bpPct = bp?.next ? Math.max(2, Math.min(100, Math.round((bp.currentExp / bp.next.needExp) * 100))) : 100;
+  /* VIP 皇冠身份徽章：挂到徽章墙首位（前端合成，不落库） */
+  const vipBadge: BadgeView | null = p && isVipGroup(p.gid)
+    ? { badgeId: -1, name: t('vip_tag'), icon: '👑', color: '#f59e0b', level: 1, kind: 'manual', description: t('vip_intro'), source: 'manual', obtainDate: 0 }
+    : null;
+  const wallBadges = [...(vipBadge ? [vipBadge] : []), ...(p?.badges ?? []).filter((b) => b.kind !== 'gold')];
   const isSelf = me?.uid === uid;
   /* 主页背景：user_bg_switch 开启且该用户选了非默认背景时生效 */
   const light = useLight();
@@ -169,8 +174,9 @@ export function UserPage() {
             <section className="zh-card mb-4 overflow-hidden">
               {/* 80px 背景图（默认 bg-0.webp，用户选了预设背景时以其为准）+ 上移 6rem 白边头像（.avatar-6） */}
               <div
-                className="h-[80px] w-full bg-[url(/theme-light/bg-0.webp)] bg-cover bg-center"
+                className={`h-[80px] w-full bg-[url(/theme-light/bg-0.webp)] bg-cover bg-center ${isVipGroup(p.gid) ? 'vip-banner' : ''}`}
                 style={(() => {
+                  if (isVipGroup(p.gid)) return undefined;
                   const img = userBgImage(p.bgimg, light);
                   return img ? { backgroundImage: img } : undefined;
                 })()}
@@ -185,6 +191,7 @@ export function UserPage() {
                       username={p.username}
                       dim="6rem"
                       radius="lg"
+                      gid={p.gid}
                       className="-mt-[45px] border-[3px] border-card bg-card"
                     />
                     <VBadge v={p.v} dim="6rem" />
@@ -212,7 +219,7 @@ export function UserPage() {
                   )}
                 </div>
                 <h1 className="mt-3 flex flex-wrap items-center gap-2 break-all text-xl font-bold text-foreground">
-                  <span className={vipNameClass(p.gid)}>{p.username}</span>
+                  <span className={vipNameClass(p.gid)} title={isVipGroup(p.gid) ? t('vip_tag') : undefined}>{p.username}</span>
                   {p.online && (
                     <span className="inline-flex items-center gap-1 text-xs font-normal text-[#00b96b]" title={t('online_label')}>
                       <span className="size-1.5 rounded-full bg-[#00b96b]" />
@@ -238,10 +245,10 @@ export function UserPage() {
                   <NumTile value={p.credits ?? 0} label={t('credits_experience')} />
                 </ul>
                 {/* 经验徽章墙：仅 kind!=='gold'；军职勋章由下方独立区块展示，避免重复 */}
-                {(p.badges ?? []).filter((b) => b.kind !== 'gold').length > 0 && (
+                {wallBadges.length > 0 && (
                   <div className="mt-4">
                     <p className="mb-2 text-xs font-semibold text-lt-grey">{t('badge_wall_title')}</p>
-                    <BadgeWall badges={(p.badges ?? []).filter((b) => b.kind !== 'gold')} />
+                    <BadgeWall badges={wallBadges} />
                   </div>
                 )}
                 {bp && (

@@ -452,7 +452,7 @@ export function ThreadList(props: {
             <Row key={th.tid} {...rowProps}>
               <Link to={`/user/${th.uid}`} aria-label={th.username} className="shrink-0">
                 <span className="relative inline-block">
-                  <Avatar uid={th.uid} avatar={th.avatar} username={th.username} size={3} radius="soft" />
+                  <Avatar uid={th.uid} avatar={th.avatar} username={th.username} size={3} radius="soft" gid={th.gid} />
                   <VBadge v={th.uv} size={3} />
                 </span>
               </Link>
@@ -501,7 +501,7 @@ export function ThreadList(props: {
           <Row key={th.tid} {...rowProps}>
             <Link to={`/user/${th.uid}`} aria-label={th.username} className="shrink-0">
               <span className="relative inline-block">
-                <Avatar uid={th.uid} avatar={th.avatar} username={th.username} size={3} radius="soft" />
+                <Avatar uid={th.uid} avatar={th.avatar} username={th.username} size={3} radius="soft" gid={th.gid} />
                 <VBadge v={th.uv} size={3} />
               </span>
             </Link>

@@ -1091,6 +1091,38 @@ li[id^='pid-']:target {
 .vip-tag-glow {
   animation: vip-tag-glow 1.8s ease-in-out infinite;
 }
+/* VIP 头像金框：金色渐变描边 + 柔光，缩略图缩小也可识别 */
+.vip-avatar-ring {
+  box-shadow:
+    0 0 0 2px #f59e0b,
+    0 0 0 3px #fde68a,
+    0 0 10px rgba(245, 158, 11, 0.55);
+}
+/* VIP 皇冠角标：右上角小金冠，白底衬底保证压在头像上清晰 */
+.vip-avatar-crown {
+  padding: 1px;
+  border-radius: 9999px;
+  background: #fffbeb;
+  box-shadow: 0 0 4px rgba(245, 158, 11, 0.6);
+}
+/* VIP 个人主页横幅：金渐变 + 淡金皇冠水印铺底 */
+.vip-banner {
+  background: linear-gradient(120deg, #fbbf24 0%, #f59e0b 55%, #fde68a 100%) !important;
+  position: relative;
+}
+.vip-banner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 7l4.5 4L12 4l4.5 7L21 7v12H3z' fill='rgba(255,255,255,0.18)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 56px 56px;
+  opacity: 0.5;
+}
+/* VIP 楼层卡片左侧金竖条 */
+.vip-post-strip {
+  box-shadow: inset 3px 0 0 0 #f59e0b;
+}
 /* 系统「减少动态效果」：关闭流光与呼吸动画，保留静态金色 */
 @media (prefers-reduced-motion: reduce) {
   .vip-name-flow,

@@ -705,7 +705,7 @@ export function UserSideCard(props: {
       <div className="h-[80px] w-full bg-cover bg-center" style={{ backgroundImage: 'url(/theme-light/bg-0.webp)' }} />
       <div className="relative -mt-[25px] px-4 pb-4 text-center">
         <div className="flex flex-col items-center">
-          <Avatar uid={me.uid} avatar={me.avatar} username={me.username} size={4} className="border-[3px] border-card bg-card" />
+          <Avatar uid={me.uid} avatar={me.avatar} username={me.username} size={4} gid={me.gid} className="border-[3px] border-card bg-card" />
           <Link
             to={`/user/${me.uid}`}
             className="mt-2 max-w-full truncate text-sm font-bold text-foreground hover:text-brand"

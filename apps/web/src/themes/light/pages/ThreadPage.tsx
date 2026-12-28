@@ -1312,7 +1312,7 @@ export function ThreadPage() {
                     <Link to={`/user/${th.uid}`} aria-label={th.username} className="shrink-0">
                       {/* 加V认证徽章（主贴作者头像右下角 V 标，title=头衔） */}
                       <span className="relative inline-block">
-                        <Avatar uid={th.uid} avatar={th.avatar} username={th.username} size={1} />
+                        <Avatar uid={th.uid} avatar={th.avatar} username={th.username} size={1} gid={th.gid} />
                         <VBadge v={th.uv} size={1} />
                       </span>
                     </Link>
@@ -1907,7 +1907,7 @@ export function ThreadPage() {
                 <div className="relative -mt-[25px] px-4 pb-4 text-center">
                   <div className="flex flex-col items-center">
                     <Link to={`/user/${th.uid}`} aria-label={th.username}>
-                      <Avatar uid={th.uid} avatar={th.avatar} username={th.username} dim="64px" className="border-[3px] border-white bg-card" />
+                      <Avatar uid={th.uid} avatar={th.avatar} username={th.username} dim="64px" gid={au?.gid} className="border-[3px] border-white bg-card" />
                     </Link>
                     <Link to={`/user/${th.uid}`} className="mt-2 max-w-full truncate text-sm font-bold text-foreground hover:text-brand">
                       <span className={vipNameClass(au?.gid)}>{th.username}</span>
@@ -2266,7 +2266,7 @@ export function ThreadPage() {
           <div className="space-y-2 text-center">
             <h4 className="text-lg font-semibold text-[#2997f7]">{th.subject}</h4>
             <div className="flex items-center justify-center gap-2">
-              <Avatar uid={th.uid} avatar={th.avatar} username={th.username} dim="60px" radius="lg" />
+              <Avatar uid={th.uid} avatar={th.avatar} username={th.username} dim="60px" radius="lg" gid={th.gid} />
               <span>{th.username}</span>
             </div>
             <div className="flex items-center justify-center gap-1 text-[#e6a23c]">
@@ -2401,7 +2401,7 @@ export function ThreadPage() {
                   {replyHead.avatar_auto ? (
                     <img src={replyHead.avatar_auto} alt={replyHead.username} className="size-10 rounded-full object-cover" />
                   ) : (
-                    <Avatar uid={replyHead.uid} avatar={replyHead.avatar} username={replyHead.username} size={3} />
+                    <Avatar uid={replyHead.uid} avatar={replyHead.avatar} username={replyHead.username} size={3} gid={replyHead.gid} />
                   )}
                 </Link>
                 <div className="min-w-0 flex-1">
@@ -2435,7 +2435,7 @@ export function ThreadPage() {
                         {x.avatar_auto ? (
                           <img src={x.avatar_auto} alt={x.username} className="size-10 rounded-full object-cover" />
                         ) : (
-                          <Avatar uid={x.uid} avatar={x.avatar} username={x.username} size={3} />
+                          <Avatar uid={x.uid} avatar={x.avatar} username={x.username} size={3} gid={x.gid} />
                         )}
                       </Link>
                       <div className="min-w-0 flex-1">

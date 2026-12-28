@@ -10,7 +10,7 @@ import { Avatar } from './Avatar';
 import { Icon } from './icons';
 import { VBadge } from './VBadge';
 import { UserBadge } from './Badge';
-import { GroupTag, vipNameClass } from './GroupTag';
+import { GroupTag, vipNameClass, isVipGroup } from './GroupTag';
 import type { ComposerChange } from './Composer';
 import { LazyComposer } from './ComposerAsync';
 import { PostBody } from './PostBody';
@@ -166,13 +166,13 @@ export function PostCard(props: {
       id={`pid-${p.pid}`}
       className={`flex scroll-mt-20 items-start gap-2.5 border-b border-zh-line px-5 py-[0.7rem] last:border-b-0 sm:scroll-mt-24 ${
         bounty?.isAccepted ? 'bg-amber-50/80 ring-1 ring-inset ring-amber-300' : ''
-      }`}
+      } ${isVipGroup(p.gid) ? 'vip-post-strip' : ''}`}
     >
       <div className="w-10 shrink-0 text-center">
         <Link to={`/user/${p.uid}`} aria-label={p.username} className="inline-block">
           {/* 加V认证徽章（头像右下角 V 标，title=头衔） */}
           <span className="relative inline-block">
-            <Avatar uid={p.uid} avatar={p.avatar} username={p.username} size={3} />
+            <Avatar uid={p.uid} avatar={p.avatar} username={p.username} size={3} gid={p.gid} />
             <VBadge v={p.v} size={3} />
           </span>
         </Link>
@@ -181,7 +181,7 @@ export function PostCard(props: {
         <div className="flex items-start justify-between gap-3 text-xs text-lt-grey">
           <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
             <Link className="text-sm font-bold text-lt-grey transition-colors hover:text-brand" to={`/user/${p.uid}`}>
-              <span className={vipNameClass(p.gid)}>{p.username}</span>
+              <span className={vipNameClass(p.gid)} title={isVipGroup(p.gid) ? t('vip_tag') : undefined}>{p.username}</span>
             </Link>
             <GroupTag gid={p.gid} />
             <UserBadge badge={p.badge} size="xs" />

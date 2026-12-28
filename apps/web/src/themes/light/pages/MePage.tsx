@@ -296,7 +296,7 @@ export function MePage() {
           {me.avatar_auto ? (
             <img src={me.avatar_auto} alt={me.username} className="size-[3.75rem] shrink-0 rounded-full border-[3px] border-white object-cover" />
           ) : (
-            <Avatar uid={me.uid} avatar={me.avatar} username={me.username} dim="3.75rem" className="shrink-0 border-[3px] border-white" />
+            <Avatar uid={me.uid} avatar={me.avatar} username={me.username} dim="3.75rem" gid={me.gid} className="shrink-0 border-[3px] border-white" />
           )}
         </div>
         <div className="my-mobile-nav-btn-group flex gap-2 overflow-x-auto px-4 py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -333,6 +333,7 @@ export function MePage() {
                   username={me.username}
                   dim="10rem"
                   radius="lg"
+                  gid={me.gid}
                   className="rounded-[1rem]! border-[3px] border-card"
                 />
               )}
@@ -443,7 +444,7 @@ export function MePage() {
                   {me.avatar_auto ? (
                     <img src={me.avatar_auto} alt={me.username} className="size-[4.5rem] rounded-full bg-line object-cover" />
                   ) : (
-                    <Avatar uid={me.uid} avatar={me.avatar} username={me.username} size={4} />
+                    <Avatar uid={me.uid} avatar={me.avatar} username={me.username} size={4} gid={me.gid} />
                   )}
                 </div>
                 <div className="mt-3 text-left">
