@@ -10,9 +10,9 @@ import { useT } from '../lib/i18n';
 /** 是否 VIP 组（gid=106）；缺省 gid 视为非 VIP */
 export const isVipGroup = (gid?: number): boolean => gid === GroupId.VIP;
 
-/** VIP 昵称金色（深棕金，浅底上可读） */
+/** VIP 昵称：金橙渐变流光循环流动（globals.css .vip-name-flow） */
 export const vipNameClass = (gid?: number): string =>
-  isVipGroup(gid) ? 'text-[#b45309]' : '';
+  isVipGroup(gid) ? 'vip-name-flow' : '';
 
 export function GroupTag({
   gid,
@@ -33,13 +33,10 @@ export function GroupTag({
     return (
       <span
         className={cx(
-          'inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[12px] font-bold leading-none text-white',
+          'vip-tag-glow inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[12px] font-bold leading-none text-white',
           className,
         )}
-        style={{
-          background: 'linear-gradient(135deg,#fbbf24,#f59e0b)',
-          boxShadow: '0 0 8px rgba(245,158,11,0.45)',
-        }}
+        style={{ background: 'linear-gradient(135deg,#fbbf24,#f59e0b)' }}
         title={title ?? label}
       >
         <Icon name="crown" className="size-3" />

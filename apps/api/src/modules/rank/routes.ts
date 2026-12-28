@@ -10,7 +10,7 @@
  *  可见性：全部只读公开接口，过滤未过审内容（ok=1）。
  */
 import { Hono, type Context } from 'hono';
-import { Code } from '@freeidx/shared';
+import { Code, GroupId } from '@freeidx/shared';
 import { AppError, ok } from '../../middleware/envelope';
 import type { Cache } from '../../core/cache';
 import { core, type ReadEnv } from '../shared';
@@ -23,11 +23,12 @@ interface RankThreadRow {
   subject: string;
 }
 
-/** 用户榜行（头像网格：uid/username/avatar） */
+/** 用户榜行（头像网格：uid/username/avatar；gid 仅 VIP 随行下发） */
 interface RankUserRow {
   uid: number;
   username: string;
   avatar: number;
+  gid: number;
 }
 
 const intQuery = (c: Ctx, key: string, def: number, min: number, max: number): number => {
@@ -85,12 +86,13 @@ export function rankRoutes(): Hono<ReadEnv> {
     const rows = await cached(cache, `rank:users:${type}:${limit}`, ttl, async () =>
       (
         await db
-          .prepare<RankUserRow>(`SELECT uid, username, avatar FROM bbs_user WHERE ok = 1 AND uid > 0 ORDER BY ${orderCol} DESC, uid ASC LIMIT ?`)
+          .prepare<RankUserRow>(`SELECT uid, username, avatar, gid FROM bbs_user WHERE ok = 1 AND uid > 0 ORDER BY ${orderCol} DESC, uid ASC LIMIT ?`)
           .bind(limit)
           .all()
       ).results,
     );
-    return ok(c, 'ok', { data: { list: rows } });
+    const list = rows.map((u) => ({ uid: u.uid, username: u.username, avatar: u.avatar, ...(u.gid === GroupId.VIP ? { gid: u.gid } : {}) }));
+    return ok(c, 'ok', { data: { list } });
   });
 
   /** 个人中心「排行榜单」：全站用户 5 维分页表（实时查询无缓存） */
@@ -107,13 +109,13 @@ export function rankRoutes(): Hono<ReadEnv> {
     const total = Number(cnt?.c ?? 0);
     const list = (
       await db
-        .prepare<{ uid: number; username: string; threads: number; posts: number; credits: number; golds: number; rmbs: number }>(
-          `SELECT uid, username, threads, posts, credits, golds, rmbs FROM bbs_user
+        .prepare<{ uid: number; username: string; threads: number; posts: number; credits: number; golds: number; rmbs: number; gid: number }>(
+          `SELECT uid, username, threads, posts, credits, golds, rmbs, gid FROM bbs_user
            WHERE ok = 1 AND uid > 0 ORDER BY ${sortMap[sort]} DESC, uid ASC LIMIT ? OFFSET ?`,
         )
         .bind(size, offset)
         .all()
-    ).results;
+    ).results.map((u) => ({ uid: u.uid, username: u.username, threads: u.threads, posts: u.posts, credits: u.credits, golds: u.golds, rmbs: u.rmbs, ...(u.gid === GroupId.VIP ? { gid: u.gid } : {}) }));
     return ok(c, 'ok', { data: { total, page, size, totalPage: Math.max(1, Math.ceil(total / size)), list } });
   });
 

@@ -1063,3 +1063,42 @@ li[id^='pid-']:target {
   }
 }
 
+/* ===== VIP 专属身份动效 ===== */
+/* 流光昵称：金橙渐变沿文字横向循环流动 */
+@keyframes vip-name-flow {
+  to {
+    background-position: 200% center;
+  }
+}
+.vip-name-flow {
+  background: linear-gradient(90deg, #b45309, #f59e0b, #fde68a, #f59e0b, #b45309);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: vip-name-flow 2.8s linear infinite;
+}
+/* VIP 标签呼吸光晕：金橙柔光随节奏明暗 */
+@keyframes vip-tag-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 6px rgba(245, 158, 11, 0.45), 0 0 2px rgba(245, 158, 11, 0.6);
+  }
+  50% {
+    box-shadow: 0 0 12px rgba(245, 158, 11, 0.8), 0 0 4px rgba(251, 191, 36, 0.85);
+  }
+}
+.vip-tag-glow {
+  animation: vip-tag-glow 1.8s ease-in-out infinite;
+}
+/* 系统「减少动态效果」：关闭流光与呼吸动画，保留静态金色 */
+@media (prefers-reduced-motion: reduce) {
+  .vip-name-flow,
+  .vip-tag-glow {
+    animation: none;
+  }
+  .vip-name-flow {
+    background-position: 0 center;
+  }
+}
+

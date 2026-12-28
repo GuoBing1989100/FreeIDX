@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { fetchHotFavorites, getRankForum, getRankThreads, getRankUsers, type RankThreadItem } from '../lib/api';
 import { Avatar } from './Avatar';
+import { GroupTag, vipNameClass } from './GroupTag';
 import { Icon } from './icons';
 import { Skeleton } from './Skeleton';
 import { Card, CardTabs, CardTitle, SidePanel, cx } from './ui';
@@ -189,7 +190,8 @@ export function RankUserCard() {
             className="mb-3 w-1/4 rounded-[7px] text-center transition-colors hover:bg-[rgba(41,151,247,0.1)] hover:font-semibold hover:text-brand"
           >
             <Avatar uid={u.uid} avatar={u.avatar} username={u.username} dim="39px" className="mx-auto" />
-            <span className="mt-1 block truncate text-[13px]">{u.username}</span>
+            <span className={cx('mt-1 block truncate text-[13px]', vipNameClass(u.gid))}>{u.username}</span>
+            <GroupTag gid={u.gid} className="mt-1" />
           </Link>
         ))}
       </div>

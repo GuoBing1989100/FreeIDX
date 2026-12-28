@@ -11,6 +11,7 @@ import { useAuth } from '../../../store/auth';
 import { useT } from '../../../lib/i18n';
 import { fmtGold } from '../../../lib/currency';
 import { Avatar } from '../../../components/Avatar';
+import { GroupTag, vipNameClass } from '../../../components/GroupTag';
 import { Breadcrumb, Card, CardTabs, cx } from '../../../components/ui';
 import { Pagination } from '../../../components/Pagination';
 import { RankNo } from '../../../components/rank';
@@ -110,7 +111,8 @@ export function RankListPage() {
                     <td className="px-4 py-2">
                       <Link to={`/user/${r.uid}`} className="flex items-center gap-2 text-foreground transition-colors hover:text-brand">
                         <Avatar uid={r.uid} avatar={0} username={r.username} size={1} />
-                        <span className="truncate">{r.username}</span>
+                        <span className={cx('truncate', vipNameClass(r.gid))}>{r.username}</span>
+                        <GroupTag gid={r.gid} />
                       </Link>
                     </td>
                     {cols.map(([label, get], ci) => (

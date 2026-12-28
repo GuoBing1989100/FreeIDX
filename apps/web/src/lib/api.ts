@@ -548,6 +548,7 @@ export interface RankUserItem {
   uid: number;
   username: string;
   avatar: number;
+  gid?: number;
 }
 /** 个人中心排行榜单行（五维：主题/帖子/积分/金币/人民币） */
 interface RankListRow {
@@ -558,6 +559,7 @@ interface RankListRow {
   credits: number;
   golds: number;
   rmbs: number;
+  gid?: number;
 }
 export interface RankListData {
   total: number;
