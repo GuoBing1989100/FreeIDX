@@ -26,7 +26,7 @@ import { ThreadRewards } from '../../../components/ThreadRewards';
 import { NotFoundPage } from './NotFoundPage';
 import { Turnstile, turnstileDisabled } from '../../../components/Turnstile';
 import { Alert, Breadcrumb, Button, Card, Modal, Pill, TagBadge, TitleBadge, cx, inputCls } from '../../../components/ui';
-import { GroupTag, vipNameClass } from '../../../components/GroupTag';
+import { GroupTag, isVipGroup, vipNameClass } from '../../../components/GroupTag';
 import { useReadUnread } from '../../../hooks/useReadUnread';
 import { useAuth } from '../../../store/auth';
 import { useAuthModal } from '../../../store/authModal';
@@ -80,6 +80,9 @@ function paylistAmount(t: TranslateFn, d: { contentBuy: number; contentBuyType: 
   const unit = d.contentBuyType === 1 ? t('credits_experience') : d.contentBuyType === 2 ? t('credits_gold') : t('credits_rmb');
   return `${d.contentBuyType === 3 ? d.contentBuy / 100 : d.contentBuy} ${unit}`;
 }
+
+/** VIP 半价成交价（与后端口径一致：四舍五入取整、保底 1） */
+const vipHalf = (price: number) => Math.max(1, Math.round(price / 2));
 
 /** 购买时间格式 YYYY-MM-DD HH:mm:ss */
 function fmtPayTime(ts: number): string {
@@ -2269,13 +2272,21 @@ export function ThreadPage() {
             <div className="flex items-center justify-center gap-1 text-[#e6a23c]">
               <Icon name={th.contentBuyType === 1 ? 'flask' : th.contentBuyType === 2 ? 'coins' : 'banknote'} className="size-4" />
               {th.contentBuyType === 1 ? t('credits_experience') : th.contentBuyType === 2 ? t('credits_gold') : t('credits_rmb')}{' '}
-              {th.contentBuyType === 3 ? th.contentBuy / 100 : th.contentBuy}
+              {isVipGroup(me?.gid) ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="line-through opacity-60">{th.contentBuyType === 3 ? th.contentBuy / 100 : th.contentBuy}</span>
+                  <span className="font-bold text-[#b45309]">{th.contentBuyType === 3 ? vipHalf(th.contentBuy) / 100 : vipHalf(th.contentBuy)}</span>
+                  <span className="rounded bg-[#f59e0b]/15 px-1 py-0.5 text-[10px] font-bold text-[#b45309]">{t('vip_half_tag')}</span>
+                </span>
+              ) : (
+                <span>{th.contentBuyType === 3 ? th.contentBuy / 100 : th.contentBuy}</span>
+              )}
             </div>
           </div>
           {/* 校验阶段先给结论：当前余额 vs 本贴价格，不足时红字——点「确认」前就知道差多少 */}
           {me && th.contentBuyType === 1 && th.contentBuy > 0 && (
-            <p className={cx('mt-2 text-center text-xs', (me.credits ?? 0) >= th.contentBuy ? 'text-lt-grey' : 'text-destructive')}>
-              {t('pay_balance_line', { balance: me.credits ?? 0, price: th.contentBuy })}
+            <p className={cx('mt-2 text-center text-xs', (me.credits ?? 0) >= (isVipGroup(me.gid) ? vipHalf(th.contentBuy) : th.contentBuy) ? 'text-lt-grey' : 'text-destructive')}>
+              {t('pay_balance_line', { balance: me.credits ?? 0, price: isVipGroup(me.gid) ? vipHalf(th.contentBuy) : th.contentBuy })}
             </p>
           )}
           {payErr && <p className="mt-3 text-center text-xs text-destructive">{payErr}</p>}

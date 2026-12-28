@@ -125,13 +125,16 @@ export function VipPage() {
           </div>
           <p className="mt-1 text-sm text-muted-foreground">{t('vip_intro')}</p>
           <ul className="mt-3 grid gap-x-4 gap-y-2 sm:grid-cols-2">
-            {[t('vip_perk_identity'), t('vip_perk_title'), t('vip_perk_honor'), t('vip_perk_credits')].map((p) => (
+            {[t('vip_perk_identity'), t('vip_perk_title'), t('vip_perk_honor'), t('vip_perk_credits'), t('vip_perk_half')].map((p) => (
               <li key={p} className="flex items-center gap-1.5 text-sm text-ink-soft">
                 <Icon name="crown" className="size-3.5 text-[#f59e0b]" />
                 {p}
               </li>
             ))}
           </ul>
+          <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#f59e0b]/10 px-2.5 py-1 text-xs text-[#b45309]">
+            {t('vip_half_compare')}
+          </p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {plans.map((plan) => {

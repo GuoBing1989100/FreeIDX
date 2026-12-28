@@ -14,7 +14,7 @@
  * credits(经验) 变动一律同批补 bbs_point_log（铁律 §15.1）；golds/rmbs 无账本表。
  */
 import { Hono, type Context } from 'hono';
-import { Code, type ApiKey } from '@freeidx/shared';
+import { Code, GroupId, type ApiKey } from '@freeidx/shared';
 import { AppError, ok } from '../../middleware/envelope';
 import type { D1b, Stmt } from '../../core/db';
 import type { Cache } from '../../core/cache';
@@ -77,10 +77,13 @@ async function payThread(c: Ctx): Promise<Response> {
 
   const creditType = creditTypeCol(Number(thread.content_buy_type)) ? Number(thread.content_buy_type) : 1;
   const col = creditTypeCol(creditType)!;
-  const price = Math.max(0, Number(thread.content_buy ?? 0));
+  const listPrice = Math.max(0, Number(thread.content_buy ?? 0));
   // 免费/未标价主题不存在可购买内容：不落 paylist / 流水（原实现 price=0 时 SQL 恒成立，
   // 会给免费主题写入「已购/付费成功」记录，污染购买清单与后台消费统计）。
-  if (price <= 0) throw new AppError(Code.VALIDATION_ERROR, t('credits.threadNotPaid'));
+  if (listPrice <= 0) throw new AppError(Code.VALIDATION_ERROR, t('credits.threadNotPaid'));
+  // VIP(gid=106) 购付费主题享半价；三币种列为 INTEGER，四舍五入取整，保底 1 不出现 0 元成交。
+  const isVip = v.gid === GroupId.VIP;
+  const price = isVip ? Math.max(1, Math.round(listPrice / 2)) : listPrice;
   const authorUid = Number(thread.uid);
   const ts = now();
   const nonce = nonceOf();

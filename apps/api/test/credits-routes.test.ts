@@ -126,6 +126,17 @@ describe('POST /api/threads/:tid/pay（付费主题购买）', () => {
     expect(sqls).toMatch(/INSERT INTO bbs_user_pay[\s\S]*SELECT \?,1,\?,4,/);
     expect((body.data as { purchased: boolean }).purchased).toBe(true);
   });
+
+  it('VIP(gid=106) 购付费主题半价：成交价 = 原价/2，扣入账按半价落库', async () => {
+    const VIP = { ...BUYER, gid: 106 };
+    const r = makeEnv(rules({ 'FROM bbs_user WHERE uid = \\?': { first: () => VIP } }));
+    const res = await app.request('/api/threads/9/pay', { method: 'POST', headers: headers() }, r.env);
+    const body = await jsonOf(res);
+    expect(body.code).toBe(Code.OK);
+    expect((body.data as { price: number }).price).toBe(250); // 原价 500 → 半价 250
+    const paylist = r.calls.find((c) => /INSERT INTO bbs_paylist/.test(c.sql));
+    expect(paylist?.params[2]).toBe(250); // 锚行 num = 半价
+  });
 });
 
 describe('POST /api/me/credits/exchange（人民币↔金币兑换）', () => {
