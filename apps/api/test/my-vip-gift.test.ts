@@ -7,10 +7,12 @@ import { l0Clear } from '../src/core/cache';
 
 const now = () => Math.floor(Date.now() / 1000);
 
-const VIP = { uid: 205, gid: GroupId.VIP, username: 'bobo', ok: 1, token_version: 0, ban_scope: 0, ban_until: 0, ban_reason: '' };
-const MEMBER = { uid: 102, gid: 101, username: 'foo', ok: 1, token_version: 0, ban_scope: 0, ban_until: 0, ban_reason: '' };
+type UserRow = { uid: number; gid: number; username: string; ok: number; token_version: number; ban_scope: number; ban_until: number; ban_reason: string };
 
-function rules(user: typeof VIP, claimed: boolean): SqlRule[] {
+const VIP: UserRow = { uid: 205, gid: GroupId.VIP, username: 'bobo', ok: 1, token_version: 0, ban_scope: 0, ban_until: 0, ban_reason: '' };
+const MEMBER: UserRow = { uid: 102, gid: 101, username: 'foo', ok: 1, token_version: 0, ban_scope: 0, ban_until: 0, ban_reason: '' };
+
+function rules(user: UserRow, claimed: boolean): SqlRule[] {
   return [
     { test: /FROM bbs_session WHERE sid/, first: () => ({ uid: user.uid, last_date: now() }) },
     { test: /FROM bbs_user WHERE uid = \?/, first: () => user },
@@ -25,7 +27,7 @@ function rules(user: typeof VIP, claimed: boolean): SqlRule[] {
   ];
 }
 
-function env(user: typeof VIP, claimed: boolean, guest = false) {
+function env(user: UserRow, claimed: boolean, guest = false) {
   const sessionRule: SqlRule = guest
     ? { test: /FROM bbs_session WHERE sid/, first: () => ({ uid: 0, last_date: now() }) }
     : { test: /FROM bbs_session WHERE sid/, first: () => ({ uid: user.uid, last_date: now() }) };
