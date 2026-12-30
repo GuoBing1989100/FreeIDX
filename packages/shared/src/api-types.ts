@@ -189,6 +189,8 @@ export interface ThreadListItem {
   testStatus?: number;
   /** 回复奖励金币：>0 表示「回复即得金币」奖励帖（仅管理组可发），每用户每帖仅首次回复可得 */
   replyGold?: number;
+  /** VIP 专属帖：true=仅 VIP 组可进（作者/管理/超版豁免） */
+  vipOnly?: boolean;
   /** 悬赏摘要（v22）：存在即悬赏帖，列表据此显示「重金悬赏」印章；无悬赏不下发 */
   bounty?: ThreadListBounty | null;
   /** 作者最高徽章（所有人可见；无徽章不下发） */
@@ -676,6 +678,8 @@ export interface CreateThreadReq {
   lang?: string;
   /** 回复奖励金币（奖励帖）：仅管理组 gid∈{1,2} 生效，>0 时回帖用户首次回复可得；上限 10000 */
   replyGold?: number;
+  /** VIP 专属帖：仅 VIP 组作者可置 1，非 VIP 提交被静默置 0 */
+  vipOnly?: number;
   /** 悬赏金币（v21）：发帖时冻结托管，采纳最佳回复后结算；0=普通帖 */
   bountyAmount?: number;
 }

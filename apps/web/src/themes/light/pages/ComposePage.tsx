@@ -9,7 +9,7 @@ import {
   type ForumNode,
   type BountyConfigPublic,
 } from '@freeidx/shared';
-import { BanScope, effectiveBanScope } from '@freeidx/shared';
+import { BanScope, GroupId, effectiveBanScope } from '@freeidx/shared';
 import { createThread, fmtDate, getBountyConfig } from '../../../lib/api';
 import { nonNegInt } from '../../../lib/params';
 import { clearComposeDraft, newScope, readComposeDraft, writeComposeDraft, type ComposeDraft } from '../../../lib/compose-draft';
@@ -117,6 +117,9 @@ export function ComposePage() {
   const isStaff = Boolean(me && (me.gid === 1 || me.gid === 2));
   const [replyGoldOn, setReplyGoldOn] = useState(false);
   const [replyGoldNum, setReplyGoldNum] = useState('');
+  /* VIP 专属帖（仅 VIP 组 gid=106 可发）：标题公开可见，详情仅 VIP 进入；非 VIP 服务端静默置 0 */
+  const isVipAuthor = Boolean(me && me.gid === GroupId.VIP);
+  const [vipOnlyOn, setVipOnlyOn] = useState(false);
   /* 悬赏帖（v21）：所有登录用户可发，开关/限额/有效期来自公开配置接口 */
   const [bountyCfg, setBountyCfg] = useState<BountyConfigPublic | null>(null);
   const [bountyOn, setBountyOn] = useState(false);
@@ -192,6 +195,8 @@ export function ComposePage() {
         contentBuyType: sellType,
         // 回复奖励金币（仅管理组生效，普通用户服务端静默忽略）
         replyGold: replyGoldOn ? Number(replyGoldNum || 0) : 0,
+        // VIP 专属帖（仅 VIP 组作者生效，非 VIP 服务端静默置 0）
+        vipOnly: vipOnlyOn ? 1 : 0,
         // 悬赏金币（v21）：发帖冻结托管，采纳后结算；关闭时传 0
         bountyAmount: bountyOn ? Number(bountyNum || 0) : 0,
         turnstileToken: change.turnstileToken,
@@ -533,6 +538,22 @@ export function ComposePage() {
             </div>
             <p className="mt-1.5 text-[11px] leading-relaxed text-ink-soft/70">{t('buy_content_hint')}</p>
             </>
+          )}
+
+          {/* VIP 专属帖设置（仅 VIP 组 isVipAuthor 渲染）：标题公开可见，详情仅 VIP 进入 */}
+          {isVipAuthor && (
+            <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-zh-line pt-3 text-sm">
+              <span className="text-ink-soft">{t('vip_only_label')}</span>
+              <label className="flex cursor-pointer items-center gap-1">
+                <input type="radio" name="viponly" checked={!vipOnlyOn} onChange={() => setVipOnlyOn(false)} />
+                {t('no')}
+              </label>
+              <label className="flex cursor-pointer items-center gap-1">
+                <input type="radio" name="viponly" checked={vipOnlyOn} onChange={() => setVipOnlyOn(true)} />
+                {t('yes_label')}
+              </label>
+              <p className="w-full text-[11px] leading-relaxed text-ink-soft/70">{t('vip_only_hint')}</p>
+            </div>
           )}
 
           {/* 回复奖励帖设置（仅管理组 isStaff 渲染）：开启后设金币数，每用户首次回复可得，服务端账本防重 */}

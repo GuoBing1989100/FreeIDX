@@ -61,7 +61,7 @@ function baseRules(attach = defaultAttach()): SqlRule[] {
       first: () => ({ ...attach }),
     },
     { test: /INSERT INTO bbs_attach/, first: { aid: 42 }, rows: [{ aid: 42 }] },
-    { test: /SELECT fid,content_buy,uid,ok FROM bbs_thread WHERE tid/, first: { fid: 1, content_buy: 0, uid: 1, ok: 1 } },
+    { test: /SELECT fid,content_buy,uid,ok.*FROM bbs_thread WHERE tid/, first: { fid: 1, content_buy: 0, uid: 1, ok: 1 } },
     { test: /SELECT fid FROM bbs_thread WHERE tid/, first: { fid: 1 } }, // DELETE 附件路径仍用单列查询
     { test: /FROM bbs_forum ORDER BY/, rows: [FORUM1] },
     { test: /bbs_forum_access/, rows: [] },
@@ -88,7 +88,7 @@ function withRules(over: {
 }): SqlRule[] {
   const rules = baseRules();
   if (over.thread) {
-    const row = rules.find((x) => /SELECT fid,content_buy,uid,ok FROM bbs_thread WHERE tid/.test(x.test.source));
+    const row = rules.find((x) => /SELECT fid,content_buy,uid,ok.*FROM bbs_thread WHERE tid/.test(x.test.source));
     if (row) row.first = () => ({ fid: 1, content_buy: 0, uid: 1, ok: 1, ...over.thread });
   }
   if (over.guestDown !== undefined) {

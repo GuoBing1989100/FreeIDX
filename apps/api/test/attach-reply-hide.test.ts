@@ -53,7 +53,7 @@ function gateRules(o: GateOpts): SqlRule[] {
       test: /SELECT aid,uid,tid,pid,filename,orgfilename,filesize,isimage,status,credits.*FROM bbs_attach WHERE aid/,
       first: () => ({ aid: 42, uid: attachUid, tid: 9, pid: 7, filename: 'attach/202410/p.bin', orgfilename: 'p.bin', filesize: 5, isimage: 0, status: 1, credits: 0, reply_hide: 1 }),
     },
-    { test: /SELECT fid,content_buy,uid,ok FROM bbs_thread WHERE tid/, first: { fid: 1, content_buy: 0, uid: threadUid, ok: 1 } },
+    { test: /SELECT fid,content_buy,uid,ok.*FROM bbs_thread WHERE tid/, first: { fid: 1, content_buy: 0, uid: threadUid, ok: 1 } },
     // 回复可见校验：本帖 ok=1 回帖是否存在
     { test: /SELECT 1 AS x FROM bbs_post WHERE tid = \? AND uid = \? AND ok = 1/, first: o.replied ? { x: 1 } : null },
     { test: /SELECT plid FROM bbs_paylist/, first: null },
@@ -130,7 +130,7 @@ describe('发帖关联 replyHideAids（associateAttachments 写标记）', () =>
       { test: /INSERT INTO bbs_post/, first: { pid: 100 }, rows: [{ pid: 100 }] },
       { test: /INSERT INTO bbs_thread/, first: { tid: 500 }, rows: [{ tid: 500 }] },
       { test: /FROM bbs_thread WHERE tid = \?/, first: () => ({ fid: 1, closed: 0, top: 0, subject: '原标题', uid: 1, lastpid: 88 }) },
-      { test: /SELECT fid,content_buy,uid,ok FROM bbs_thread WHERE tid/, first: { fid: 1, content_buy: 0, uid: 1, ok: 1 } },
+      { test: /SELECT fid,content_buy,uid,ok.*FROM bbs_thread WHERE tid/, first: { fid: 1, content_buy: 0, uid: 1, ok: 1 } },
       { test: /SELECT fid FROM bbs_thread WHERE tid/, first: { fid: 1 } },
       { test: /FROM bbs_forum ORDER BY/, rows: [FORUM1] },
       { test: /bbs_forum_access/, rows: [] },

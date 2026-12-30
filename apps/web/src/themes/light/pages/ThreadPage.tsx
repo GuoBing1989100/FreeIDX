@@ -668,6 +668,13 @@ export function ThreadPage() {
     };
   }, [q.data, meData, contentQ.data]);
   const th = d?.thread;
+  /* VIP 专属帖身份墙：公共副本标题可公开，/me 对非 VIP（游客/普通组）返回无权限/未登录，整屏拦截，不返正文与楼层 */
+  const vipLocked = Boolean(
+    q.data?.thread?.vipOnly &&
+      meQ.isError &&
+      meQ.error instanceof ApiError &&
+      (meQ.error.code === Code.NO_PERMISSION || meQ.error.code === Code.NOT_LOGIN),
+  );
   /* 标签页标题：主题加载后覆盖 Layout 基线为「主题标题 - 站点名」。
      setting 未到时不写（壳页 SSR 的标题比内置品牌 "FreeIDX" 正确），避免刷新闪一下品牌名 */
   useEffect(() => {
@@ -1077,6 +1084,18 @@ export function ThreadPage() {
    * 此前这里什么也不渲染，只剩底部「返回」按钮悬在空白背景上，很像页面出错；
    * 出错时（q.isError）不进骨架，继续走下面的错误行 + 返回按钮。 */
   if (!d && !q.isError) return <ThreadSkeleton />;
+
+  /* VIP 专属帖：整屏身份墙，不渲染正文/楼层/附件 */
+  if (vipLocked) {
+    return (
+      <div className="mx-auto flex w-full max-w-md flex-col items-center gap-3 px-4 py-16 text-center">
+        <Icon name="crown" className="size-12" style={{ color: '#d4af37' }} />
+        <h1 className="text-lg font-semibold text-foreground">{t('vip_only_label')}</h1>
+        <p className="text-sm leading-relaxed text-ink-soft">{t('vip_only_lock_hint')}</p>
+        <Button onClick={() => navigate('/vip')}>{t('vip_open_now')}</Button>
+      </div>
+    );
+  }
 
   return (
     <>

@@ -30,6 +30,7 @@ import type { ForumRow } from '../../core/loaders';
 import { loadForumlist, loadGrouplist, loadSetting } from '../../core/loaders';
 import { canSeeUnapproved, hasSeeCheck } from '../../core/check';
 import { hasPayBlock } from '../../modules/thread/paid';
+import { isVipThread, vipThreadAccess } from '../../modules/thread/vip';
 import { cursorCond } from '../../core/db/paginate';
 import { POST_PAGE_COLS, THREAD_DETAIL_COLS, THREAD_LIST_COLS, USER_PUBLIC_COLS } from '../../core/db/columns';
 import { loadRuntime, redactHideBlocks, redactPaidBlocks, redactPaidPlain } from '../../modules/shared';
@@ -99,6 +100,7 @@ interface ThreadRow {
   ok: number;
   content_buy: number;
   content_buy_type: number;
+  vip_only?: number;
   tags?: string;
   summary?: string;
 }
@@ -155,6 +157,7 @@ function threadBrief(t: ThreadRow): Record<string, unknown> {
       return summary ? { summary: clip(summary, 200) } : {};
     })()),
     ...(Number(t.content_buy) > 0 ? { paid: true } : {}),
+    ...(isVipThread(t) ? { vipOnly: true } : {}),
   };
 }
 
@@ -277,6 +280,11 @@ async function threadGet(args: Record<string, unknown>, ctx: McpCallCtx): Promis
   const replyPage = numArg(args.replyPage, 1, 1, 100);
   const replySize = numArg(args.replyPageSize, PageSize.POST_PAGE, 1, 30);
   const { thread, forum, seeCheck } = await loadThreadForRead(ctx, tid);
+
+  // VIP 专属帖身份墙：非 VIP（非作者/管理/超版）不返正文与附件，口径同网页 /me 闸门
+  if (isVipThread(thread) && !vipThreadAccess(thread, ctx.principal)) {
+    throw new ToolError(`Thread ${tid} is VIP-only: accessible to VIP group, author, admins and super moderators`);
+  }
 
   const first = await db
     .prepare<PostRow>(`SELECT ${POST_PAGE_COLS} FROM bbs_post WHERE tid = ? ORDER BY pid ASC LIMIT 1`)

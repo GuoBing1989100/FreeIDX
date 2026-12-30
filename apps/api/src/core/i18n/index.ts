@@ -151,6 +151,7 @@ export const API_MESSAGES: Record<string, MsgDict> = {
   'thread.recycleDenied': M('本帖正在回收站中，您无权查看！', '本帖正在回收站中，您無權查看！'),
   'thread.rejectedDenied': M('本帖未审核通过，您无权查看！', '本帖未審核通過，您無權查看！'),
   'thread.pendingDenied': M('本帖正在审核中，您无权查看！', '本帖正在審核中，您無權查看！'),
+  'thread.vipRequired': M('本帖为 VIP 专属内容，开通 VIP 后可查看', '本帖為 VIP 專屬內容，開通 VIP 後可查看'),
   'thread.liked': M('已点赞', '已按讚'),
   'thread.likeCancelled': M('已取消点赞', '已取消按讚'),
   'write.subjectRequired': M('请输入标题', '請輸入標題'),

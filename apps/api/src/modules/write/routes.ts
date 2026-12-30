@@ -109,6 +109,7 @@ async function createThread(c: Ctx): Promise<Response> {
       tags: (b as { tags?: unknown }).tags,
       lang: (b as { lang?: unknown }).lang,
       replyGold: Number((b as { replyGold?: number }).replyGold ?? 0),
+      vipOnly: Number((b as { vipOnly?: number }).vipOnly ?? 0),
       bountyAmount: Number((b as { bountyAmount?: number }).bountyAmount ?? 0),
       attachAids: b.attachAids ?? [],
       replyHideAids: b.replyHideAids ?? [],

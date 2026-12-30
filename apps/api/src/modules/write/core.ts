@@ -43,6 +43,7 @@ import { banMessage } from '../../core/ban';
 import { associateAttachments } from '../attach/routes';
 import { localizeRemoteImages } from '../attach/remote';
 import { buildFreezeStmts, validateBountyForCreate } from '../thread/bounty';
+import { vipThreadAccess } from '../thread/vip';
 import { deleteThreadSeoHtml, generateThreadSeoHtml } from '../seo/generate';
 import { markdownToHtml } from '@freeidx/shared';
 import { patchRuntime, redactHideBlocks, redactPaidBlocks, stripHideMarkers, stripPaidMarkers } from '../shared';
@@ -88,6 +89,8 @@ export interface ThreadDraft {
   lang: unknown;
   /** 回复奖励金币数（仅 gid∈{1,2} 可设，0=普通帖；0041） */
   replyGold: number;
+  /** VIP 专属标记（仅 VIP 组作者可置 1；0=普通帖） */
+  vipOnly: number;
   /** 悬赏金币数（发帖冻结托管，采纳后结算给答主；0=普通帖；v21） */
   bountyAmount: number;
   attachAids: number[];
@@ -356,6 +359,8 @@ export async function createThreadCore(
   const canStaff = viewer.gid === GroupId.ADMIN || viewer.gid === GroupId.SUPER_MOD;
   const rawReplyGold = Math.trunc(Number(draft.replyGold ?? 0));
   const replyGold = canStaff && Number.isFinite(rawReplyGold) && rawReplyGold > 0 ? Math.min(rawReplyGold, 10000) : 0;
+  // VIP 专属帖：仅 VIP 组作者可勾选，非 VIP 提交被静默置 0（同收费帖口径）
+  const vipOnly = viewer.gid === GroupId.VIP && Number(draft.vipOnly) === 1 ? 1 : 0;
   // 悬赏帖（v21）：登录用户均可发起，开关/金额/余额由 validateBountyForCreate 兜底；
   // 需审核账号不支持悬赏（避免冻结后审核拒绝的退款链路），前置明确拒绝。
   const threadPending = checkOrNot(ctx.grouplist[viewer.gid], forum, 'thread');
@@ -404,9 +409,9 @@ export async function createThreadCore(
   const lang = forumLangOf(ctx.forumlist, fid) || normalizeContentLang(draft.lang) || detectContentLang(`${subject} ${message}`);
   const threadR = await deps.db
     .prepare<{ tid: number }>(
-      'INSERT INTO bbs_thread (fid,uid,username,avatar,userip,subject,create_date,last_date,firstpid,lastpid,lastuid,lastusername,content_buy,content_buy_type,tags,image_urls,summary,lang,reply_gold) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING tid',
+      'INSERT INTO bbs_thread (fid,uid,username,avatar,userip,subject,create_date,last_date,firstpid,lastpid,lastuid,lastusername,content_buy,content_buy_type,tags,image_urls,summary,lang,reply_gold,vip_only) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING tid',
     )
-    .bind(fid, viewer.uid, viewer.username, viewer.avatar, ip, subject, ts, ts, pid, pid, viewer.uid, viewer.username, contentBuy, contentBuyType, tags, imageUrls, summary, lang, replyGold)
+    .bind(fid, viewer.uid, viewer.username, viewer.avatar, ip, subject, ts, ts, pid, pid, viewer.uid, viewer.username, contentBuy, contentBuyType, tags, imageUrls, summary, lang, replyGold, vipOnly)
     .first<{ tid: number }>();
   const tid = Number(threadR?.tid ?? 0);
   if (!tid) {
@@ -504,15 +509,19 @@ export async function createReplyCore(
   if (!tid) throw new AppError(Code.NOT_FOUND, t('common.threadNotFound'));
 
   const thread = await deps.db
-    .prepare<{ fid: number; closed: number; top: number; uid: number; posts: number; subject: string; ok: number; reply_gold: number }>(
-      'SELECT fid,closed,top,uid,posts,subject,ok,reply_gold FROM bbs_thread WHERE tid = ?',
+    .prepare<{ fid: number; closed: number; top: number; uid: number; posts: number; subject: string; ok: number; reply_gold: number; vip_only: number }>(
+      'SELECT fid,closed,top,uid,posts,subject,ok,reply_gold,vip_only FROM bbs_thread WHERE tid = ?',
     )
     .bind(tid)
-    .first<{ fid: number; closed: number; top: number; uid: number; posts: number; subject: string; ok: number; reply_gold: number }>();
+    .first<{ fid: number; closed: number; top: number; uid: number; posts: number; subject: string; ok: number; reply_gold: number; vip_only: number }>();
   if (!thread) throw new AppError(Code.NOT_FOUND, t('common.threadNotFound'));
   const fid = Number(thread.fid);
   if (!ctx.forumlist[fid]) throw new AppError(Code.NOT_FOUND, t('common.forumNotFound'));
   if (!forumAccessUser(ctx, fid, 'allowpost')) throw new AppError(Code.NO_PERMISSION, t('common.groupPermDenied'));
+  // VIP 专属帖身份墙：非 VIP（非作者/管理/超版）不可回帖
+  if (Number(thread.vip_only) > 0 && !vipThreadAccess(thread, viewer)) {
+    throw new AppError(Code.NO_PERMISSION, t('thread.vipRequired'));
+  }
   // 可见性口径同读路径（防借回帖成功与否探测待审/回收主题；版务与主题作者可回）
   if (
     !canSeeUnapproved(Number(thread.ok), {

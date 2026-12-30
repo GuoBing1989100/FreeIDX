@@ -152,6 +152,7 @@ function SubjectIcons({ th, seeCheck, unread }: { th: ThreadListItem; seeCheck: 
       <DigestBadge level={th.digest} />
       <TestBadge status={th.testStatus} />
       {th.contentBuy > 0 && <Icon name="cart" className="size-3.5 shrink-0" style={{ color: 'gold' }} title={t('paid_thread')} />}
+      {th.vipOnly && <Icon name="crown" className="size-3.5 shrink-0" style={{ color: '#d4af37' }} title={t('vip_only_label')} />}
       {th.images > 0 && (
         <span className="inline-flex shrink-0 items-center gap-0.5 text-xs text-zh-grey" title={t('contains_images')}>
           <Icon name="image" className="size-3.5" /> {th.images}

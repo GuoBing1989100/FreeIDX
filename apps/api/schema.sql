@@ -470,7 +470,8 @@ CREATE TABLE bbs_thread (
   lang TEXT NOT NULL DEFAULT '',
   digest_until INTEGER NOT NULL DEFAULT 0,
   test_status INTEGER NOT NULL DEFAULT 0,
-  reply_gold INTEGER NOT NULL DEFAULT 0
+  reply_gold INTEGER NOT NULL DEFAULT 0,
+  vip_only INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE bbs_thread_reward (

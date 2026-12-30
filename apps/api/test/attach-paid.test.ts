@@ -65,7 +65,7 @@ function rules(o: Opts): SqlRule[] {
       test: /SELECT aid,uid,tid,pid,filename,orgfilename,filesize,isimage,status,credits.*FROM bbs_attach WHERE aid/,
       first: () => ({ aid: 42, uid: o.uploaderUid ?? 1, tid: 9, pid: 7, filename: 'attach/202410/p.bin', orgfilename: 'p.bin', filesize: 5, isimage: 0, status: 1, credits: 0, golds: 0, rmbs: 0, reply_hide: 0 }),
     },
-    { test: /SELECT fid,content_buy,uid,ok FROM bbs_thread WHERE tid/, first: { fid: 1, ok: 1, ...th } },
+    { test: /SELECT fid,content_buy,uid,ok.*FROM bbs_thread WHERE tid/, first: { fid: 1, ok: 1, ...th } },
     { test: /SELECT plid FROM bbs_paylist WHERE tid = \? AND uid = \? AND type = 1/, first: o.purchased ? { plid: 1 } : null },
     // 下载扣分（down_*）：余额读取 + 扣减/入账 UPDATE + 流水 + 组重算
     { test: /SELECT credits,golds,rmbs FROM bbs_user WHERE uid = \?/, first: () => ({ ...bal }) },

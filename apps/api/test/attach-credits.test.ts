@@ -76,7 +76,7 @@ describe('发帖全链路（v7 无 attachPrices 字段）', () => {
       { test: /INSERT INTO bbs_post/, first: { pid: 100 }, rows: [{ pid: 100 }] },
       { test: /INSERT INTO bbs_thread/, first: { tid: 500 }, rows: [{ tid: 500 }] },
       { test: /FROM bbs_thread WHERE tid = \?/, first: () => ({ fid: 1, closed: 0, top: 0, subject: '原标题', uid: 1, lastpid: 88 }) },
-      { test: /SELECT fid,content_buy,uid,ok FROM bbs_thread WHERE tid/, first: { fid: 1, content_buy: 0, uid: 1, ok: 1 } },
+      { test: /SELECT fid,content_buy,uid,ok.*FROM bbs_thread WHERE tid/, first: { fid: 1, content_buy: 0, uid: 1, ok: 1 } },
       { test: /SELECT fid FROM bbs_thread WHERE tid/, first: { fid: 1 } },
       { test: /FROM bbs_forum ORDER BY/, rows: [FORUM1] },
       { test: /bbs_forum_access/, rows: [] },

@@ -87,6 +87,7 @@ async function threadCreate(args: Record<string, unknown>, ctx: McpCallCtx): Pro
       replyGold: 0,
       // MCP 不支持悬赏帖（金币托管/采纳结算走浏览器入口）
       bountyAmount: 0,
+      vipOnly: Number(args.vipOnly ?? 0),
     },
     ctx.ip,
     ctx.t,
@@ -128,6 +129,7 @@ export const MCP_WRITE_TOOLS: McpToolDef[] = [
         doctype: { type: 'integer', minimum: 0, maximum: 10, description: 'Editor format id, default 0 (HTML).' },
         contentBuy: { type: 'integer', minimum: 0, description: 'Paid-content price; ignored unless the group allows selling.' },
         contentBuyType: { type: 'integer', enum: [1, 2, 3], description: 'Paid-content unit when contentBuy > 0.' },
+        vipOnly: { type: 'integer', minimum: 0, description: 'Mark as VIP-only thread; ignored unless the author is in the VIP group.' },
         tags: {
           type: 'array',
           items: { type: 'string' },

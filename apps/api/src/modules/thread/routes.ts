@@ -36,6 +36,7 @@ import type { AccessCtx } from '../../core/access';
 import { loadForumlist, loadGrouplist, loadSetting, loadViewer, makeAccessCtx } from '../../core/loaders';
 import { canSeeUnapproved, hasSeeCheck } from '../../core/check';
 import { hasPayBlock, needsPurchase } from './paid';
+import { isVipThread, vipThreadAccess } from './vip';
 import { loadExtConfig } from '../../core/ext-store';
 import { isEnabled, loadExtensionsState } from '../../core/extensions/registry';
 import { IDX_EXT_ID, IDX_MANIFEST } from '../../extensions/legacy-extensions';
@@ -80,6 +81,8 @@ interface ThreadRow {
   test_status?: number;
   /** 回复奖励金币：0=普通帖 >0=奖励帖 */
   reply_gold?: number;
+  /** VIP 专属帖：1=仅 VIP 组可进（作者/管理/超版豁免） */
+  vip_only?: number;
 }
 
 interface ThreadDetailRow extends ThreadRow {
@@ -209,6 +212,8 @@ function toThreadItem(r: ThreadRow): ThreadListItem {
     ...(Number(r.test_status) > 0 ? { testStatus: Number(r.test_status) } : {}),
     /** 回复奖励金币（0=普通帖，不下发；>0 下发奖励帖标识） */
     ...(Number(r.reply_gold) > 0 ? { replyGold: Number(r.reply_gold) } : {}),
+    /** VIP 专属帖（1=仅 VIP 组可进；作者/管理/超版豁免） */
+    ...(Number(r.vip_only) > 0 ? { vipOnly: true } : {}),
   };
 }
 
@@ -868,8 +873,9 @@ export function threadRoutes(): Hono<ReadEnv> {
       const allAttaches = attachesByPid.get(p.pid) ?? [];
       /* 公共缓存副本按游客最严口径：replyHide 附件一律不下发，只回锁定计数；
          个人可编辑/可删/已赞位归 /me 端点，公共副本固定 false。 */
-      const visibleAttaches = allAttaches.filter((x) => !x.replyHide);
-      const lockedAttachCount = allAttaches.filter((x) => x.replyHide).length;
+      const vipOnlyThread = isVipThread(thread);
+      const visibleAttaches = vipOnlyThread ? [] : allAttaches.filter((x) => !x.replyHide);
+      const lockedAttachCount = vipOnlyThread ? 0 : allAttaches.filter((x) => x.replyHide).length;
       return {
         pid: p.pid,
         tid: p.tid,
@@ -889,10 +895,13 @@ export function threadRoutes(): Hono<ReadEnv> {
         quotepid: p.quotepid,
         // 公共副本不下发原文 message（编辑权归 /me 判定）
         // 正文强制游客裁剪：付费段保留空标记、回复可见段按未回复脱敏；完整正文由 /content 解锁后二次拉取
-        messageFmt: highlight(
-          applyHideVisibility(redactPaidBlocks(p.message_fmt ?? '', true), false),
-          keyword,
-        ),
+        // VIP 专属帖：公共副本整体剥离楼层正文，身份墙由 /me 判定，未准入不返正文壳
+        messageFmt: vipOnlyThread
+          ? ''
+          : highlight(
+              applyHideVisibility(redactPaidBlocks(p.message_fmt ?? '', true), false),
+              keyword,
+            ),
         images: p.images,
         files: p.files,
         createDate: p.create_date,
@@ -908,7 +917,9 @@ export function threadRoutes(): Hono<ReadEnv> {
               quoted: {
                 pid: quote.pid,
                 username: usersMap.get(quote.uid)?.username ?? '',
-                messageSnippet: redactHideBlocks(redactPaidBlocks(String(quote.message_fmt ?? ''))).replace(/<[^>]*>/g, '').slice(0, 80),
+                messageSnippet: vipOnlyThread
+                  ? ''
+                  : redactHideBlocks(redactPaidBlocks(String(quote.message_fmt ?? ''))).replace(/<[^>]*>/g, '').slice(0, 80),
               },
             }
           : {}),
@@ -1147,6 +1158,8 @@ export function threadRoutes(): Hono<ReadEnv> {
     const seeCheck = hasSeeCheck(grouplist[viewer.gid]);
     if (!canSeeUnapproved(Number(thread.ok), { seeCheck, isAuthor: Number(thread.uid) === viewer.uid }))
       throw new AppError(Code.NOT_FOUND, t('common.threadNotFoundOrDeleted'));
+    if (isVipThread(thread) && !vipThreadAccess(thread, viewer))
+      throw new AppError(Code.NO_PERMISSION, t('thread.vipRequired'));
 
     const isAuthor = viewer.uid > 0 && Number(thread.uid) === viewer.uid;
     const postOkCond = seeCheck ? ' AND ok <> -2' : ' AND (ok = 1 OR (uid = ? AND ok <> -2))';
@@ -1265,6 +1278,8 @@ export function threadRoutes(): Hono<ReadEnv> {
     const seeCheck = hasSeeCheck(grouplist[viewer.gid]);
     if (!canSeeUnapproved(Number(thread.ok), { seeCheck, isAuthor: Number(thread.uid) === viewer.uid }))
       throw new AppError(Code.NOT_FOUND, t('common.threadNotFoundOrDeleted'));
+    if (isVipThread(thread) && !vipThreadAccess(thread, viewer))
+      throw new AppError(Code.NO_PERMISSION, t('thread.vipRequired'));
 
     const isAuthor = viewer.uid > 0 && Number(thread.uid) === viewer.uid;
     const postOkCond = seeCheck ? ' AND ok <> -2' : ' AND (ok = 1 OR (uid = ? AND ok <> -2))';

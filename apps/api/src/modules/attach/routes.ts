@@ -20,6 +20,7 @@ import { creditDeltaStmts, loadCreditsRules, upgradeGroupByCredits } from '../..
 import { getExtensions } from '../../core/extensions';
 import { decodeBase64, intParam, type ReadEnv } from '../shared';
 import { needsPurchase } from '../thread/paid';
+import { isVipThread, vipThreadAccess } from '../thread/vip';
 import type { ApiT } from '../../core/i18n';
 import {
   ATTACH_MAX_BYTES,
@@ -254,6 +255,8 @@ interface AttachThread {
   uid: number;
   /** 主题审核状态：非 1（待审/拒绝/回收站）不得被非作者/版主访问 */
   ok: number;
+  /** VIP 专属帖：1=仅 VIP 组可进（作者/管理/超版豁免） */
+  vip_only: number;
 }
 
 /**
@@ -293,6 +296,10 @@ async function attachVisibilityGate(
   }
   if (Number(th.ok) !== 1 && v.uid !== Number(th.uid) && v.gid !== 1 && !forumAccessMod(ctx, Number(th.fid), 'allowdelete')) {
     throw new AppError(Code.NO_PERMISSION, t('attach.downloadDenied'));
+  }
+  // VIP 专属帖身份墙：非 VIP（非作者/管理/超版）不可取附件（先于购买墙）
+  if (isVipThread(th) && !vipThreadAccess(th, v)) {
+    throw new AppError(Code.NO_PERMISSION, t('thread.vipRequired'));
   }
   /* 附件级回复可见（reply_hide=1）：主题作者 / 附件上传者 / 管理员放行；其余登录用户须在本帖有 ok=1 回帖，
      游客一律拒绝。预览与下载共用本闸门，堵住按 aid 直取等绕过路径。 */
@@ -350,7 +357,7 @@ async function previewAttachment(c: Ctx): Promise<Response> {
     // 正式件：一律先校验所属主题（版块可见性 + 审核态 + 付费主题），
     // 免费附件也不能按 aid 遍历绕过私密版块/待审主题；预览不扣费，付费件未购一律拒绝。
     const th = await core.db
-      .prepare<AttachThread>('SELECT fid,content_buy,uid,ok FROM bbs_thread WHERE tid = ?')
+      .prepare<AttachThread>('SELECT fid,content_buy,uid,ok,vip_only FROM bbs_thread WHERE tid = ?')
       .bind(Number(a.tid))
       .first<AttachThread>();
     if (!th) throw new AppError(Code.NO_PERMISSION, t('attach.downloadDenied'));
@@ -358,7 +365,7 @@ async function previewAttachment(c: Ctx): Promise<Response> {
     /* gated = 「不能进公共缓存」。除付费外还必须覆盖两类「登录后才看得到」的情况：
        - 主题非 ok=1：作者/版主/管理员仍可预览，但副本不应被游客命中；
        - 游客视角不可读/不可下：组内可见的私密版块图片同样不能落 CDN / 边缘。 */
-    gated = Number(th.content_buy ?? 0) > 0 || Number(th.ok) !== 1 || Number(a.reply_hide) === 1 || !guestReadable;
+    gated = Number(th.content_buy ?? 0) > 0 || Number(th.ok) !== 1 || Number(a.reply_hide) === 1 || Number(th.vip_only) > 0 || !guestReadable;
   }
   /* `?t=1` = 列表缩略图：命中返回 400px WebP，缺失自动回退原图（存量附件零影响）。
      权限判定在上方已全部走完——读哪个对象都不改变可见性，故复用同一套闸门。 */
@@ -388,7 +395,7 @@ async function downloadAttachment(c: Ctx): Promise<Response> {
   const aid = intParam(c.req.param('aid'));
   const a = await readAttach(core.db, aid, t);
   const th = await core.db
-    .prepare<AttachThread>('SELECT fid,content_buy,uid,ok FROM bbs_thread WHERE tid = ?')
+    .prepare<AttachThread>('SELECT fid,content_buy,uid,ok,vip_only FROM bbs_thread WHERE tid = ?')
     .bind(Number(a.tid))
     .first<AttachThread>();
   if (!th) throw new AppError(Code.NOT_FOUND, t('common.threadNotFound'));
