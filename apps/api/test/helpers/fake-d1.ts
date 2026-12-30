@@ -54,8 +54,9 @@ const INFRA_RULES: SqlRule[] = [
 export function fakeD1Sql(rules: SqlRule[]) {
   const calls: { sql: string; params: readonly unknown[] }[] = [];
   const allRules = [...rules, ...INFRA_RULES];
-  function resolve(sql: string, params: readonly unknown[]): SqlRule {
-    calls.push({ sql, params });
+  /** 内存版 bbs_cache：模拟 L2 强一致表，使纯 L2 计数键（登录失败桶等）可跨请求读写回 */
+  const cacheStore = new Map<string, { v: string; expiry: number }>();
+  function resolve(sql: string): SqlRule {
     const rule = allRules.find((r) => r.test.test(sql));
     if (!rule) throw new Error('fakeD1Sql unmatched SQL: ' + sql.replace(/\s+/g, ' '));
     return rule;
@@ -72,11 +73,21 @@ export function fakeD1Sql(rules: SqlRule[]) {
         return self;
       },
       first: async () => {
-        const f = resolve(sql, params).first;
+        calls.push({ sql, params });
+        if (/SELECT v FROM bbs_cache/.test(sql)) {
+          const row = cacheStore.get(String(params[0]));
+          const now = Math.floor(Date.now() / 1000);
+          if (row && (row.expiry === 0 || row.expiry > now)) return { v: row.v };
+          // 内存表 miss 时回落规则（测试可按 key 前缀喂固定值）
+          const f = resolve(sql).first;
+          return (typeof f === 'function' ? f(params) : (f ?? null)) ?? null;
+        }
+        const f = resolve(sql).first;
         return (typeof f === 'function' ? f(params) : (f ?? null)) ?? null;
       },
       all: async () => {
-        const rl = resolve(sql, params);
+        calls.push({ sql, params });
+        const rl = resolve(sql);
         maybeThrow(rl);
         /* 读路径批量化后，原本用 first() 的单行查询会进 db.batch()（batch 只暴露 results 数组）。
            规则里只写了 first 的用例在此按「单行结果集」处理，与真实 D1 的 batch 语义一致。 */
@@ -94,11 +105,20 @@ export function fakeD1Sql(rules: SqlRule[]) {
         };
       },
       raw: async () => {
-        const r = resolve(sql, params).rows;
+        const r = resolve(sql).rows;
         return (typeof r === 'function' ? r(params) : (r ?? [])) as never;
       },
       run: async () => {
-        const rl = resolve(sql, params);
+        calls.push({ sql, params });
+        if (/REPLACE INTO bbs_cache/.test(sql)) {
+          cacheStore.set(String(params[0]), { v: String(params[1]), expiry: Number(params[2]) });
+          return { success: true, meta: { changes: 1 } };
+        }
+        if (/DELETE FROM bbs_cache/.test(sql)) {
+          cacheStore.delete(String(params[0]));
+          return { success: true, meta: { changes: 1 } };
+        }
+        const rl = resolve(sql);
         maybeThrow(rl);
         const changes = typeof rl.changes === 'function' ? rl.changes(params) : rl.changes;
         return { success: true, meta: changes !== undefined ? { changes } : {} };

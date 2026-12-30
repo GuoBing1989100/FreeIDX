@@ -325,13 +325,23 @@ describe('POST /api/auth/login', () => {
     expect(calls.filter((c) => /UPDATE bbs_user/.test(c.sql))).toHaveLength(1);
   });
 
-  it('账号不存在 1003 / 密码错误 1005；非邮箱形态按用户名查', async () => {
+  it('账号不存在与密码错误统一回 1005（防枚举）；非邮箱形态按用户名查', async () => {
     const { env } = envFor();
-    expect((await post('/api/auth/login', { account: 'ghost@e.com', password: CLIENT_PW }, env)).json.code).toBe(Code.FORM_INVALID_EMAIL);
-    expect((await post('/api/auth/login', { account: 'ghostname', password: CLIENT_PW }, env)).json.code).toBe(Code.FORM_INVALID_EMAIL);
+    expect((await post('/api/auth/login', { account: 'ghost@e.com', password: CLIENT_PW }, env)).json.code).toBe(Code.FORM_PASSWORD_MISMATCH);
+    expect((await post('/api/auth/login', { account: 'ghostname', password: CLIENT_PW }, env)).json.code).toBe(Code.FORM_PASSWORD_MISMATCH);
     const user = { uid: 1, gid: 2, password: 'x'.repeat(32), salt: 's', token_version: 0, avatar: 0, username: 'admin', email: 'a@b.com' };
     const e2 = envFor([{ test: /FROM bbs_user WHERE username = \?/, first: user }]);
     expect((await post('/api/auth/login', { account: 'admin', password: CLIENT_PW }, e2.env)).json.code).toBe(Code.FORM_PASSWORD_MISMATCH);
+  });
+
+  it('单 IP 跨账号失败 20 次 → 第 21 次限流 -7（IP 桶独立于账号桶）', async () => {
+    const { env } = envFor();
+    for (let i = 0; i < 20; i++) {
+      const { json } = await post('/api/auth/login', { account: `ghost${i}@e.com`, password: CLIENT_PW }, env);
+      expect(json.code).toBe(Code.FORM_PASSWORD_MISMATCH);
+    }
+    const blocked = await post('/api/auth/login', { account: 'another@e.com', password: CLIENT_PW }, env);
+    expect(blocked.json.code).toBe(Code.RATE_LIMITED);
   });
 
   it('IP×账号连续失败 5 次 → 第 6 次锁定 -7；成功后计数清除', async () => {

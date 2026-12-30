@@ -53,6 +53,9 @@ function safeExecCtx(c: Context<ReadEnv>): { waitUntil?: (pr: Promise<unknown>) 
 }
 const FAIL_LIMIT = 5;
 const FAIL_LOCK_TTL = 900;
+/** 单 IP 跨账号失败节流：15min 内累计 20 次失败即限流（防换账号慢速爆破/扫号） */
+const IP_LOGIN_LIMIT = 20;
+const IP_LOGIN_WINDOW = 900;
 /** 找回密码一次性 token（落 email_code 表；§D.8#11）：30min 有效 */
 const RESET_SCENE = 'user_resetpw';
 const RESET_TOKEN_TTL = 1800;
@@ -344,11 +347,17 @@ export function authRoutes(): Hono<ReadEnv> {
     if (!account) throw new AppError(Code.FORM_INVALID_EMAIL, t('auth.accountRequired'));
 
     // IP×账号失败锁（键含小写账号；计数存 L2 bbs_cache，TTL 15min）
-    const failKey = `login_fail:${ipLongOf(c)}:${account.toLowerCase()}`;
+    const ip = ipLongOf(c);
+    const failKey = `login_fail:${ip}:${account.toLowerCase()}`;
     const fails = (await cache.get<number>(failKey)) ?? 0;
     if (fails >= FAIL_LIMIT) throw new AppError(Code.RATE_LIMITED, t('auth.tooManyFails'));
+    // 单 IP 跨账号失败节流：换账号慢速爆破/扫号在此累计，独立于账号桶
+    const ipKey = `login_ip:${ip}`;
+    const ipFails = (await cache.get<number>(ipKey)) ?? 0;
+    if (ipFails >= IP_LOGIN_LIMIT) throw new AppError(Code.RATE_LIMITED, t('auth.tooManyFails'));
     const bumpFail = async () => {
       await cache.set(failKey, fails + 1, FAIL_LOCK_TTL);
+      await cache.set(ipKey, ipFails + 1, IP_LOGIN_WINDOW);
     };
 
     // 账号分发：is_email → by_email（不存在=邮箱不存在）否则 by_username
@@ -359,14 +368,15 @@ export function authRoutes(): Hono<ReadEnv> {
       .first<UserSessionRow>();
     if (!user) {
       await bumpFail();
-      throw new AppError(Code.FORM_INVALID_EMAIL, byEmail ? t('auth.emailNotFound') : t('auth.usernameNotFound'));
+      // 防枚举：账号不存在与密码错误回同一泛化文案，避免脚本扫号探测已注册账号
+      throw new AppError(Code.FORM_PASSWORD_MISMATCH, t('auth.loginFailed'));
     }
     const prer = isPassword(password, t);
     if (prer) throw new AppError(Code.FORM_PASSWORD_MISMATCH, prer);
     const v = await verifyClientPassword(password, user.password, user.salt);
     if (!v.ok) {
       await bumpFail();
-      throw new AppError(Code.FORM_PASSWORD_MISMATCH, t('auth.passwordWrong'));
+      throw new AppError(Code.FORM_PASSWORD_MISMATCH, t('auth.loginFailed'));
     }
     await cache.del(failKey);
 

@@ -2049,6 +2049,7 @@ export type ApiKey =
   | 'auth.emailRequired'
   | 'auth.emailVerifyDisabled'
   | 'auth.loginDone'
+  | 'auth.loginFailed'
   | 'auth.logoutDone'
   | 'auth.mailChannelBroken'
   | 'auth.mailUnconfigured'

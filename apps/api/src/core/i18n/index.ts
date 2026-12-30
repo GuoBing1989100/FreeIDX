@@ -130,6 +130,7 @@ export const API_MESSAGES: Record<string, MsgDict> = {
   'auth.emailNotFound': M('邮箱不存在', '信箱不存在'),
   'auth.usernameNotFound': M('用户名不存在', '使用者名稱不存在'),
   'auth.passwordWrong': M('密码错误', '密碼錯誤'),
+  'auth.loginFailed': M('账号或密码不正确', '帳號或密碼不正確'),
   'auth.oldPasswordWrong': M('旧密码错误', '舊密碼錯誤'),
   'auth.emailOrTokenMissing': M('缺少 email 或 token', '缺少 email 或 token'),
   'auth.resetLinkInvalid': M('重置链接无效或已过期', '重設連結無效或已過期'),
