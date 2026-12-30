@@ -1,6 +1,6 @@
 /**
  * Cloudflare Turnstile 挂件（T2-10，人机验证替代图形验证码）。
- * 无 VITE_TURNSTILE_SITEKEY ⇒ 本地/测试现实：不渲染、token 直接以 '' 回调（后端无 TURNSTILE_SECRET 时直通，铁律 8）。
+ * sitekey 为空时不渲染、token 以 '' 回调；生产 sitekey 见下方默认值，CI 变量可覆盖。
  */
 import { useEffect, useRef } from 'react';
 
@@ -24,8 +24,11 @@ declare global {
   }
 }
 
+/** sitekey 是公开值（前端 JS 本就暴露）；CI 变量 VITE_TURNSTILE_SITEKEY 可覆盖此默认 */
+const FALLBACK_SITEKEY = '0x4AAAAAAHI6poeLU7zXxalY';
+
 function turnstileSitekey(): string {
-  return import.meta.env.VITE_TURNSTILE_SITEKEY ?? '';
+  return import.meta.env.VITE_TURNSTILE_SITEKEY ?? FALLBACK_SITEKEY;
 }
 
 export function turnstileDisabled(): boolean {
