@@ -28,7 +28,8 @@ declare global {
 const FALLBACK_SITEKEY = '0x4AAAAAAHI6poeLU7zXxalY';
 
 function turnstileSitekey(): string {
-  return import.meta.env.VITE_TURNSTILE_SITEKEY ?? FALLBACK_SITEKEY;
+  // 用 || 而非 ??：CI 未配变量时注入的是空串，?? 不会回落默认值
+  return import.meta.env.VITE_TURNSTILE_SITEKEY || FALLBACK_SITEKEY;
 }
 
 export function turnstileDisabled(): boolean {
