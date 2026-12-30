@@ -31,6 +31,7 @@ import {
   forumAccessUser,
   forumListAccessFilter,
   threadListAccessFilter,
+  threadListVipVisibleFilter,
 } from '../../core/access';
 import type { AccessCtx } from '../../core/access';
 import { loadForumlist, loadGrouplist, loadSetting, loadViewer, makeAccessCtx } from '../../core/loaders';
@@ -228,6 +229,8 @@ async function queryThreadPage(
   db: D1b,
   opts: {
     fids: number[];
+    /** 首页聚合专用：可读版块 fid 集合；传入后 SQL 额外放行这些版块之外的上锁版块里 vip_only=1 的帖 */
+    readableFids?: number[];
     col: 'tid' | 'lastpid';
     digest: boolean;
     before?: number;
@@ -241,7 +244,14 @@ async function queryThreadPage(
   },
 ): Promise<ThreadRow[]> {
   if (!opts.fids.length) return [];
-  const ph = opts.fids.map(() => '?').join(',');
+  const allPh = opts.fids.map(() => '?').join(',');
+  /* 版块范围：版块页严格 fid IN (...)；首页聚合在全部版块上，仅放行可读版块 + 上锁版块的 VIP 专属帖标题 */
+  const scopeCond = opts.readableFids
+    ? `fid IN (${allPh}) AND (fid IN (${opts.readableFids.map(() => '?').join(',')}) OR vip_only = 1)`
+    : `fid IN (${allPh})`;
+  const scopeParams: Array<number> = opts.readableFids
+    ? [...opts.fids, ...opts.readableFids]
+    : [...opts.fids];
   /* 标签筛选：反规范化列精确匹配，',tag,' 子串命中（tags 为空串时天然不命中） */
   const tagCond = opts.tag ? ` AND instr(','||tags||',', ?) > 0` : '';
   const tagParams = opts.tag ? [`,${opts.tag},`] : [];
@@ -262,27 +272,27 @@ async function queryThreadPage(
   if (opts.before == null && (opts.page ?? 1) > 1) {
     const off = shallowOffset(opts.page!, opts.size);
     const sql =
-      `SELECT ${THREAD_LIST_COLS} FROM ${T} WHERE fid IN (${ph})${okCond} ` +
+      `SELECT ${THREAD_LIST_COLS} FROM ${T} WHERE ${scopeCond}${okCond} ` +
       (opts.digest ? 'AND digest > 0 ' : '') +
       tagCond +
       langCond +
       ` ORDER BY ${opts.col} DESC ${off.sql}`;
     const r = await db
       .prepare<ThreadRow>(sql)
-      .bind(...opts.fids, ...okParams, ...tagParams, ...langParams, ...off.params)
+      .bind(...scopeParams, ...okParams, ...tagParams, ...langParams, ...off.params)
       .all();
     return r.results;
   }
   const cur = cursorCond({ column: opts.col, size: opts.size, before: opts.before, desc: true });
   const sql =
-    `SELECT ${THREAD_LIST_COLS} FROM ${T} WHERE fid IN (${ph})${okCond} ${cur.where}` +
+    `SELECT ${THREAD_LIST_COLS} FROM ${T} WHERE ${scopeCond}${okCond} ${cur.where}` +
     (opts.digest ? ' AND digest > 0' : '') +
     tagCond +
     langCond +
     ` ${cur.order} LIMIT ?`;
   const r = await db
     .prepare<ThreadRow>(sql)
-    .bind(...opts.fids, ...okParams, ...cur.params, ...tagParams, ...langParams, opts.size)
+    .bind(...scopeParams, ...okParams, ...cur.params, ...tagParams, ...langParams, opts.size)
     .all();
   return r.results;
 }
@@ -321,7 +331,9 @@ async function queryTopThreads(
     )
     .bind(...params)
     .all();
-  return r.results.filter((t) => fid === 0 || readable.has(t.fid));
+  return r.results.filter((t) =>
+    fid !== 0 ? readable.has(t.fid) : readable.has(t.fid) || Number(t.vip_only) > 0,
+  );
 }
 
 /** 首页/版块页共用：置顶合并 + 游标翻页 + 权限过滤（同一条列表查询路径） */
@@ -352,13 +364,15 @@ async function threadListHandler(c: Context<ReadEnv>, fid: number) {
     /* 内容语言筛选：站点开关未开启时忽略参数（存量行为零变化）；?lang=all / 非法值 = 不过滤 */
     const lang = Number(setting.contentLang) > 0 ? normalizeContentLang(c.req.query('lang')) || undefined : undefined;
 
+    const allFids = Object.keys(forumlist).map(Number);
     const tasks: Promise<ThreadRow[]>[] = [];
     if (fid > 0) {
       if (!forumlist[fid]) throw new AppError(Code.NOT_FOUND, t('common.forumNotFound'));
       if (!readable.includes(fid)) throw new AppError(Code.NO_PERMISSION, t('common.groupPermDenied'));
       tasks.push(queryThreadPage(db, { fids: [fid], col, digest, before, size, page, tag, lang, viewerUid: viewer.uid, seeCheck }));
     } else {
-      tasks.push(queryThreadPage(db, { fids: readable, col, digest, before, size, page, tag, lang, viewerUid: viewer.uid, seeCheck }));
+      /* 首页聚合：全部版块参与，SQL 层仅放行可读版块 + 上锁版块的 VIP 专属帖标题 */
+      tasks.push(queryThreadPage(db, { fids: allFids, readableFids: readable, col, digest, before, size, page, tag, lang, viewerUid: viewer.uid, seeCheck }));
     }
     if (page === 1 && !digest) tasks.push(queryTopThreads(db, fid, new Set(readable), lang, viewer.uid, seeCheck));
     const results = await Promise.all(tasks);
@@ -373,7 +387,9 @@ async function threadListHandler(c: Context<ReadEnv>, fid: number) {
     // 兜底二次过滤（SQL 已下推 ok 条件；这里防 forumlist/权限判定与 SQL 口径漂移）
     const canSee = (t: ThreadRow) =>
       canSeeUnapproved(Number(t.ok), { seeCheck, isAuthor: Number(t.uid) === viewer.uid });
-    const list = threadListAccessFilter(ctx, merged)
+    /* 首页放行上锁版块 VIP 帖标题；版块页仍严格按版块可读性过滤 */
+    const accessFilter = fid === 0 ? threadListVipVisibleFilter : threadListAccessFilter;
+    const list = accessFilter(ctx, merged)
       .filter(canSee)
       .map((t) => {
         const item = attachAuthorExtras(toThreadItem(t), extras.get(Number(t.uid)));
@@ -382,7 +398,7 @@ async function threadListHandler(c: Context<ReadEnv>, fid: number) {
       });
     // 游标必须取「本页最后一条可见的普通主题」：原实现取过滤前的 normal 末行，
     // 若该行是待审/回收内容，下一页会以它为 before 而重复/跳过。
-    const normalVisible = threadListAccessFilter(ctx, normal).filter(canSee);
+    const normalVisible = accessFilter(ctx, normal).filter(canSee);
     const total =
       fid > 0 ? forumlist[fid]?.threads ?? 0 : readable.reduce((s, f) => s + (forumlist[f]?.threads ?? 0), 0);
     return ok(c, 'ok', {
@@ -660,8 +676,11 @@ export function threadRoutes(): Hono<ReadEnv> {
     const thread = rowAt(aRes, 0) as ThreadDetailRow | null;
     if (!thread) throw new AppError(Code.NOT_FOUND, t('common.threadNotFoundOrDeleted'));
     const forum = forumlist[thread.fid];
-    if (!forum || !forumAccessUser(ctx, thread.fid, 'allowread'))
-      throw new AppError(Code.NO_PERMISSION, t('common.groupPermDenied'));
+    if (!forum) throw new AppError(Code.NOT_FOUND, t('common.forumNotFound'));
+    const forumAllowed = forumAccessUser(ctx, thread.fid, 'allowread');
+    const vipAllowed = isVipThread(thread) && vipThreadAccess(thread, viewer);
+    if (!forumAllowed && !vipAllowed)
+      throw new AppError(Code.NO_PERMISSION, isVipThread(thread) ? t('thread.vipRequired') : t('common.groupPermDenied'));
     // 审核可见性（ok!=1 且非 see_check 组且非作者 → 拒绝访问）
     const seeCheck = hasSeeCheck(grouplist[viewer.gid]);
     if (!canSeeUnapproved(Number(thread.ok), { seeCheck, isAuthor: Number(thread.uid) === viewer.uid })) {
@@ -1153,7 +1172,9 @@ export function threadRoutes(): Hono<ReadEnv> {
       .first<ThreadDetailRow>();
     if (!thread) throw new AppError(Code.NOT_FOUND, t('common.threadNotFoundOrDeleted'));
     const forum = forumlist[thread.fid];
-    if (!forum || !forumAccessUser(ctx, Number(thread.fid), 'allowread'))
+    if (!forum) throw new AppError(Code.NOT_FOUND, t('common.forumNotFound'));
+    const forumAllowed = forumAccessUser(ctx, Number(thread.fid), 'allowread');
+    if (!forumAllowed && !(isVipThread(thread) && vipThreadAccess(thread, viewer)))
       throw new AppError(Code.NO_PERMISSION, t('common.groupPermDenied'));
     const seeCheck = hasSeeCheck(grouplist[viewer.gid]);
     if (!canSeeUnapproved(Number(thread.ok), { seeCheck, isAuthor: Number(thread.uid) === viewer.uid }))
@@ -1273,7 +1294,9 @@ export function threadRoutes(): Hono<ReadEnv> {
       .first<ThreadDetailRow>();
     if (!thread) throw new AppError(Code.NOT_FOUND, t('common.threadNotFoundOrDeleted'));
     const forum = forumlist[thread.fid];
-    if (!forum || !forumAccessUser(ctx, Number(thread.fid), 'allowread'))
+    if (!forum) throw new AppError(Code.NOT_FOUND, t('common.forumNotFound'));
+    const forumAllowed = forumAccessUser(ctx, Number(thread.fid), 'allowread');
+    if (!forumAllowed && !(isVipThread(thread) && vipThreadAccess(thread, viewer)))
       throw new AppError(Code.NO_PERMISSION, t('common.groupPermDenied'));
     const seeCheck = hasSeeCheck(grouplist[viewer.gid]);
     if (!canSeeUnapproved(Number(thread.ok), { seeCheck, isAuthor: Number(thread.uid) === viewer.uid }))

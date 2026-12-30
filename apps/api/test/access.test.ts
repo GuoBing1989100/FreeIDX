@@ -10,6 +10,7 @@ import {
   canDeletePost,
   forumListAccessFilter,
   threadListAccessFilter,
+  threadListVipVisibleFilter,
   postListAccessFilter,
   resolveGroupUpgrade,
   type AccessCtx,
@@ -213,6 +214,26 @@ describe('三级过滤器', () => {
     ]);
     const rows = [{ tid: 11 }, { tid: 12 }, { tid: 13 }, { tid: 99 }];
     expect(postListAccessFilter(ctx(20, 0), rows, threadCtx)).toEqual([{ tid: 13 }]);
+  });
+
+  it('threadListVipVisibleFilter：上锁版块普通帖过滤，VIP 专属帖标题放行（游客/普通组可见）', () => {
+    const rows = [
+      { fid: 1, vip_only: 0 }, // 公开版块 → 放行
+      { fid: 2, vip_only: 0 }, // 私有版块普通帖 → 过滤
+      { fid: 2, vip_only: 1 }, // 私有版块 VIP 帖 → 标题放行
+      { fid: 3, vip_only: 1 }, // 私有版块全局拒读，VIP 帖仍放行
+      { fid: 99, vip_only: 1 }, // 版块缺失 → 失败关闭
+    ];
+    const out = threadListVipVisibleFilter(ctx(20, 0), rows);
+    expect(out).toEqual([{ fid: 1, vip_only: 0 }, { fid: 2, vip_only: 1 }, { fid: 3, vip_only: 1 }]);
+  });
+
+  it('threadListVipVisibleFilter：可读版块的 VIP/普通帖都放行，与严格过滤一致', () => {
+    const rows = [
+      { fid: 2, vip_only: 0 }, // 101 可读
+      { fid: 2, vip_only: 1 },
+    ];
+    expect(threadListVipVisibleFilter(ctx(20, 101), rows)).toEqual(rows);
   });
 });
 

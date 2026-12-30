@@ -138,6 +138,23 @@ export function threadListAccessFilter<T extends { fid: number }>(
   });
 }
 
+/**
+ * 首页聚合专用：在 threadListAccessFilter 基础上，额外放行上锁版块里的 VIP 专属帖标题。
+ * 口径：VIP 帖标题对游客/普通组可见（吸引开通 VIP），正文仍由详情 /me /content 的身份墙拦截；
+ * 其它聚合流（搜索、排行、他人主页、最新回帖、个人中心）仍走严格的 threadListAccessFilter，不在此放行。
+ */
+export function threadListVipVisibleFilter<
+  T extends { fid: number; vip_only?: number | string | null },
+>(ctx: AccessCtx, rows: T[]): T[] {
+  return rows.filter((t) => {
+    const forum = ctx.forumlist[t.fid];
+    if (!forum) return false;
+    if (!forum.accesson) return true;
+    if (forumAccessUser(ctx, t.fid, 'allowread')) return true;
+    return Number(t.vip_only ?? 0) > 0;
+  });
+}
+
 /** 回帖列表过滤：tid→fid 上下文由调用方以 Map 提供（反 N+1，免每行一查）；同上失败关闭 */
 export function postListAccessFilter<T extends { tid: number }>(
   ctx: AccessCtx,
