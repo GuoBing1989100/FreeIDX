@@ -173,11 +173,12 @@ async function buildFallback(
         create_date: number;
         posts: number;
         ok: number;
+        vip_only: number;
         content_buy: number;
         files: number;
         images: number;
       }>(
-        'SELECT subject,username,create_date,posts,ok,content_buy,files,images FROM bbs_thread WHERE tid = ?',
+        'SELECT subject,username,create_date,posts,ok,content_buy,files,images,vip_only FROM bbs_thread WHERE tid = ?',
       )
       .bind(tid)
       .first<{
@@ -186,12 +187,15 @@ async function buildFallback(
         create_date: number;
         posts: number;
         ok: number;
+        vip_only: number;
         content_buy: number;
         files: number;
         images: number;
       }>();
     if (!th) return null; // 主题不存在 → 交回核心 404
     if (Number(th.ok) !== 1) return null; // tt_check：未过审/回收站主题不预渲染（爬虫落到 404）
+    // VIP 专属帖：兜底页同样不能拼正文，否则 R2 产物缺失时这条分支又把身份墙漏了
+    if (Number(th.vip_only) > 0) return null;
     const first = await db
       .prepare<{ message_fmt: string }>('SELECT message_fmt FROM bbs_post WHERE tid = ? ORDER BY pid ASC LIMIT 1')
       .bind(tid)

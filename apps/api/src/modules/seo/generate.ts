@@ -37,6 +37,8 @@ interface ThreadSeoRow {
   images: number;
   /** 审核位（tt_check）：非 1（待审/拒绝/回收站）不产出，且调用方删除旧产物 */
   ok: number;
+  /** VIP 专属帖：正文只对持 VIP 身份者下发，静态页一旦生成就等于把付费墙绕过去，必须不产出 */
+  vip_only: number;
 }
 
 /** R2 key：与分发侧 prerender 读取的 `seo/{tid}.html` 完全一致 */
@@ -51,13 +53,15 @@ export async function generateThreadSeoHtml(deps: SeoDeps, tid: number): Promise
     const { db, cache, env } = deps;
     const th = await db
       .prepare<ThreadSeoRow>(
-        'SELECT tid,subject,username,create_date,posts,views,ok,content_buy,files,images FROM bbs_thread WHERE tid = ?',
+        'SELECT tid,subject,username,create_date,posts,views,ok,content_buy,files,images,vip_only FROM bbs_thread WHERE tid = ?',
       )
       .bind(tid)
       .first<ThreadSeoRow>();
     if (!th) return false;
     // tt_check：未过审/回收站主题不产出静态页（返回 false → 调用方 deleteThreadSeoHtml 清旧产物）
     if (Number(th.ok) !== 1) return false;
+    // VIP 专属帖：同样不产出静态页，否则伪造爬虫 UA 即可读到正文，等于绕过身份墙
+    if (Number(th.vip_only) > 0) return false;
     const first = await db
       .prepare<{ message_fmt: string }>('SELECT message_fmt FROM bbs_post WHERE tid = ? ORDER BY pid ASC LIMIT 1')
       .bind(tid)

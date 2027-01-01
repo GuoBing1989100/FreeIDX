@@ -25,12 +25,12 @@ const GROUP_ADMIN = {
 };
 const FORUM1 = { fid: 1, name: '默认版块', rank: 1, threads: 2, todayposts: 0, todaythreads: 0, brief: '', announcement: '', accesson: 0, orderby: 0, icon: 0, moduids: '', seo_title: '', seo_keywords: '' };
 const AUTHOR = { uid: 1, gid: 1, username: 'admin', avatar: 7, password: 'x', salt: '', token_version: 0, email: 'a@b.c', threads: 2, posts: 5 };
-const SEO_THREAD = { tid: 500, subject: '新标题', username: 'admin', create_date: 1700000000, posts: 0, views: 1, ok: 1 };
+const SEO_THREAD = { tid: 500, subject: '新标题', username: 'admin', create_date: 1700000000, posts: 0, views: 1, ok: 1, vip_only: 0 };
 
 /** 生成侧读取的 SELECT（须排在通用 bbs_thread/bbs_post 规则之前） */
 function seoRules(): SqlRule[] {
   return [
-    { test: /SELECT tid,subject,username,create_date,posts,views,ok,content_buy,files,images FROM bbs_thread/, first: () => ({ ...SEO_THREAD, content_buy: 0 }) },
+    { test: /SELECT tid,subject,username,create_date,posts,views,ok,content_buy,files,images,vip_only FROM bbs_thread/, first: () => ({ ...SEO_THREAD, content_buy: 0, vip_only: 0 }) },
     { test: /SELECT message_fmt FROM bbs_post WHERE tid = \? ORDER BY pid ASC/, first: { message_fmt: '<p>正文</p>' } },
     { test: /SELECT v FROM bbs_kv WHERE k = \?/, first: { v: SETTING } },
     { test: /SELECT v FROM bbs_cache/, first: null },
@@ -115,6 +115,18 @@ describe('SEO 生成侧单元（T2-7）', () => {
     expect(r2.store.size).toBe(0);
   });
 
+  it('generateThreadSeoHtml：VIP 专属帖 → false 且不写产物（不得绕过身份墙）', async () => {
+    const rules: SqlRule[] = seoRules().map((r) =>
+      r.test.source.startsWith('SELECT tid,subject,username')
+        ? { ...r, first: () => ({ ...SEO_THREAD, content_buy: 0, vip_only: 1 }) }
+        : r,
+    );
+    const d = makeDeps(rules);
+    const ok = await generateThreadSeoHtml({ db: d.db as never, cache: d.cache, env: d.env as never }, 500);
+    expect(ok).toBe(false);
+    expect(d.r2.store.size).toBe(0);
+  });
+
   it('deleteThreadSeoHtml：移除既有产物', async () => {
     const d = makeDeps(seoRules());
     await generateThreadSeoHtml({ db: d.db as never, cache: d.cache, env: d.env as never }, 500);
@@ -197,7 +209,7 @@ describe('改名 SEO 重建队列（§20.2 C 档）', () => {
       { test: /SELECT v FROM bbs_kv WHERE k = \?/, first: (p: readonly unknown[]) => ({ v: String(p[0]) === QUEUE_KEY ? JSON.stringify(queue) : SETTING }) },
       { test: /REPLACE INTO bbs_kv/, rows: [] },
       { test: /SELECT tid FROM bbs_thread WHERE uid = \? AND tid > \? ORDER BY tid ASC LIMIT \?/, rows: (p: readonly unknown[]) => tids.filter((t) => t > Number(p[1])).slice(0, Number(p[2])).map((tid) => ({ tid })) },
-      { test: /SELECT tid,subject,username,create_date,posts,views,ok,content_buy,files,images FROM bbs_thread/, first: () => ({ ...SEO_THREAD, ok: over.threadOk ?? 1, content_buy: 0 }) },
+      { test: /SELECT tid,subject,username,create_date,posts,views,ok,content_buy,files,images,vip_only FROM bbs_thread/, first: () => ({ ...SEO_THREAD, ok: over.threadOk ?? 1, content_buy: 0, vip_only: 0 }) },
       { test: /SELECT message_fmt FROM bbs_post WHERE tid = \? ORDER BY pid ASC/, first: { message_fmt: '<p>正文</p>' } },
       { test: /SELECT v FROM bbs_cache/, first: null },
       { test: /REPLACE INTO bbs_cache/, rows: [] },
