@@ -2,7 +2,8 @@
  * Cloudflare Turnstile 挂件（T2-10，人机验证替代图形验证码）。
  * sitekey 为空时不渲染、token 以 '' 回调；生产 sitekey 见下方默认值，CI 变量可覆盖。
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useT } from '../lib/i18n';
 
 const SCRIPT_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
 
@@ -70,11 +71,24 @@ interface TurnstileProps {
   onToken: (token: string) => void;
 }
 
+/**
+ * 预热：脚本（≈90KB）与 iframe 是登录弹窗里最慢的一段，跨境实测 1~3s。
+ * 首屏空闲或用户首次交互后先把它拉下来，点开弹窗时 `window.turnstile` 已就绪，验证区几乎即时出现。
+ * 纯优化：失败就退回“打开弹窗时再加载”的老路径。
+ */
+export function prewarmTurnstile(): void {
+  if (!turnstileSitekey()) return;
+  void loadScript();
+}
+
 export function Turnstile({ onToken }: TurnstileProps) {
   const sitekey = turnstileSitekey();
+  const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   const tokenCb = useRef(onToken);
   tokenCb.current = onToken;
+  /* 脚本/挂件就位前先画一块等高占位：否则验证区从 0 高度突然撑开，看起来像“点了没反应” */
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     if (!sitekey) {
@@ -92,6 +106,7 @@ export function Turnstile({ onToken }: TurnstileProps) {
         'expired-callback': () => tokenCb.current(''),
         'error-callback': () => tokenCb.current(''),
       });
+      setReady(true);
     });
     return () => {
       cancelled = true;
@@ -100,5 +115,14 @@ export function Turnstile({ onToken }: TurnstileProps) {
   }, [sitekey]);
 
   if (!sitekey) return null;
-  return <div ref={ref} className="cf-turnstile my-2" />;
+  return (
+    <div className="relative my-2 min-h-[65px]">
+      <div ref={ref} className="cf-turnstile" />
+      {!ready && (
+        <div className="absolute inset-0 flex items-center justify-center rounded-[4px] border border-dashed border-zh-line text-xs text-muted-foreground">
+          {t('loading')}
+        </div>
+      )}
+    </div>
+  );
 }

@@ -13,7 +13,7 @@ import Placeholder from '@tiptap/extension-placeholder';
 import { hardenPreviewHtml, htmlToMarkdown, markdownPlainText, markdownToHtml, toVideoEmbed } from '@freeidx/shared';
 import { deleteAttachment, uploadAttachment } from '../lib/api';
 import { apiErrorMessage } from '../lib/errors';
-import { fileToWebpThumb } from '../lib/image';
+import { fileToWebpThumb, fileToWebpUpload } from '../lib/image';
 import { useT } from '../lib/i18n';
 import { Turnstile, turnstileDisabled } from './Turnstile';
 import { VideoEmbed } from './VideoEmbed';
@@ -126,22 +126,6 @@ function imageFilesOf(dt: DataTransfer | null): File[] {
   for (const f of Array.from(dt.files ?? [])) push(f);
   if (!out.length) for (const it of Array.from(dt.items ?? [])) if (it.kind === 'file') push(it.getAsFile());
   return out;
-}
-
-function readDims(file: File): Promise<{ w: number; h: number }> {
-  return new Promise((resolve) => {
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      URL.revokeObjectURL(url);
-      resolve({ w: img.naturalWidth, h: img.naturalHeight });
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      resolve({ w: 0, h: 0 });
-    };
-    img.src = url;
-  });
 }
 
 /* 工具栏按钮：无边框扁平灰字，hover 变蓝，激活态蓝底浅蓝胶囊 */
@@ -378,9 +362,13 @@ export function Composer(props: ComposerProps) {
     setUploading(true);
     setError('');
     try {
-      /* 尺寸与缩略图并行算：缩略图失败返回 null，上传照常（列表回退原图） */
-      const [{ w, h }, thumb] = await Promise.all([readDims(file), fileToWebpThumb(file)]);
-      const r = await uploadAttachment(file, { isImage: true, width: w, height: h, thumb });
+      /* 先把原图压成 WebP（长边≤1920）：详情页引的是原图，手机直出 3~5MB，Workers 端没法转码，
+         只能在传之前压。压不动（GIF/解码失败/本来就不大）时原样上传，见 lib/image 的 fileToWebpUpload。
+         缩略图基于压好的图生成，一并省掉一次大图解码。 */
+      const up = await fileToWebpUpload(file);
+      const upload = up.blob === file ? file : new File([up.blob], up.name, { type: 'image/webp' });
+      const thumb = await fileToWebpThumb(upload);
+      const r = await uploadAttachment(upload, { isImage: true, width: up.width, height: up.height, thumb });
       editor.chain().focus().setImage({ src: r.url, alt: r.orgfilename }).run();
       const next = [...attachRef.current, { aid: r.aid, name: r.orgfilename, isImage: true }];
       attachRef.current = next;

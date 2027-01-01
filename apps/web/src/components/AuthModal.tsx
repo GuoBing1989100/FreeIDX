@@ -22,12 +22,13 @@ export function AuthModal() {
   const load = useAuth((s) => s.load);
 
   /**
-   * 每次打开弹窗刷新一次 bootstrap：`setting.userCreateEmailOn` 与 `mailOn`（邮件账号池是否可用）都是服务端算出来的，
+   * 只在「注册」页刷新一次 bootstrap：`setting.userCreateEmailOn` 与 `mailOn`（邮件账号池是否可用）都是服务端算出来的，
    * 页面首屏那份是快照——站长刚在后台开启「邮箱验证」/刚存好邮箱池时，用旧快照会让注册表单少渲染整块验证码。
+   * 登录页用不到这两个开关，别为它多发一次 bootstrap（跨境一个 RTT，点开弹窗到能点的体感差别就在这里）。
    */
   useEffect(() => {
-    if (open) void load(true);
-  }, [open, load]);
+    if (open && tab === 'register') void load(true);
+  }, [open, tab, load]);
 
   /* Esc 关闭 */
   useEffect(() => {

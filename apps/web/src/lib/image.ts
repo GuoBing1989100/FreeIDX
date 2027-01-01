@@ -77,6 +77,84 @@ function drawScaledWebp(img: HTMLImageElement, maxSide: number): Promise<Blob | 
   });
 }
 
+/* ---------------- 上传前原图重编码为 WebP（性能项，2027-01） ----------------
+ * 列表缩略图早就走 WebP 了，但正文/详情页引用的是**原图**：手机直出 3~5MB 的 JPEG，
+ * 一张就能顶上一整页的预算（实测单张 410KB~449KB 的也不少）。Workers 没有图像编解码器，
+ * 服务端没法转码，所以只能在**上传前**用 canvas 压一遍再传：长边 ≤1920（正文阅读宽度约 900px，2x 屏够用）、
+ * WebP q0.82，实测体积通常降到原来的 1/8~1/15，肉眼看不出差别。
+ *
+ * 保守替换：以下一律原样上传，绝不“为了省一点”牺牲内容——
+ *  - 非位图（GIF 要保留动画、SVG 是矢量，canvas 化会毁掉它们）；
+ *  - 解码失败（损坏文件 / 浏览器不支持该格式）；
+ *  - 本来就不大（≤250KB）且长边 ≤1920：再压收益不值一次解码；
+ *  - 重编码没省到 15%：说明这张图已经压得很好了。
+ */
+
+/** 上传原图长边上限（正文最大显示宽约 900px，2x 屏 1800 够用） */
+const UPLOAD_MAX_SIDE = 1920;
+/** WebP 质量：照片（JPEG）走 0.82；PNG 多半是截图/文字/线条，给 0.9 免得字边发糊 */
+const UPLOAD_QUALITY_PHOTO = 0.82;
+const UPLOAD_QUALITY_SHARP = 0.9;
+/** 小于这个体积、且没超长边，就不折腾 */
+const UPLOAD_SKIP_BYTES = 250_000;
+
+export interface UploadImage {
+  blob: Blob;
+  /** 上传用文件名（重编码后扩展名改 .webp，服务端按扩展名定 MIME） */
+  name: string;
+  width: number;
+  height: number;
+}
+
+function toWebpBlob(img: HTMLImageElement, maxSide: number, quality: number): Promise<Blob | null> {
+  const w = img.naturalWidth;
+  const h = img.naturalHeight;
+  if (!w || !h) return Promise.resolve(null);
+  const scale = Math.min(1, maxSide / Math.max(w, h));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(w * scale));
+  canvas.height = Math.max(1, Math.round(h * scale));
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return Promise.resolve(null);
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  return new Promise((resolve) => {
+    canvas.toBlob((b) => resolve(b), 'image/webp', quality);
+  });
+}
+
+/**
+ * 上传前的原图优化：能压就压成 WebP，压不了就原样返回。
+ * 返回的 width/height 是**最终上传图**的真实尺寸（重编码可能缩小），供服务端记录与列表排版用。
+ */
+export async function fileToWebpUpload(file: File): Promise<UploadImage> {
+  const raw: UploadImage = { blob: file, name: file.name, width: 0, height: 0 };
+  const mime = String(file.type || '').toLowerCase();
+  if (!/^image\/(?:jpeg|jpg|png|webp|bmp)$/.test(mime)) return raw;
+
+  let img: HTMLImageElement;
+  try {
+    img = await loadImage(file);
+  } catch {
+    return raw;
+  }
+  const w = img.naturalWidth;
+  const h = img.naturalHeight;
+  raw.width = w;
+  raw.height = h;
+  if (file.size <= UPLOAD_SKIP_BYTES && Math.max(w, h) <= UPLOAD_MAX_SIDE) return raw;
+
+  const quality = mime === 'image/png' || mime === 'image/bmp' ? UPLOAD_QUALITY_SHARP : UPLOAD_QUALITY_PHOTO;
+  const blob = await toWebpBlob(img, UPLOAD_MAX_SIDE, quality);
+  // 服务端按扩展名给 MIME，浏览器老版本 toBlob 会退回 PNG，类型不符就放弃
+  if (!blob || blob.type !== 'image/webp' || blob.size > file.size * 0.85) return raw;
+  return {
+    blob,
+    name: `${file.name.replace(/\.[^.]*$/, '')}.webp`,
+    width: Math.max(1, Math.round(w * Math.min(1, UPLOAD_MAX_SIDE / Math.max(w, h)))),
+    height: Math.max(1, Math.round(h * Math.min(1, UPLOAD_MAX_SIDE / Math.max(w, h)))),
+  };
+}
+
 /**
  * 生成列表缩略图（WebP）：长边 ≤400px，超过 60KB 逐级缩小。
  *

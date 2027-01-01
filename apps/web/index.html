@@ -5,6 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <!-- 占位标题：构建期读不到后台设置，运行时由 Worker 的 injectShell 替换为「站点名 - 一句话定位」
          （见 apps/api/src/index.ts）；爬虫走 prerender() 的预渲染正文，不读这里。 -->
+    <!-- 人机验证（Turnstile）走 challenges.cloudflare.com：提前做 DNS/TLS 预热。
+         登录弹窗里的验证组件跨境实测要 1~3s 才出，握手占掉大半；两个标签都是零成本提示，不支持也不报错。 -->
+    <link rel="preconnect" href="https://challenges.cloudflare.com" crossorigin />
+    <link rel="dns-prefetch" href="https://challenges.cloudflare.com" />
     <title>FreeIDX</title>
     <script>
       /* 后台是独立外壳（侧栏版式），骨架屏按前台版式绘制：命中 /admin 时整块关掉，避免版式跳动 */
