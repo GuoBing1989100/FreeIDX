@@ -192,6 +192,8 @@ interface AuthState {
   /** 扩展插件经 bootstrap:contribute 注入的字段（§12 契约⑦，如 checkin/ads 配置） */
   ext?: Record<string, unknown>;
   error: string | null;
+  /** 鉴权版本号：登录/注册/登出/切号/会话失效时 +1，App 用它作 key 重挂路由内容（见 load） */
+  authEpoch: number;
   load: (force?: boolean) => Promise<void>;
   refresh: () => Promise<void>;
   signIn: (input: { account: string; password: string; turnstileToken?: string }) => Promise<LoginResult>;
@@ -229,6 +231,7 @@ export const useAuth = create<AuthState>((set, get) => ({
   announcements: [],
   online: 0,
   error: null,
+  authEpoch: 0,
   load: async (force = false) => {
     if (!force) {
       if (get().loaded) return;
@@ -241,6 +244,17 @@ export const useAuth = create<AuthState>((set, get) => ({
     inflight = (async () => {
       try {
         const d = await bootstrap();
+        /* 鉴权身份变更（登录/注册/登出/切号/会话失效）统一在这里收口，两个动作必须挨着做完：
+         *   ① 身份变了就清空查询缓存——私域 key（['me']/['my-credits']/['my-favorites']…）不含 uid，
+         *      invalidate 只标 stale，新账号首帧仍会渲染上一账号的邮箱/余额/订单；
+         *   ② authEpoch +1——App 用它作 key 重挂路由内容，等价于一次「不用重载资源的 F5」。
+         * 顺序是刻意的：clear 必须在 set 之前。曾经把 clear 放在 signIn 里 `await load()` 之后，
+         * 而 set 已经触发重渲染、新页面挂载并发出查询，紧接着的 clear 又把这条在途查询销毁，
+         * 表现就是「登录成功了，但页面不解锁、要手动刷新才看到帖子内容」。 */
+        const prevUid = get().me?.uid ?? 0;
+        const nextUid = d.me?.uid ?? 0;
+        const changed = prevUid !== nextUid;
+        if (changed) queryClient.clear();
         set({
           loaded: true,
           setting: d.setting,
@@ -252,6 +266,7 @@ export const useAuth = create<AuthState>((set, get) => ({
           announcements: d.announcements ?? [],
           online: d.online ?? 0,
           error: null,
+          authEpoch: changed ? get().authEpoch + 1 : get().authEpoch,
         });
         // 回填版块树快照：下次首帧（含刷新/新开标签）左栏直接出内容，不再等 bootstrap
         writeNavSnapshot(d.forumlist ?? [], d.grouplist ?? [], d.setting?.nav);
@@ -275,13 +290,11 @@ export const useAuth = create<AuthState>((set, get) => ({
     void queryClient.invalidateQueries();
   },
   // 后端要求前端预哈希 md5(明文)（§8.4），登录/注册成功后 re-fetch bootstrap 让 me 生效
-  // 鉴权态变更后失效全量 react-query 缓存：详情/列表的 allowupdate/allowdelete/计数由服务端按访问者下发，须随之刷新
+  // 缓存清理与页面重挂由 load() 内的身份变更分支统一负责，这里不要再 clear：
+  // load 的 set 已经让新页面挂载并发出查询，事后 clear 会把它们摧毁（「登录后要手动刷新」的根因）。
   signIn: async (input) => {
     const r = await login({ account: input.account, password: md5Hex(input.password), turnstileToken: input.turnstileToken });
     await get().load(true);
-    // 跨账号切换必须清空查询缓存：私域 key（['me']/['my-credits']/['my-favorites']…）不含 uid，
-    // invalidate 只标 stale，新账号首帧仍会渲染上一账号的邮箱/余额/订单。
-    queryClient.clear();
     return r;
   },
   signUp: async (input) => {
@@ -294,7 +307,6 @@ export const useAuth = create<AuthState>((set, get) => ({
       turnstileToken: input.turnstileToken,
     });
     await get().load(true);
-    queryClient.clear();
     return r;
   },
   signOut: async () => {
@@ -307,9 +319,8 @@ export const useAuth = create<AuthState>((set, get) => ({
       // 登出接口失败（CSRF 缺失/网络抖动）不阻断本地清理：服务端会话可能已失效，
       // 前端继续显示「已登录」会造成后续请求 401 而界面不自知。
     } finally {
+      // me 从有到无同样触发 load() 的身份变更分支：清缓存 + authEpoch+1（私域缓存不会留给下一个账号）
       await get().load(true);
-      // 登出必须移除私域缓存（邮箱/余额/订单/收藏），否则同浏览器下一账号可见
-      queryClient.clear();
     }
   },
 }));

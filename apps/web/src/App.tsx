@@ -185,6 +185,10 @@ export function App() {
   /* 浏览器标签页图标：后台「基础设置」上传的 favicon（全局 setting 下发，前后台路由共用本组件）。
      index.html 里不预置 link，上传前保持无图标现状，上传后动态注入/更新。 */
   const settingFavicon = useAuth((s) => s.setting?.favicon_url);
+  /* 鉴权版本号：登录/登出/切号/会话失效时由 store 的 load() 递增。
+   作 Suspense 的 key = 路由内容整块重挂，等价一次「不用重载资源的 F5」：新页面重新发查询、
+   游客锁卡随身份消失。登录后还要手动刷新才看到帖子内容的问题就靠这个断掉。 */
+  const authEpoch = useAuth((s) => s.authEpoch);
   /* bootstrap 未回来时用本地品牌快照兜底：否则每次刷新标签页图标先回到无图标/默认态 */
   const faviconUrl = settingFavicon || getBrandSnapshot()?.faviconUrl;
   useEffect(() => {
@@ -203,8 +207,9 @@ export function App() {
   return (
     <DeviceGate>
       <ThemeLayout>
-        {/* Suspense 内层化：页面 chunk 首次加载时顶栏/页脚保持在场，仅内容区显示回落，避免整页闪烁 */}
-        <Suspense fallback={<PageLoading />}>
+        {/* Suspense 内层化：页面 chunk 首次加载时顶栏/页脚保持在场，仅内容区显示回落，避免整页闪烁。
+            key=authEpoch：身份一变（登录/登出/切号）就重挂路由内容，页面自己重新取数，不用用户按 F5 */}
+        <Suspense key={authEpoch} fallback={<PageLoading />}>
           <Routes>
             {/* 前台每个路由交给主题的整页实现（基底主题 light 提供全部页面，见 themes/light/index.tsx） */}
             <Route path="/" element={<ThemeRoute name="home" />} />

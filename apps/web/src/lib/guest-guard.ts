@@ -5,6 +5,9 @@
  *
  * 只拦「普通左键单点」：中键/⌘/Ctrl/Shift 多开标签页放行，避免把浏览器的既有行为改坏；
  * 直链进入（地址栏、分享链接）由 App.tsx 的 GuestGate 接住，两条路径合起来才算封住。
+ *
+ * 登录态在点击那一刻用 `useAuth.getState()` 现读，不在 effect 闭包里存快照：
+ * 闭包快照要等 React 重渲染才刷新，登录成功到重渲染之间点一下仍会被拦下来、又弹登录框。
  */
 import { useEffect } from 'react';
 import { useAuth } from '../store/auth';
@@ -13,10 +16,9 @@ import { useAuthModal } from '../store/authModal';
 const GUARDED = /^\/(?:thread|forum)\//;
 
 export function useGuestLinkGuard(): void {
-  const me = useAuth((s) => s.me);
   useEffect(() => {
-    if (me) return;
     const onClick = (e: MouseEvent) => {
+      if (useAuth.getState().me) return;
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const a = (e.target as HTMLElement | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
       if (!a) return;
@@ -28,5 +30,5 @@ export function useGuestLinkGuard(): void {
     };
     document.addEventListener('click', onClick, true);
     return () => document.removeEventListener('click', onClick, true);
-  }, [me]);
+  }, []);
 }
