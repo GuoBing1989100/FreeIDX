@@ -5,6 +5,7 @@ import type { SearchUserHit, ThreadListItem } from '@freeidx/shared';
 import { apiGet } from '../../../lib/api';
 import { posInt } from '../../../lib/params';
 import { Avatar } from '../../../components/Avatar';
+import { LoadFailed } from '../../../components/LoadFailed';
 import { Pagination } from '../../../components/Pagination';
 import { ThreadList } from '../../../components/ThreadList';
 import { ContentLangBar } from '../../../components/ContentLangBar';
@@ -133,7 +134,7 @@ export function SearchPage() {
         }
         bodyClass="p-0"
       >
-        {q.isError && <p className="px-5 py-6 text-center text-sm text-destructive">{(q.error as Error).message}</p>}
+        {q.isError && <LoadFailed compact error={q.error} retrying={q.isFetching} onRetry={() => void q.refetch()} />}
         {q.data && total > 0 && range === 'user' && (
           <ul className="m-0 list-none p-0">
             {q.data.users.map((u) => (

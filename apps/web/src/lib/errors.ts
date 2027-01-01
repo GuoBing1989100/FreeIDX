@@ -1,6 +1,6 @@
 /** 信封业务码（§6.1 / Code）→ i18n key；未知码回退服务端 message。 */
 import { Code, type FrontKey } from '@freeidx/shared';
-import { ApiError, uiT } from './api';
+import { ApiError, ApiTimeoutError, uiT } from './api';
 
 const KEY_MAP: Partial<Record<number, FrontKey>> = {
   [Code.NOT_LOGIN]: 'err_not_login',
@@ -40,4 +40,21 @@ export function apiErrorMessage(e: unknown, fallback?: string): string {
   }
   if (e instanceof Error) return e.message || (fallback ?? uiT('err_operation_failed'));
   return fallback ?? uiT('err_operation_failed');
+}
+
+/**
+ * 「加载失败」卡片里的小字补充（UX 项 E）：
+ * 只给业务码留一句具体原因（例如 -3 无权下载、-4 内容不存在）；超时/断网这类链路问题
+ * 已经是人话标题覆盖的范围，不再重复堆一行英文异常，直接返回空串。
+ */
+export function loadFailedDetail(e: unknown): string {
+  if (e instanceof ApiTimeoutError) return '';
+  if (e instanceof ApiError) {
+    const msg = e.message?.trim();
+    if (!msg || msg === uiT('err_request_timeout')) return '';
+    return msg;
+  }
+  /* fetch 在网络层抛的是 TypeError('Failed to fetch'/'Load failed')，中文用户看不懂，隐藏 */
+  if (e instanceof TypeError) return '';
+  return '';
 }

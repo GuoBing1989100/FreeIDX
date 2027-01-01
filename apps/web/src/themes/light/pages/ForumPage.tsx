@@ -9,6 +9,7 @@ import { idParam, posInt } from '../../../lib/params';
 import { useForumName, useLocalizedName, useT } from '../../../lib/i18n';
 import { NotFoundPage } from './NotFoundPage';
 import { ForumLockedPage } from './ForumLockedPage';
+import { LoadFailed } from '../../../components/LoadFailed';
 import { Pagination } from '../../../components/Pagination';
 import { plainTitle } from '../../../components/Highlight';
 import { ThreadList, type ThreadPageData } from '../../../components/ThreadList';
@@ -396,7 +397,7 @@ export function ForumPage() {
           }
           bodyClass="p-0"
         >
-          {q.isError && <p className="px-5 py-6 text-center text-sm text-destructive">{(q.error as Error).message}</p>}
+          {q.isError && <LoadFailed compact error={q.error} retrying={q.isFetching} onRetry={() => void q.refetch()} />}
           {/* 首次进入（无缓存页）：列表骨架 + 加载中提示，替代此前的空白卡片正文 */}
           {!q.data && q.isPending && <ThreadListSkeleton />}
           {q.data && (

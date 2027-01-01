@@ -5,6 +5,7 @@
  */
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
+import { LoadFailed } from '../../../components/LoadFailed';
 import { getRankList, type RankListData } from '../../../lib/api';
 import { posInt } from '../../../lib/params';
 import { useAuth } from '../../../store/auth';
@@ -73,7 +74,7 @@ export function RankListPage() {
         }
         bodyClass="p-0"
       >
-        {q.isError && <p className="px-5 py-6 text-center text-sm text-destructive">{(q.error as Error).message}</p>}
+        {q.isError && <LoadFailed compact error={q.error} retrying={q.isFetching} onRetry={() => void q.refetch()} />}
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-sm">
             <thead>

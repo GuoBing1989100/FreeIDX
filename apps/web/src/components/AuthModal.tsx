@@ -40,6 +40,16 @@ export function AuthModal() {
 
   if (!open) return null;
 
+  /**
+   * 登录/注册成功：先关弹窗，再看有没有「被拦下来的原地址」。
+   * 有就直接跳过去（替换历史，避免后退又回弹窗场景）；没有就留在原页，和以前一致。
+   */
+  const done = () => {
+    const target = useAuthModal.getState().pendingPath;
+    closeAuth();
+    if (target) navigate(target, { replace: true });
+  };
+
   const goResetPw = () => {
     closeAuth();
     navigate('/resetpw');
@@ -83,7 +93,7 @@ export function AuthModal() {
               </button>
             ))}
           </div>
-          {tab === 'login' ? <LoginForm onSuccess={closeAuth} /> : <RegisterForm onSuccess={closeAuth} />}
+          {tab === 'login' ? <LoginForm onSuccess={done} /> : <RegisterForm onSuccess={done} />}
           <div className="mt-6 text-center text-sm text-muted-foreground">
             {tab === 'login' ? (
               <>

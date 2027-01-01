@@ -21,6 +21,9 @@ export function GuestLock({ variant }: { variant: 'thread' | 'forum' | 'search' 
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
           {variant === 'forum' ? t('guest_lock_forum') : t('guest_lock_thread')}
         </p>
+        {/* 说清「登录完会回到这一页」：直链场景由 App.tsx 的 GuestGate 就地解锁，
+            列表里点标题被拦下来的场景由 lib/guest-guard.ts 记下原地址，登录成功后跳过去。 */}
+        <p className="mt-2 text-xs leading-6 text-lt-grey">{t('guest_lock_extra')}</p>
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           <Button onClick={() => openAuth('login')}>{t('guest_lock_login')}</Button>
           <Button variant="outline" onClick={() => openAuth('register')}>

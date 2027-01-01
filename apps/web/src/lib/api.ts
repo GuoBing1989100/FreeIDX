@@ -45,11 +45,11 @@ export class ApiTimeoutError extends ApiError {
 /* ---------------- 请求超时（稳定性项 D2） ----------------
  * 浏览器 fetch 默认没有超时：边缘节点抖动或 D1 慢查询时请求会一直挂着，
  * 表现为「转圈不止」，且 React Query 的 retry 永远等不到一次失败。
- * 10s：弱网/跨区链路偶发丢包时，TCP 重传阶梯会把一次请求拖到 15s 以上（实测 16s），
- * 与其让用户干等，不如 10s 主动断开、交给 React Query 的 retry:1 换一条链路重连——
- * 最坏仍是 20s，但绝大多数抖动第二次就通了。
+ * 8s：弱网/跨区链路偶发丢包时，TCP 重传阶梯会把一次请求拖到 15s 以上（实测 16s），
+ * 与其让用户干等，不如 8s 主动断开、交给 React Query 的 retry:2 带退避换一条链路重连——
+ * 最坏 ~26s，但绝大多数抖动第二次就通了，且 8s 先给出「正在重试」的反馈（见 NetStatus）。
  * 上传给更宽的窗口（大文件传一半被误杀比失败更糟）。 */
-const API_TIMEOUT_MS = 10_000;
+const API_TIMEOUT_MS = 8_000;
 const UPLOAD_TIMEOUT_MS = 60_000;
 const DOWNLOAD_TIMEOUT_MS = 60_000;
 

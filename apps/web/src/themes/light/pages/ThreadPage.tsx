@@ -2,6 +2,7 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClie
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { Code, PageSize, type FavoriterItem, type FrontKey, type HotPostsData, type PostItem, type ThreadDetail, type ThreadDetailMe } from '@freeidx/shared';
+import { LoadFailed } from '../../../components/LoadFailed';
 import { acceptBounty, cancelBounty, ApiError, apiGet, checkAudit, createReply, deletePost, fetchPostReplies, fetchQuickReplyMessage, fetchThreadContent, fetchThreadMe, fmtDate, getThreadPaylist, modThreads, payThread, recycleThread, rewardThread, tipThread, toggleFavorite, toggleLike, togglePostLike, updatePost } from '../../../lib/api';
 import { apiErrorMessage } from '../../../lib/errors';
 import { clearComposeDraft, editScope, readComposeDraft, writeComposeDraft, type ComposeDraft } from '../../../lib/compose-draft';
@@ -1080,10 +1081,14 @@ export function ThreadPage() {
   /* 404 页：主题不存在或已删除（后端 NOT_FOUND）→ 整页 404 替代错误行；其余错误原样展示 */
   if (q.isError && q.error instanceof ApiError && q.error.code === Code.NOT_FOUND) return <NotFoundPage />;
 
-  /* 首屏数据未到位（含切页以外的首次进入）：整页骨架占位。
-   * 此前这里什么也不渲染，只剩底部「返回」按钮悬在空白背景上，很像页面出错；
-   * 出错时（q.isError）不进骨架，继续走下面的错误行 + 返回按钮。 */
-  if (!d && !q.isError) return <ThreadSkeleton />;
+  /* 首屏就失败（没有任何缓存正文）：整页人话失败卡 + 再试一次。
+   * 此前这里会渲染一个没有正文的空壳（标题栏 + 返回按钮），用户以为是帖子坏了。 */
+  if (!d && q.isError) {
+    return <LoadFailed error={q.error} retrying={q.isFetching} onRetry={() => void q.refetch()} />;
+  }
+
+  /* 首屏数据未到位：整页骨架占位（切页/直链首次进入）。 */
+  if (!d) return <ThreadSkeleton />;
 
   /* VIP 专属帖：整屏身份墙，不渲染正文/楼层/附件 */
   if (vipLocked) {
@@ -1245,7 +1250,12 @@ export function ThreadPage() {
 
           {socialErr && <p className="mb-2 text-xs text-destructive">{socialErr}</p>}
 
-          {q.isError && <p className="mb-4 text-sm text-destructive">{(q.error as Error).message}</p>}
+          {/* 已有正文、但这次刷新失败（含切页）：保留旧内容，只在顶部提示可再试一次 */}
+          {q.isError && (
+            <div className="mb-4 rounded-[4px] border border-zh-line bg-zh-row-hover">
+              <LoadFailed compact error={q.error} retrying={q.isFetching} onRetry={() => void q.refetch()} />
+            </div>
+          )}
 
           {/* 主题审核提示（alert-secondary 三态；see_check 附现场按钮） */}
           {th && th.ok !== 1 && (

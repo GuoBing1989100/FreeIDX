@@ -11,6 +11,7 @@ import { detectDevice } from './lib/device';
 import { Icon } from './components/icons';
 import { PageLoading } from './components/PageLoading';
 import { GuestLock } from './components/GuestLock';
+import { NetStatus } from './components/NetStatus';
 import { ThemeLayout } from './lib/theme/layout';
 import { ThemeRoute } from './lib/theme/route';
 import { lazyPage } from './lib/lazy-page';
@@ -243,6 +244,8 @@ export function App() {
             <Route path="*" element={<ThemeRoute name="notfound" />} />
           </Routes>
         </Suspense>
+        {/* 断网/慢网提示条：贴顶固定，不参与布局（见 components/NetStatus） */}
+        <NetStatus />
       </ThemeLayout>
     </DeviceGate>
   );
