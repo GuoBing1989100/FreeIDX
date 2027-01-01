@@ -705,11 +705,22 @@ export function threadRoutes(): Hono<ReadEnv> {
     const rowAt = (rs: { results?: unknown[] }[], i: number): Record<string, unknown> | null =>
       ((rs[i]?.results ?? [])[0] as Record<string, unknown> | undefined) ?? null;
 
-    /* 批 ①：主题本体 + 点赞/收藏计数（公共副本不查个人点赞/收藏态，归 /me 端点） */
+    /* 批 ①：主题本体 + 点赞/收藏计数 + 本页楼层（公共副本不查个人点赞/收藏态，归 /me 端点）。
+       楼层查询只依赖 tid 与访问者审核态，不依赖主题行的结果，因此可以同批取回：
+       代价是「主题不存在/无权限」时白读一次楼层（少见的异常路径），换来正常路径少一整轮往返。 */
+    const off = shallowOffset(page, size);
+    // ok 可见性下推：OFFSET 分页若先取后滤会错位漏楼层（本页少几条、下一页跳过被滤行）；
+    // 口径与 canSeeUnapproved 一致：审核员看非回收站，普通访问者看 ok=1 + 自己的未过审内容。
+    const seeCheckAhead = hasSeeCheck(grouplist[viewer.gid]);
+    const postOkCond = seeCheckAhead ? ' AND ok <> -2' : ' AND (ok = 1 OR (uid = ? AND ok <> -2))';
+    const postOkParams = seeCheckAhead ? [] : [viewer.uid];
     const aStmts: Stmt[] = [
       db.prepare(`SELECT ${THREAD_DETAIL_COLS} FROM ${T} WHERE tid = ?`).bind(tid) as unknown as Stmt,
       db.prepare('SELECT COUNT(*) AS c FROM bbs_like WHERE tid = ?').bind(tid) as unknown as Stmt,
       db.prepare('SELECT COUNT(*) AS c FROM bbs_favorite WHERE tid = ?').bind(tid) as unknown as Stmt,
+      db
+        .prepare<PostRow>(`SELECT ${POST_PAGE_COLS} FROM ${P} WHERE tid = ?${postOkCond} ORDER BY pid ASC ${off.sql}`)
+        .bind(tid, ...postOkParams, ...off.params) as unknown as Stmt,
     ];
     const aRes = await db.batch(aStmts);
     const thread = rowAt(aRes, 0) as ThreadDetailRow | null;
@@ -721,7 +732,7 @@ export function threadRoutes(): Hono<ReadEnv> {
     if (!forumAllowed && !vipAllowed)
       throw new AppError(Code.NO_PERMISSION, isVipThread(thread) ? t('thread.vipRequired') : t('common.groupPermDenied'));
     // 审核可见性（ok!=1 且非 see_check 组且非作者 → 拒绝访问）
-    const seeCheck = hasSeeCheck(grouplist[viewer.gid]);
+    const seeCheck = seeCheckAhead;
     if (!canSeeUnapproved(Number(thread.ok), { seeCheck, isAuthor: Number(thread.uid) === viewer.uid })) {
       throw new AppError(
         Code.NO_PERMISSION,
@@ -737,17 +748,8 @@ export function threadRoutes(): Hono<ReadEnv> {
     const likeCnt = rowAt(aRes, 1);
     const favCnt = rowAt(aRes, 2);
 
-    const off = shallowOffset(page, size);
-    // ok 可见性下推：OFFSET 分页若先取后滤会错位漏楼层（本页少几条、下一页跳过被滤行）；
-    // 口径与 canSeeUnapproved 一致：审核员看非回收站，普通访问者看 ok=1 + 自己的未过审内容。
-    const postOkCond = seeCheck ? ' AND ok <> -2' : ' AND (ok = 1 OR (uid = ? AND ok <> -2))';
-    const postOkParams = seeCheck ? [] : [viewer.uid];
-    const postsR = await db
-      .prepare<PostRow>(`SELECT ${POST_PAGE_COLS} FROM ${P} WHERE tid = ?${postOkCond} ORDER BY pid ASC ${off.sql}`)
-      .bind(tid, ...postOkParams, ...off.params)
-      .all();
     // 兜底二次过滤（防 SQL 与权限口径漂移）
-    const posts = postsR.results.filter((p) =>
+    const posts = (rowsAt(aRes, 3) as unknown as PostRow[]).filter((p) =>
       canSeeUnapproved(Number(p.ok), { seeCheck, isAuthor: Number(p.uid) === viewer.uid }),
     );
     const pids = posts.map((p) => p.pid);
@@ -859,32 +861,21 @@ export function threadRoutes(): Hono<ReadEnv> {
     };
     addUsers(takeC('users'));
 
-    const dStmts: Stmt[] = [];
-    const dKind: string[] = [];
-    const pushD = (kind: string, stmt: unknown): void => {
-      dKind.push(kind);
-      dStmts.push(stmt as Stmt);
-    };
-    /* 引用作者可能不在本页（引用的是别人的楼层）：只补查缺的那几个。
+    /* 批 ④：引用作者补齐（只补不在本页的那几个）。
        付费/回复可见/已购等个人态判定归 /me、/content 端点，公共副本不查。 */
+    const dStmts: Stmt[] = [];
     const missingQuoteUids = [...new Set(quotedRows.map((q) => Number(q.uid)))].filter(
       (u) => u > 0 && !usersMap.has(u),
     );
     if (missingQuoteUids.length)
-      pushD(
-        'users',
+      dStmts.push(
         db
           .prepare(
             `SELECT uid,username,avatar,v,avatar_auto,gid FROM bbs_user WHERE uid IN (${missingQuoteUids.map(() => '?').join(',')})`,
           )
-          .bind(...missingQuoteUids),
+          .bind(...missingQuoteUids) as unknown as Stmt,
       );
-    if (dStmts.length) {
-      const dRes = await db.batch(dStmts);
-      dKind.forEach((kind, i) => {
-        if (kind === 'users') addUsers(rowsAt(dRes, i));
-      });
-    }
+    if (dStmts.length) addUsers(rowsAt(await db.batch(dStmts), 0));
     /* 楼层 + 首帖作者最高徽章（一次批量补授/查询，所有人可见） */
     const detailBadgeMap = await ensureUsersTopBadges(
       db,
@@ -1207,10 +1198,18 @@ export function threadRoutes(): Hono<ReadEnv> {
       loadViewer(cache, db, c),
     ]);
     const ctx = makeAccessCtx(viewer, forumlist, grouplist);
-    const thread = await db
-      .prepare<ThreadDetailRow>(`SELECT ${THREAD_DETAIL_COLS} FROM ${T} WHERE tid = ?`)
-      .bind(tid)
-      .first<ThreadDetailRow>();
+    const seeCheckPre = hasSeeCheck(grouplist[viewer.gid]);
+    const preOkCond = seeCheckPre ? ' AND ok <> -2' : ' AND (ok = 1 OR (uid = ? AND ok <> -2))';
+    const preOkParams = seeCheckPre ? [] : [viewer.uid];
+    /* 批 ①：主题本体 + 全部楼层（只看 pid/uid/isfirst/ok/正文首帖）一次取回。
+       楼层查询不依赖主题行结果，同批可省一整轮往返；无权限时白读一次楼层，属少见异常路径。 */
+    const [threadRowRes, postsRes] = await db.batch([
+      db.prepare<ThreadDetailRow>(`SELECT ${THREAD_DETAIL_COLS} FROM ${T} WHERE tid = ?`).bind(tid) as unknown as Stmt,
+      db
+        .prepare<PostRow>(`SELECT pid,uid,isfirst,ok,message_fmt FROM ${P} WHERE tid = ?${preOkCond}`)
+        .bind(tid, ...preOkParams) as unknown as Stmt,
+    ]);
+    const thread = ((threadRowRes?.results ?? [])[0] ?? null) as ThreadDetailRow | null;
     if (!thread) throw new AppError(Code.NOT_FOUND, t('common.threadNotFoundOrDeleted'));
     const forum = forumlist[thread.fid];
     if (!forum) throw new AppError(Code.NOT_FOUND, t('common.forumNotFound'));
@@ -1224,65 +1223,71 @@ export function threadRoutes(): Hono<ReadEnv> {
       throw new AppError(Code.NO_PERMISSION, t('thread.vipRequired'));
 
     const isAuthor = viewer.uid > 0 && Number(thread.uid) === viewer.uid;
-    const postOkCond = seeCheck ? ' AND ok <> -2' : ' AND (ok = 1 OR (uid = ? AND ok <> -2))';
-    const postOkParams = seeCheck ? [] : [viewer.uid];
-    const postsR = await db
-      .prepare<PostRow>(`SELECT pid,uid,isfirst,ok,message_fmt FROM ${P} WHERE tid = ?${postOkCond}`)
-      .bind(tid, ...postOkParams)
-      .all();
-    const posts = postsR.results.filter((p) =>
+    const posts = ((postsRes?.results ?? []) as unknown as PostRow[]).filter((p) =>
       canSeeUnapproved(Number(p.ok), { seeCheck, isAuthor: Number(p.uid) === viewer.uid }),
     );
     const pids = posts.map((p) => Number(p.pid));
     const firstPost = posts.find((p) => p.isfirst === 1);
 
-    /* 付费载体判定（与详情 needsPurchase 同口径：正文 [ttPay] 段，或主题内任意附件） */
+    /* 批 ②：附件计数 + 个人态（点赞/收藏/回复/楼层点赞）一次取回。
+       attachCount 只关心首帖附件数，因此按 pid 单点 COUNT，不必把整帖附件拉回。
+       needPaid 依赖附件计数，故付费记录（仅付费帖才需要）单独补一条，最多 3 轮往返（原来 5~6 轮）。 */
     const payBlock = firstPost ? hasPayBlock(String(firstPost.message_fmt ?? '')) : false;
-    const attachRows = pids.length
-      ? await db
-          .prepare<{ pid: number }>(`SELECT pid FROM bbs_attach WHERE pid IN (${pids.map(() => '?').join(',')})`)
-          .bind(...pids)
-          .all()
-      : { results: [] as Array<{ pid: number }> };
-    const attachByPid = new Map<number, number>();
-    for (const a of attachRows.results as Array<{ pid: number }>) {
-      const k = Number(a.pid);
-      attachByPid.set(k, (attachByPid.get(k) ?? 0) + 1);
+    const bStmts: Stmt[] = [];
+    const bKind: string[] = [];
+    const pushB = (kind: string, stmt: unknown): void => {
+      bKind.push(kind);
+      bStmts.push(stmt as Stmt);
+    };
+    if (firstPost)
+      pushB(
+        'attachCnt',
+        db.prepare('SELECT COUNT(*) AS c FROM bbs_attach WHERE pid = ?').bind(Number(firstPost.pid)),
+      );
+    if (viewer.uid > 0) {
+      pushB('like', db.prepare('SELECT 1 AS x FROM bbs_like WHERE uid = ? AND tid = ?').bind(viewer.uid, tid));
+      pushB('fav', db.prepare('SELECT 1 AS x FROM bbs_favorite WHERE uid = ? AND tid = ?').bind(viewer.uid, tid));
+      pushB(
+        'replied',
+        db.prepare(`SELECT 1 AS x FROM ${P} WHERE tid = ? AND uid = ? AND ok = 1 LIMIT 1`).bind(tid, viewer.uid),
+      );
+      if (pids.length)
+        pushB(
+          'mineLikes',
+          db
+            .prepare(`SELECT pid FROM bbs_post_like WHERE uid = ? AND pid IN (${pids.map(() => '?').join(',')})`)
+            .bind(viewer.uid, ...pids),
+        );
     }
+    const bRes = bStmts.length ? await db.batch(bStmts) : [];
+    const takeB = (kind: string): Array<Record<string, unknown>> => {
+      const k = bKind.indexOf(kind);
+      return k < 0 ? [] : ((bRes[k]?.results ?? []) as Array<Record<string, unknown>>);
+    };
+
     const threadFiles = Number((thread as unknown as { files?: number }).files ?? 0);
     const threadImages = Number((thread as unknown as { images?: number }).images ?? 0);
-    const attachCount = Math.max(
-      firstPost ? (attachByPid.get(Number(firstPost.pid)) ?? 0) : 0,
-      threadFiles + threadImages,
-    );
+    const attachCount = Math.max(Number(takeB('attachCnt')[0]?.c ?? 0), threadFiles + threadImages);
     const needPaid = needsPurchase({ contentBuy: thread.content_buy, hasPayBlock: payBlock, attachCount });
 
-    /* 个人态查询：游客（uid=0）不查个人行，各偏好位默认 false */
+    /* 个人态：游客（uid=0）不查个人行，各偏好位默认 false */
     let liked = false;
     let favorited = false;
     let replied = false;
     let purchased = true;
     const likedPids = new Set<number>();
     if (viewer.uid > 0) {
-      const [likeRow, favRow, repliedRow, paidRow, mineLikes] = await Promise.all([
-        db.prepare('SELECT 1 AS x FROM bbs_like WHERE uid = ? AND tid = ?').bind(viewer.uid, tid).first<{ x: number } | null>(),
-        db.prepare('SELECT 1 AS x FROM bbs_favorite WHERE uid = ? AND tid = ?').bind(viewer.uid, tid).first<{ x: number } | null>(),
-        db.prepare(`SELECT 1 AS x FROM ${P} WHERE tid = ? AND uid = ? AND ok = 1 LIMIT 1`).bind(tid, viewer.uid).first<{ x: number } | null>(),
-        needPaid
-          ? db.prepare('SELECT 1 AS x FROM bbs_paylist WHERE tid = ? AND uid = ? AND type = 1').bind(tid, viewer.uid).first<{ x: number } | null>()
-          : Promise.resolve(null),
-        pids.length
-          ? db
-              .prepare(`SELECT pid FROM bbs_post_like WHERE uid = ? AND pid IN (${pids.map(() => '?').join(',')})`)
-              .bind(viewer.uid, ...pids)
-              .all()
-          : Promise.resolve({ results: [] as Array<{ pid: number }> }),
-      ]);
-      liked = !!likeRow;
-      favorited = !!favRow;
-      replied = !!repliedRow;
-      if (needPaid) purchased = viewer.gid === 1 || viewer.gid === 2 || !!paidRow || isAuthor;
-      for (const r of mineLikes.results as Array<{ pid: number }>) likedPids.add(Number(r.pid));
+      liked = takeB('like').length > 0;
+      favorited = takeB('fav').length > 0;
+      replied = takeB('replied').length > 0;
+      for (const r of takeB('mineLikes')) likedPids.add(Number(r.pid));
+      if (needPaid) {
+        const paidRow = await db
+          .prepare('SELECT 1 AS x FROM bbs_paylist WHERE tid = ? AND uid = ? AND type = 1')
+          .bind(tid, viewer.uid)
+          .first<{ x: number } | null>();
+        purchased = viewer.gid === 1 || viewer.gid === 2 || !!paidRow || isAuthor;
+      }
     }
 
     const hiddenVisible = viewer.uid > 0 && (isAuthor || replied);
