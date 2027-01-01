@@ -53,6 +53,11 @@ const INFRA_RULES: SqlRule[] = [
    * 都会发这条带 `login_date <` 守卫的 UPDATE，属全局心跳而非业务写，故在此兜底。
    */
   { test: /UPDATE bbs_user SET login_date = \? WHERE uid = \? AND login_date < \?/, rows: [], changes: 1 },
+  /**
+   * 一次性邮箱拦截计数：注册/发码被拒时的一条观测写（UPSERT），
+   * 属「拒绝路径的统计」而非业务写，逐测试补规则没有意义 → 全局兜底。
+   */
+  { test: /INSERT INTO bbs_email_block/, rows: [], changes: 1 },
 ];
 
 /** 按 SQL 模式分发的测试替身（路由集成测试用；未匹配的 SQL 直接抛错防漂移） */

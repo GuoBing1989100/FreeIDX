@@ -267,3 +267,76 @@ describe('站点设置后台（T3-4 DoD）', () => {
     expect(calls.some((c) => /REPLACE INTO bbs_kv/.test(c.sql))).toBe(false);
   });
 });
+
+/**
+ * 一次性邮箱黑名单：批量导入与看板。
+ * 站长会整份公开黑名单粘进来，所以要容忍各种形态（*.域名 / 网址 / 逗号空格混排），
+ * 但超上限必须明确报错 —— 静默截断会让人以为全生效，出事时找不到原因。
+ */
+describe('一次性邮箱黑名单：批量导入与看板', () => {
+  const statRules: SqlRule[] = [
+    { test: /SELECT ymd, SUM\(hits\)/, rows: [{ ymd: '2027-01-02', hits: 7 }, { ymd: '2027-01-01', hits: 3 }] },
+    {
+      test: /SELECT domain, reason, SUM\(hits\)/,
+      rows: [
+        { domain: 'temp-mail.xyz', reason: 'keyword', hits: 5 },
+        { domain: 'yopmail.com', reason: 'list', hits: 2 },
+      ],
+    },
+  ];
+  const put = async (body: unknown, rs: SqlRule[] = rules()) => {
+    const { env, calls } = makeEnv(rs);
+    const res = await app.request(
+      '/api/admin/setting',
+      { method: 'PUT', headers: { cookie: `admin_at=${await token()}; csrf=t`, 'content-type': 'application/json', 'x-csrf-token': 't' }, body: JSON.stringify(body) },
+      env as never,
+    );
+    return { body: await jsonOf(res), calls };
+  };
+
+  it('批量导入：换行/逗号/空格混合 + *.域名 + 网址形态一律归一成「一行一个」', async () => {
+    const { body, calls } = await put({ email_block_domains: 'a.example, *.B.example\nhttps://c.example/x?y=1  d.example' });
+    expect(body.code).toBe(Code.OK);
+    const written = JSON.parse(String(calls.find((c) => /REPLACE INTO bbs_kv/.test(c.sql))?.params[1])) as Record<string, unknown>;
+    expect(String(written.email_block_domains).split('\n')).toEqual(['a.example', 'b.example', 'c.example', 'd.example']);
+  });
+
+  it('超过 5000 条 → 明确报错且不写库（不静默截断）', async () => {
+    const big = Array.from({ length: 5001 }, (_, i) => `d${i}.example`).join('\n');
+    const { body, calls } = await put({ email_block_domains: big });
+    expect(body.code).toBe(Code.VALIDATION_ERROR);
+    expect(body.message).toContain('5000');
+    expect(calls.some((c) => /REPLACE INTO bbs_kv/.test(c.sql))).toBe(false);
+  });
+
+  it('GET 看板：今日/近 7 天/热点域名 + 内置与自定义条数', async () => {
+    const { env } = makeEnv([...statRules, ...rules()]);
+    const res = await app.request(
+      '/api/admin/setting/email-block',
+      { headers: { cookie: `admin_at=${await token()}` } },
+      env as never,
+    );
+    const body = (await jsonOf(res)) as unknown as { code: number; data: Record<string, unknown> };
+    expect(body.code).toBe(Code.OK);
+    const d = body.data as {
+      days: { ymd: string; hits: number }[];
+      top: { domain: string; reason: string; hits: number }[];
+      builtin: number;
+      custom: number;
+      cap: number;
+      today: number;
+    };
+    expect(d.days).toHaveLength(2);
+    expect(d.top[0]).toMatchObject({ domain: 'temp-mail.xyz', reason: 'keyword' });
+    expect(d.builtin).toBeGreaterThan(150);
+    expect(d.cap).toBe(5000);
+    expect(d.custom).toBe(0);
+    expect(typeof d.today).toBe('number');
+  });
+
+  it('GET 看板：未鉴权 → 403', async () => {
+    const { env } = makeEnv([...statRules, ...rules()]);
+    const res = await app.request('/api/admin/setting/email-block', { headers: {} }, env as never);
+    expect(res.status).toBe(403);
+  });
+});

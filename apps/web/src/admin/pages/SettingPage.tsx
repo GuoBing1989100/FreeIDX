@@ -25,12 +25,13 @@ import { AVAILABLE_LOCALES, RunLevel, normNameI18n, type AdminKey } from '@freei
 import {
   getSetting,
   putSetting,
+  getEmailBlockStat,
   uploadSiteLogo,
   deleteSiteLogo,
   uploadSiteFavicon,
   deleteSiteFavicon,
 } from '../api';
-import type { AdminSettingInput, AdminSettingMap } from '../types';
+import type { AdminSettingInput, AdminSettingMap, EmailBlockStat } from '../types';
 import { buildFaviconPayload } from '../favicon-payload';
 import { buildLogoDataUrl } from '../logo-payload';
 import { useAdminT } from '../t';
@@ -40,6 +41,7 @@ import { useAuth } from '../../store/auth';
 import { SETTING_TABS } from '../tabs';
 import {
   Alert,
+  Badge,
   Button,
   Card,
   ErrorState,
@@ -88,9 +90,89 @@ function SettingField({
   );
 }
 
+/**
+ * 一次性邮箱看板：名单永远追不上新冒出来的临时邮箱站，所以要把「拦了什么」摆出来。
+ *  - 今日 / 近 7 天拦截次数：判断有没有人在拿临时邮箱冲注册
+ *  - 近 7 天迷你柱：一眼看出哪天开始被冲
+ *  - 热点域名：`关键词` 命中的还没进名单，是把域名补进上方文本框的候选
+ */
+function EmailBlockPanel({ stat }: { stat?: EmailBlockStat }) {
+  const t = useAdminT();
+  if (!stat) return null;
+  const week = stat.days.reduce((s, d) => s + d.hits, 0);
+  const peak = Math.max(1, ...stat.days.map((d) => d.hits));
+  const capWarn = stat.custom >= stat.cap * 0.9;
+  return (
+    <div className="mt-[.5rem] w-full max-w-[500px] rounded-[8px] border border-line-soft bg-surface p-[.875rem]">
+      <div className="flex flex-wrap items-center gap-x-[1.5rem] gap-y-1 text-[.8125rem] text-ink-soft">
+        <span>
+          {t('admin_block_stat_today', '今日拦截')}{' '}
+          <b className="text-[1.0625rem] leading-none text-ink">{stat.today}</b>{' '}
+          {t('admin_block_stat_times', '次')}
+        </span>
+        <span>
+          {t('admin_block_stat_week', '近 7 天')} <b className="text-ink">{week}</b>{' '}
+          {t('admin_block_stat_times', '次')}
+        </span>
+        <span>
+          {t('admin_block_stat_capacity', '自定义清单')}{' '}
+          <b className={capWarn ? 'text-danger' : 'text-ink'}>{stat.custom}</b> / {stat.cap}
+          <span className="text-muted-2">
+            {' '}
+            · {t('admin_block_stat_builtin', '内置')} <b className="text-ink-soft">{stat.builtin}</b>{' '}
+            {t('admin_block_stat_rows', '条')}
+          </span>
+        </span>
+      </div>
+
+      {stat.days.length > 0 && (
+        <div className="mt-[.625rem] flex items-end gap-[3px]">
+          {stat.days.map((d) => (
+            <div
+              key={d.ymd}
+              title={`${d.ymd} · ${d.hits}`}
+              className="min-h-[2px] flex-1 rounded-[2px] bg-brand/70"
+              style={{ height: `${Math.max(2, Math.round((d.hits / peak) * 26))}px` }}
+            />
+          ))}
+          <span className="ml-[.375rem] text-[.75rem] text-muted-2">
+            {t('admin_block_stat_span', '近 7 天（UTC 日切）')}
+          </span>
+        </div>
+      )}
+
+      {stat.top.length === 0 ? (
+        <p className="mt-[.625rem] text-[.8125rem] text-muted-2">
+          {t('admin_block_stat_empty', '近 7 天没有被拦截的临时邮箱，注册入口目前干净')}
+        </p>
+      ) : (
+        <ul className="mt-[.625rem] space-y-[.3125rem]">
+          {stat.top.slice(0, 6).map((r) => (
+            <li key={`${r.domain}:${r.reason}`} className="flex items-center gap-[.5rem] text-[.8125rem]">
+              <span className="truncate font-mono text-ink">{r.domain}</span>
+              <Badge tone={r.reason === 'keyword' ? 'warning' : 'secondary'}>
+                {r.reason === 'keyword'
+                  ? t('admin_block_stat_reason_kw', '关键词')
+                  : t('admin_block_stat_reason_list', '名单')}
+              </Badge>
+              <span className="ml-auto shrink-0 text-muted-2">{r.hits}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export function SettingPage() {
   const t = useAdminT();
   const q = useQuery({ queryKey: ['admin', 'setting'], queryFn: getSetting });
+  /** 一次性邮箱拦截看板：只读观测数据，与表单互不影响（staleTime 让反复切 tab 不重复拉） */
+  const blockStat = useQuery({
+    queryKey: ['admin', 'email-block'],
+    queryFn: getEmailBlockStat,
+    staleTime: 60_000,
+  });
   const [form, setForm] = useState<AdminSettingInput | null>(null);
   /** Logo/Favicon 直链（上传即生效，不走表单 PUT；与 form 分离避免误提交） */
   const [logoUrl, setLogoUrl] = useState('');
@@ -460,15 +542,19 @@ export function SettingPage() {
         </SettingField>
         <SettingField
           label={t('admin_register_email_block', '一次性邮箱黑名单')}
-          hint={t('admin_register_email_block_hint', '一行一个域名（已内置常见临时邮箱）；命中的邮箱不允许注册，子域一并拦截')}
+          hint={t(
+            'admin_register_email_block_hint',
+            '已内置常见临时邮箱域名 + 关键词规则（temp/trash/yop/mailinator 等）；这里补充的域名同样生效，子域一并拦截。支持整段粘贴，可按换行/逗号/空格批量导入，也认 “*.域名” 与网址形态',
+          )}
           hintInline
         >
           <Textarea
             rows={6}
-            placeholder={'tempmail.com\nyopmail.com'}
+            placeholder={'tempmail.com\nyopmail.com\n*.chacuo.net'}
             value={form.email_block_domains ?? ''}
             onChange={(e) => set('email_block_domains', e.target.value)}
           />
+          <EmailBlockPanel stat={blockStat.data} />
         </SettingField>
         <SettingField
           label={t('user_create_email_on', '邮箱验证')}

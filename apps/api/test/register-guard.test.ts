@@ -8,7 +8,7 @@ import { app } from '../src/index';
 import { Code, md5Hex } from '@freeidx/shared';
 import { l0Clear } from '../src/core/cache';
 import { fakeD1Sql, fakeKv, type SqlRule } from './helpers/fake-d1';
-import { isDisposableEmail, parseDomains } from '../src/core/disposable-email';
+import { disposableHit, isDisposableEmail, parseDomains } from '../src/core/disposable-email';
 
 const SECRET = 'unit-test-jwt-secret';
 const CLIENT_PW = md5Hex('plain-pw-123');
@@ -75,6 +75,36 @@ describe('一次性邮箱黑名单', () => {
     expect(list).toEqual(['spam.example', 'foo.bar']);
     expect(isDisposableEmail('x@spam.example', list)).toBe(true);
     expect(isDisposableEmail('x@other.example', list)).toBe(false);
+  });
+
+  it('批量导入：认 “*.域名”/网址形态，大小写与末尾点归一', () => {
+    const list = parseDomains('  *.Chacuo.NET  \nhttps://temp.Example.com/path?x=1 ，Bad_Underscore.com');
+    expect(list).toEqual(['chacuo.net', 'temp.example.com']);
+    expect(isDisposableEmail('a@chacuo.net', list)).toBe(true);
+    expect(isDisposableEmail('a@Temp.Example.com', list)).toBe(true);
+  });
+
+  it('白名单优先：主流邮箱连子域都放行，不被关键词误伤', () => {
+    for (const d of ['qq.com', '163.com', '126.com', 'gmail.com', 'outlook.com', 'protonmail.com', 'mail.ru', 'proton.me']) {
+      expect(isDisposableEmail(`a@${d}`)).toBe(false);
+    }
+    expect(isDisposableEmail('a@mail.qq.com')).toBe(false);
+  });
+
+  it('关键词启发式：拦 tempmail/trash/yop 系新站，不误伤 template/contest 这类正常域名', () => {
+    expect(isDisposableEmail('a@temp-mail.xyz')).toBe(true);
+    expect(isDisposableEmail('a@mailinator2.io')).toBe(true);
+    expect(isDisposableEmail('a@trashmailer.net')).toBe(true);
+    expect(isDisposableEmail('a@template.com')).toBe(false);
+    expect(isDisposableEmail('a@contestmail.com')).toBe(false);
+    expect(isDisposableEmail('a@contest.example')).toBe(false);
+  });
+
+  it('命中原因分得清「名单」与「关键词」（后台按这个提示该补哪条）', () => {
+    expect(disposableHit('a@yopmail.com')?.reason).toBe('list');
+    expect(disposableHit('a@temp-mail.xyz')?.reason).toBe('keyword');
+    expect(disposableHit('a@x.tempmailo.xyz')).toMatchObject({ reason: 'keyword', domain: 'x.tempmailo.xyz' });
+    expect(disposableHit('a@gmail.com')).toBeNull();
   });
 });
 
@@ -158,6 +188,23 @@ describe('POST /api/auth/register：一次性邮箱与 IP 限频', () => {
   it('后台自定义黑名单域名同样拦截', async () => {
     const { env } = envFor([], settingJson({ email_block_domains: 'yopmail.com\nspam.example' }));
     expect((await post('/api/auth/register', reg({ email: 'a@sub.spam.example' }), env)).code).toBe(Code.FORM_INVALID_EMAIL);
+  });
+
+  it('拦截同时落一条统计（后台看板的数据源）', async () => {
+    const { env, calls } = envFor();
+    await post('/api/auth/register', reg({ email: 'someone@temp-mail.xyz' }), env);
+    const ins = calls.find((c) => /INSERT INTO bbs_email_block/.test(c.sql));
+    expect(ins).toBeTruthy();
+    // 位置参数：ymd / domain / reason
+    expect(ins?.params[1]).toBe('temp-mail.xyz');
+    expect(ins?.params[2]).toBe('keyword');
+  });
+
+  it('发码接口也拦一次性邮箱（别把发信额度烧在收完就忘的地址上）', async () => {
+    const { env, calls } = envFor([], settingJson({ user_create_email_on: 1 }));
+    const json = await post('/api/auth/email-code', { scene: 'user_create', email: 'a@yopmail.com' }, env);
+    expect(json.code).toBe(Code.FORM_INVALID_EMAIL);
+    expect(calls.some((c) => /INSERT INTO bbs_email_code/.test(c.sql))).toBe(false);
   });
 
   it('同 IP 每小时上限 1：第一个成功，第二个被限流（-7）', async () => {

@@ -495,8 +495,7 @@ export interface AdminSettingInput {
   reg_ip_hour?: number;
   reg_ip_day?: number;
   email_block_domains?: string;
-  /** 事务邮件模板（留空 = 内置默认）：注册验证码 / 重置密码的主题与 HTML 片段 */
-  mail_tpl_create_subject?: string;
+  /** 事务邮件模板（留空 = 内置默认）：注册验证码 / 重置密码的主题与 HTML 片段 */  mail_tpl_create_subject?: string;
   mail_tpl_create_body?: string;
   mail_tpl_reset_subject?: string;
   mail_tpl_reset_body?: string;
@@ -534,7 +533,18 @@ export interface AdminSettingInput {
 }
 
 /** HTTP 邮件 API 服务商（与后端 HTTP_PROVIDERS 对齐） */
-export type HttpMailProvider = 'resend' | 'sendgrid' | 'brevo' | 'custom';
+export type HttpMailProvider =
+  | 'resend'
+  | 'sendgrid'
+  | 'brevo'
+  | 'postmark'
+  | 'mailersend'
+  | 'mailgun'
+  | 'smtp2go'
+  | 'aliyun'
+  | 'mailjet'
+  | 'plunk'
+  | 'custom';
 
 /** GET/PUT /api/admin/email-setting（§11.3 HTTP 邮件 API 账号池；Key 永不回显，只回 hasKey，提交留空即保持） */
 export interface MailAccountView {
@@ -580,6 +590,23 @@ export interface EmailSettingView {
   pool: MailAccountView[];
   /** 最近一次发信结果（无记录为 null） */
   last: MailReport | null;
+}
+
+/**
+ * GET /api/admin/setting/email-block —— 一次性邮箱拦截看板。
+ * days/top 是近 7 天（UTC 日切）聚合：top 里 reason=keyword 的域名还没进名单，
+ * 是站长最该补进自定义黑名单的候选。
+ */
+export interface EmailBlockStat {
+  today: number;
+  days: { ymd: string; hits: number }[];
+  top: { domain: string; reason: 'list' | 'keyword'; hits: number }[];
+  /** 内置名单条数 */
+  builtin: number;
+  /** 后台自定义清单条数 */
+  custom: number;
+  /** 自定义清单上限 */
+  cap: number;
 }
 
 /** GET /api/admin/points/logs 行（username 经 LEFT JOIN，理论上不空，仍按可空处理） */

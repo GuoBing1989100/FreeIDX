@@ -20,6 +20,7 @@ import type {
   AdminPointLogRow,
   AdminSettingInput,
   AdminSettingMap,
+  EmailBlockStat,
   AdminThreadDetail,
   AdminThreadRow,
   AdminUserRow,
@@ -71,6 +72,8 @@ const qs = (input: Record<string, string | number | undefined>): string => {
 /** 站点设置：GET 返回存储态原样 JSON，PUT 是白名单 merge（未提交键与扩展自建键都保留） */
 export const getSetting = () => apiGet<AdminSettingMap>('/api/admin/setting');
 export const putSetting = (patch: AdminSettingInput) => apiSend<AdminSettingMap>('PUT', '/api/admin/setting', patch);
+/** 一次性邮箱拦截看板（今日/近 7 天/热点域名 + 内置与自定义条数） */
+export const getEmailBlockStat = () => apiGet<EmailBlockStat>('/api/admin/setting/email-block');
 /** 站点 Logo / Favicon 上传（data URL，服务端落 R2 site/ 并写 kv setting，上传即生效）；delete* 恢复默认 */
 export const uploadSiteLogo = (data: string) => apiSend<{ logo_url: string }>('PUT', '/api/admin/setting/logo', { data });
 export const deleteSiteLogo = () => apiSend('DELETE', '/api/admin/setting/logo');

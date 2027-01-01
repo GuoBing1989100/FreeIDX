@@ -13,7 +13,8 @@ import { AppError, ok } from '../../middleware/envelope';
 import type { ApiT } from '../../core/i18n';
 import type { D1b } from '../../core/db';
 import { filesBucket } from '../attach/core';
-import { parseDomains } from '../../core/disposable-email';
+import { parseDomains, DISPOSABLE_EMAIL_DOMAINS, MAX_BLOCK_DOMAINS } from '../../core/disposable-email';
+import { loadEmailBlockStat } from '../../core/email-block-stat';
 import { core, readJson, type ReadEnv } from '../shared';
 
 type Ctx = Context<ReadEnv>;
@@ -226,8 +227,12 @@ function validate(
       if (raw.length > cap) throw new AppError(Code.VALIDATION_ERROR, t('admin.fieldTooLong', { k, cap }));
       out[k] = raw;
     } else if (k === 'email_block_domains') {
-      /* 一次性邮箱自定义黑名单：按行/逗号/空格切分、小写去重、只留域名形态，存回「一行一个」 */
-      out[k] = parseDomains(String(v ?? '')).join('\n');
+      /* 一次性邮箱自定义黑名单：按行/逗号/空格切分、小写去重、只留域名形态，存回「一行一个」。
+         支持整份公开黑名单直接粘进来，超上限明确报错而不是静默截断（截断会让站长以为全生效）。 */
+      const list = parseDomains(String(v ?? ''));
+      if (list.length > MAX_BLOCK_DOMAINS)
+        throw new AppError(Code.VALIDATION_ERROR, t('admin.emailBlockTooMany', { cap: MAX_BLOCK_DOMAINS }));
+      out[k] = list.join('\n');
     } else if (BOOL_KEYS.has(k)) {
       out[k] = asBool01(v);
     } else {
@@ -418,6 +423,25 @@ export function adminRoutes(): Hono<ReadEnv> {
   app.get('/api/admin/setting', async (c) => {
     const { db } = core(c);
     return ok(c, 'ok', { data: await readSettingRaw(db) });
+  });
+
+  /**
+   * GET /api/admin/setting/email-block —— 一次性邮箱拦截看板。
+   * 给「今天拦了什么、用什么规则拦的、自定义清单攒了多少条」三个数，
+   * 站长据此把新冒出来的临时邮箱站补进黑名单（关键词命中的尤其值得补）。
+   */
+  app.get('/api/admin/setting/email-block', async (c) => {
+    const { db } = core(c);
+    const stat = await loadEmailBlockStat(db, Math.floor(Date.now() / 1000));
+    const cur = await readSettingRaw(db);
+    return ok(c, 'ok', {
+      data: {
+        ...stat,
+        builtin: DISPOSABLE_EMAIL_DOMAINS.length,
+        custom: parseDomains(String(cur.email_block_domains ?? '')).length,
+        cap: MAX_BLOCK_DOMAINS,
+      },
+    });
   });
 
   app.put('/api/admin/setting', async (c) => {

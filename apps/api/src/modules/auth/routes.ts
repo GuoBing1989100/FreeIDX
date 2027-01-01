@@ -26,7 +26,8 @@ import { mailUiOf, renderMail } from '../../core/mail-tpl';
 import { mailTplOf } from '../../core/loaders';
 import { verifyTurnstile } from '../../core/turnstile';
 import { canonicalBase } from '../../core/site';
-import { isDisposableEmail } from '../../core/disposable-email';
+import { disposableHit } from '../../core/disposable-email';
+import { recordEmailBlock } from '../../core/email-block-stat';
 import { consumeCode, findUsableCode, normInviteCode } from '../invite/core';
 import { USER_SESSION_COLS } from '../../core/db/columns';
 import type { D1b, Stmt } from '../../core/db';
@@ -201,6 +202,13 @@ export function authRoutes(): Hono<ReadEnv> {
     if (!email) throw new AppError(Code.FORM_INVALID_EMAIL, t('auth.emailRequired'));
     const ferr = isEmail(email, t);
     if (ferr) throw new AppError(Code.FORM_INVALID_EMAIL, ferr);
+    /* 一次性邮箱在发码前就拦（与注册同一套判定）：注册环节才拦的话，临时邮箱仍会把
+     * 一封验证码烧掉本站发信额度 —— 批量索码正是这么把域名信誉打下去的。 */
+    const blocked = disposableHit(email, setting.emailBlockDomains);
+    if (blocked) {
+      await recordEmailBlock(db, blocked, now());
+      throw new AppError(Code.FORM_INVALID_EMAIL, t('auth.emailDisposable'));
+    }
 
     /**
      * 只允许注册场景（6 位数字码）。找回密码**不走本接口**，它发放的是一次性 token 链接
@@ -296,7 +304,9 @@ export function authRoutes(): Hono<ReadEnv> {
     if (!b.password) throw new AppError(Code.FORM_PASSWORD_MISMATCH, t('auth.passwordRequired'));
 
     // 一次性邮箱：能收验证码但记不住，是批量注册最常用的入口，与邮箱验证叠加拦
-    if (isDisposableEmail(email, setting.emailBlockDomains)) {
+    const blocked = disposableHit(email, setting.emailBlockDomains);
+    if (blocked) {
+      await recordEmailBlock(db, blocked, now()); // 记一笔，后台能看到哪些临时站在冲注册
       throw new AppError(Code.FORM_INVALID_EMAIL, t('auth.emailDisposable'));
     }
 

@@ -11,9 +11,9 @@
 --   pnpm --filter @freeidx/api db:apply && pnpm --filter @freeidx/api db:schema:dump
 -- 并把 migrations/ 与 schema.sql 一起提交。
 --
--- 对象统计：47 表 / 83 索引
+-- 对象统计：48 表 / 99 索引
 
--- ===== 表（47）=====
+-- ===== 表（48）=====
 CREATE TABLE bbs_ad_slot (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   position TEXT NOT NULL DEFAULT '',
@@ -109,6 +109,14 @@ CREATE TABLE bbs_checkin (
   vip_days INTEGER NOT NULL DEFAULT 0,
   create_date INTEGER NOT NULL,
   PRIMARY KEY (uid, day)
+);
+
+CREATE TABLE bbs_email_block (
+  ymd TEXT NOT NULL DEFAULT '',
+  domain TEXT NOT NULL DEFAULT '',
+  reason TEXT NOT NULL DEFAULT '',
+  hits INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (ymd, domain, reason)
 );
 
 CREATE TABLE bbs_email_code (
@@ -617,7 +625,7 @@ CREATE TABLE bbs_vip_plan (
   gold_price INTEGER NOT NULL DEFAULT 0
 );
 
--- ===== 索引（83）=====
+-- ===== 索引（99）=====
 CREATE INDEX bbs_ad_slot_position ON bbs_ad_slot (position, enabled, sort);
 
 CREATE INDEX bbs_announcement_isshow ON bbs_announcement (isshow, aid);
@@ -653,6 +661,8 @@ CREATE INDEX bbs_forum_parent ON bbs_forum (parent_fid);
 CREATE INDEX bbs_forum_rank ON bbs_forum (rank);
 
 CREATE INDEX bbs_like_tid ON bbs_like (tid);
+
+CREATE INDEX idx_email_block_ymd ON bbs_email_block (ymd);
 
 CREATE INDEX idx_invite_code_used ON bbs_invite_code (used_by);
 
