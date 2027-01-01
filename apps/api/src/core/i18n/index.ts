@@ -159,6 +159,10 @@ export const API_MESSAGES: Record<string, MsgDict> = {
   'thread.rejectedDenied': M('本帖未审核通过，您无权查看！', '本帖未審核通過，您無權查看！'),
   'thread.pendingDenied': M('本帖正在审核中，您无权查看！', '本帖正在審核中，您無權查看！'),
   'thread.vipRequired': M('本帖为 VIP 专属内容，开通 VIP 后可查看', '本帖為 VIP 專屬內容，開通 VIP 後可查看'),
+  /* 游客内容闸（2027-01）：标题可在列表看到，正文/版块/搜索需登录 */
+  'guest.threadLoginRequired': M('登录后才能查看帖子内容', '登入後才能查看帖子內容'),
+  'guest.forumLoginRequired': M('登录后才能进入版块', '登入後才能進入版塊'),
+  'guest.searchLoginRequired': M('登录后才能搜索站内内容', '登入後才能搜尋站內內容'),
   'thread.liked': M('已点赞', '已按讚'),
   'thread.likeCancelled': M('已取消点赞', '已取消按讚'),
   'write.subjectRequired': M('请输入标题', '請輸入標題'),

@@ -192,7 +192,8 @@ describe('边缘缓存：游客只读接口', () => {
     expect(new Headers(stored.headers).get('cache-control')).toBe('public, max-age=300');
     expect(stored.headers.some(([k]) => k.toLowerCase() === 'x-edge-cache')).toBe(false);
 
-    const fresh = await hit('/api/threads?fid=1', {}, envFor());
+    /* 版块页（?fid>0）已对游客关闭，换一个仍对游客开放的查询串：验证「不同 URL 各自成条目且不下发 max-age」 */
+    const fresh = await hit('/api/threads?orderby=tid', {}, envFor());
     expect(fresh.res.headers.get('cache-control')).toBeNull();
 
     // HIT 同样不得带 max-age：HTTP 缓存键不含 Cookie，游客在副本有效期内登录后重新拉

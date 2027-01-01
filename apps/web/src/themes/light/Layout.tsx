@@ -33,6 +33,7 @@ import { useApplyTheme, useLight, useThemeMode } from '../../store/theme';
 import { ThemeSlot } from '../../lib/theme/slots';
 import { SiteLogo } from '../../components/SiteLogo';
 import { PawBackground } from '../../components/PawBackground';
+import { useGuestLinkGuard } from '../../lib/guest-guard';
 
 /**
  * 顶栏固定入口的图标配色：图标常驻彩色（不随激活/悬停变灰），与灰色文字形成层次。
@@ -461,6 +462,8 @@ export function Layout({ children }: { children?: ReactNode }) {
   const [autoTries, setAutoTries] = useState(0);
   const [retrying, setRetrying] = useState(false);
   const openAuth = useAuthModal((s) => s.openAuth);
+  /* 游客内容闸：点了 /thread/ 或 /forum/ 的链接一律拦成登录弹窗（见 lib/guest-guard.ts） */
+  useGuestLinkGuard();
 
   useEffect(() => {
     void load();

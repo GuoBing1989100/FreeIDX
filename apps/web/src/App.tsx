@@ -10,6 +10,7 @@ import { getBrandSnapshot, useAuth } from './store/auth';
 import { detectDevice } from './lib/device';
 import { Icon } from './components/icons';
 import { PageLoading } from './components/PageLoading';
+import { GuestLock } from './components/GuestLock';
 import { ThemeLayout } from './lib/theme/layout';
 import { ThemeRoute } from './lib/theme/route';
 import { lazyPage } from './lib/lazy-page';
@@ -60,6 +61,21 @@ const PayIncomePage = lazyPage(() => import('./admin/pages/PayIncomePage'), 'Pay
 const NoticeAdminPage = lazyPage(() => import('./admin/pages/NoticeAdminPage'), 'NoticeAdminPage');
 const CheckPage = lazyPage(() => import('./admin/pages/CheckPage'), 'CheckPage');
 const AdminVPage = lazyPage(() => import('./admin/pages/AdminVPage'), 'AdminVPage');
+
+/**
+ * 游客内容闸（2027-01）：帖子详情、版块页、搜索页只对登录用户开放，
+ * 游客只能在列表里看到标题。列表点击由 lib/guest-guard.ts 拦成登录弹窗，
+ * 这里管直链进入（地址栏、分享链接、书签）：不渲染页面，改用整页登录引导，
+ * 也顺带避免游客触发详情接口换回一个 -1 错误页。
+ * bootstrap 未回来时先显示 loading，否则已登录用户刷新会闪一下登录卡。
+ */
+function GuestGate({ children, variant }: { children: ReactNode; variant: 'thread' | 'forum' | 'search' }) {
+  const loaded = useAuth((s) => s.loaded);
+  const me = useAuth((s) => s.me);
+  if (!loaded) return <PageLoading />;
+  if (!me) return <GuestLock variant={variant} />;
+  return <>{children}</>;
+}
 
 function ComingSoon({ label }: { label: string }) {
   const t = useT();
@@ -193,9 +209,9 @@ export function App() {
             {/* 前台每个路由交给主题的整页实现（基底主题 light 提供全部页面，见 themes/light/index.tsx） */}
             <Route path="/" element={<ThemeRoute name="home" />} />
             <Route path="/page/:n" element={<ThemeRoute name="home" />} />
-            <Route path="/forum/:fid" element={<ThemeRoute name="forum" />} />
-            <Route path="/thread/:tid" element={<ThemeRoute name="thread" />} />
-            <Route path="/thread/:tid/p/:page" element={<ThemeRoute name="thread" />} />
+            <Route path="/forum/:fid" element={<GuestGate variant="forum"><ThemeRoute name="forum" /></GuestGate>} />
+            <Route path="/thread/:tid" element={<GuestGate variant="thread"><ThemeRoute name="thread" /></GuestGate>} />
+            <Route path="/thread/:tid/p/:page" element={<GuestGate variant="thread"><ThemeRoute name="thread" /></GuestGate>} />
             {/* 购买记录（thread-sPay） */}
             <Route path="/thread/:tid/paylist" element={<ThemeRoute name="paylist" />} />
             <Route path="/thread/:tid/paylist/p/:page" element={<ThemeRoute name="paylist" />} />
@@ -207,7 +223,7 @@ export function App() {
             <Route path="/me" element={<ThemeRoute name="me" />} />
             <Route path="/new" element={<ThemeRoute name="compose" />} />
             <Route path="/forum/:fid/new" element={<ThemeRoute name="compose" />} />
-            <Route path="/search" element={<ThemeRoute name="search" />} />
+            <Route path="/search" element={<GuestGate variant="search"><ThemeRoute name="search" /></GuestGate>} />
             {/* 发现页（聚合页）+ 抽奖独立专页（v19）+ 排行榜页 */}
             <Route path="/discovery" element={<ThemeRoute name="discovery" />} />
             <Route path="/lottery" element={<ThemeRoute name="lottery" />} />

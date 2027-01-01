@@ -79,6 +79,26 @@ function envFor(rules: SqlRule[]) {
   return { env: { DB: db, CACHE: fakeKv(), FILES: {}, SITE_URL: 'http://localhost' }, calls };
 }
 
+/**
+ * 登录态规则（默认 uid 2 / gid 0 普通会员）。
+ * 游客内容闸（2027-01）上线后，主题详情 / 版块页 / 搜索 对游客一律 NOT_LOGIN：
+ * 这些用例原本以游客身份调用详情，现在必须带上会话行，否则测的是闸门而不是业务逻辑。
+ * 规则须排在 baseRules 之前（fakeD1Sql 按顺序命中）。
+ */
+function memberSession(uid = 2, gid = 0): SqlRule[] {
+  const nowSec = Math.floor(Date.now() / 1000);
+  return [
+    { test: /FROM bbs_session WHERE sid/, first: { uid, last_date: nowSec } },
+    {
+      test: /token_version FROM bbs_user WHERE uid = \?/,
+      first: { uid, gid, username: uid === 2 ? 'user2' : `u${uid}`, avatar: 9, ok: 1, token_version: 0, ban_scope: 0, ban_until: 0, ban_reason: '' },
+    },
+  ];
+}
+
+/** 登录态 Cookie（与 memberSession 配对使用） */
+const MEMBER_COOKIE = { headers: { cookie: 'sid=sessA' } };
+
 async function json(res: Response) {
   return (await res.json()) as { code: number; message: string } & Record<string, unknown>;
 }
@@ -138,8 +158,9 @@ describe('只读接口集成（T1-4 DoD）', () => {
   });
 
   it('置顶合并：版块页并入全站置顶（top=3，任意版块都出现）', async () => {
-    const { env, calls } = envFor(baseRules());
-    expect((await json(await app.request('/api/forums/1/threads', {}, env as never))).code).toBe(Code.OK);
+    /* 游客已不能进版块页（内容闸），这里用普通会员登录态跑业务逻辑 */
+    const { env, calls } = envFor([...memberSession(), ...baseRules()]);
+    expect((await json(await app.request('/api/forums/1/threads', MEMBER_COOKIE, env as never))).code).toBe(Code.OK);
     const top = calls.find((c) => /bbs_thread_top/.test(c.sql))!;
     // 只按本版块 fid 过滤会让「全站置顶」退化成「本版置顶」；必须放行任意版块的 top=3
     expect(top.sql).toMatch(/\(tt\.fid = \? OR tt\.top = 3\)/);
@@ -193,8 +214,8 @@ describe('只读接口集成（T1-4 DoD）', () => {
     });
 
     it('版块页默认列表同样按 lastpid、精华不分组', async () => {
-      const { env, calls } = envFor(baseRules());
-      await app.request('/api/forums/1/threads', {}, env as never);
+      const { env, calls } = envFor([...memberSession(), ...baseRules()]);
+      await app.request('/api/forums/1/threads', MEMBER_COOKIE, env as never);
       const q = calls.find((c) => /FROM bbs_thread WHERE fid IN/.test(c.sql))!;
       expect(q.sql).toMatch(/ORDER BY lastpid DESC/);
       expect(q.sql).not.toContain('(digest > 0) DESC');
@@ -255,9 +276,9 @@ describe('只读接口集成（T1-4 DoD）', () => {
       test: /FROM bbs_thread_reward/,
       rows: [{ reward_id: 1, tid: 2, uid: 1, gold: 50, note: '优质资源', create_date: 1700000000, username: 'admin', avatar: 1, avatar_auto: 0 }],
     });
-    const { env, calls } = envFor(rules);
+    const { env, calls } = envFor([...memberSession(), ...rules]);
     const waited: Promise<unknown>[] = [];
-    const res = await app.request('/api/threads/2', {}, env as never, {
+    const res = await app.request('/api/threads/2', MEMBER_COOKIE, env as never, {
       waitUntil: (p: Promise<unknown>) => waited.push(p),
     } as never);
     const body = await json(res);
@@ -291,14 +312,15 @@ describe('只读接口集成（T1-4 DoD）', () => {
     //      + 1（0043 金币奖励公开记录 SELECT bbs_thread_reward）
     //      + 3（v20 打赏配置 tip_config 冷读：L2 SELECT bbs_cache + bbs_kv 回源 + L2 回填 REPLACE；L0 命中时为 0）
     //      + 1（v21 悬赏托管行 SELECT bbs_thread_bounty：tid 主键点查；无悬赏 row=null 即返回，不触发配置/答主名查询）
+    //      + 4（本用例改用登录态：session 行 / 用户 token_version / 收藏态 / 已赞集合）
     // 换来的收益：forumlist 失效不再消耗 KV 写额度（免费层 1,000/天 → 每次发帖 1 次即打满）
-    expect(calls.length).toBeLessThanOrEqual(25);
+    expect(calls.length).toBeLessThanOrEqual(29);
     await Promise.all(waited); // waitUntil 旁路落库
     expect(calls.some((c) => /UPDATE bbs_thread SET views/.test(c.sql))).toBe(true);
   });
 
   it('GET /api/threads/2：读路径按批发出（主题+计数 / 楼层 / 聚合），不再是 8 轮串行', async () => {
-    const { db } = fakeD1Sql(baseRules());
+    const { db } = fakeD1Sql([...memberSession(), ...baseRules()]);
     let batches = 0;
     const wrapped = {
       ...db,
@@ -308,7 +330,7 @@ describe('只读接口集成（T1-4 DoD）', () => {
       },
     };
     const env = { DB: wrapped, CACHE: fakeKv(), FILES: {}, SITE_URL: 'http://localhost' };
-    const res = await app.request('/api/threads/2', {}, env as never, {
+    const res = await app.request('/api/threads/2', MEMBER_COOKIE, env as never, {
       waitUntil: () => {},
     } as never);
     expect((await json(res)).code).toBe(Code.OK);
@@ -322,6 +344,7 @@ describe('只读接口集成（T1-4 DoD）', () => {
     /* #155 第1期：公共缓存副本只走最严游客口径，付费段判定与购买记录归 /me、/content；
        详情不再补查首帖正文，也不查当前用户购买记录，避免个人态进共享缓存。 */
     const { env, calls } = envFor([
+      ...memberSession(),
       { test: /FROM bbs_thread WHERE tid = \?/, first: { ...DETAIL, content_buy: 100, content_buy_type: 1 } },
       {
         test: /FROM bbs_post WHERE tid = \?/,
@@ -334,7 +357,7 @@ describe('只读接口集成（T1-4 DoD）', () => {
       },
       ...baseRules(),
     ]);
-    const res = await app.request('/api/threads/2?page=2', {}, env as never, { waitUntil: () => {} } as never);
+    const res = await app.request('/api/threads/2?page=2', MEMBER_COOKIE, env as never, { waitUntil: () => {} } as never);
     const body = await json(res);
     expect(body.code).toBe(Code.OK);
     expect((body.data as { purchased: boolean }).purchased).toBe(false);
@@ -349,10 +372,11 @@ describe('只读接口集成（T1-4 DoD）', () => {
        只数首帖会认为本页免费（purchased=true，不画支付入口），而附件闸门按 content_buy 照样拒绝——
        这正是与 2026-11 死锁同源的第二种形态，用第 1 页（首帖在 posts 里）把它锁住。 */
     const { env } = envFor([
+      ...memberSession(),
       { test: /FROM bbs_thread WHERE tid = \?/, first: { ...DETAIL, content_buy: 100, content_buy_type: 1, files: 1, images: 0 } },
       ...baseRules(),
     ]);
-    const res = await app.request('/api/threads/2', {}, env as never, { waitUntil: () => {} } as never);
+    const res = await app.request('/api/threads/2', MEMBER_COOKIE, env as never, { waitUntil: () => {} } as never);
     const body = await json(res);
     expect(body.code).toBe(Code.OK);
     // 首帖正文没有 [ttPay]、本页也查不到首帖附件，但主题级计数说明有附件 → 必须购买
@@ -363,6 +387,7 @@ describe('只读接口集成（T1-4 DoD）', () => {
     /* 只卖附件、正文写代码的帖子：content_buy>0 且附件下载端点同样按它拦截，
        若 purchased 仍报 true，页面既无支付按钮、附件又被拒 —— 买家永久卡死。 */
     const { env, calls } = envFor([
+      ...memberSession(),
       { test: /message_fmt FROM bbs_post/, rows: [{ message_fmt: '<p>"hnws"=>"STHaiNan"</p>' }] },
       {
         test: /FROM bbs_thread WHERE tid = \?/,
@@ -379,7 +404,7 @@ describe('只读接口集成（T1-4 DoD）', () => {
       },
       ...baseRules(),
     ]);
-    const res = await app.request('/api/threads/2?page=2', {}, env as never, { waitUntil: () => {} } as never);
+    const res = await app.request('/api/threads/2?page=2', MEMBER_COOKIE, env as never, { waitUntil: () => {} } as never);
     const body = await json(res);
     expect(body.code).toBe(Code.OK);
     expect((body.data as { purchased: boolean }).purchased).toBe(false);
@@ -453,8 +478,12 @@ describe('只读接口集成（T1-4 DoD）', () => {
     expect(list[0]!.messageFmt).toContain('SECRET-PAID-BODY');
   });
 
-  it('GET /api/threads/2/hot-posts：未购游客 includeFirst=1 也不得读到付费段正文', async () => {
+  it('GET /api/threads/2/hot-posts：未购买的会员 includeFirst=1 也不得读到付费段正文', async () => {
     const rules: SqlRule[] = [
+      ...memberSession(),
+      /* 登录态访问者位：收藏 / 已赞集合（游客不查，baseRules 未覆盖） */
+      { test: /FROM bbs_favorite WHERE uid = \? AND tid = \?/, first: null },
+      { test: /SELECT pid FROM bbs_post_like WHERE uid = \?/, rows: [] },
       { test: /SELECT fid,ok,uid,content_buy FROM bbs_thread WHERE tid = \?/, first: { fid: 1, ok: 1, uid: 1, content_buy: 10 } },
       {
         test: /FROM bbs_post p JOIN bbs_post_like/,
@@ -464,7 +493,7 @@ describe('只读接口集成（T1-4 DoD）', () => {
       ...baseRules(),
     ];
     const { env } = envFor(rules);
-    const res = await app.request('/api/threads/2/hot-posts?includeFirst=1&threshold=1', {}, env as never);
+    const res = await app.request('/api/threads/2/hot-posts?includeFirst=1&threshold=1', MEMBER_COOKIE, env as never);
     const body = await json(res);
     expect(body.code).toBe(Code.OK);
     const list = (body.data as { list: { messageFmt: string }[] }).list;
@@ -477,12 +506,12 @@ describe('只读接口集成（T1-4 DoD）', () => {
     const rules = baseRules();
     const rule = rules.find((x) => /bbs_thread WHERE tid/.test(x.test.source));
     if (rule) rule.first = null;
-    const { env } = envFor(rules);
-    const res = await app.request('/api/threads/9', {}, env as never);
+    const { env } = envFor([...memberSession(), ...rules]);
+    const res = await app.request('/api/threads/9', MEMBER_COOKIE, env as never);
     expect((await json(res)).code).toBe(Code.NOT_FOUND);
   });
 
-  it('accesson 私密版块：游客首页过滤 + 版块页 403 语义', async () => {
+  it('accesson 私密版块：游客首页过滤 + 版块页语义（游客 NOT_LOGIN / 会员 NO_PERMISSION）', async () => {
     const rules = baseRules({
       forum: [{ ...FORUM_OPEN, accesson: 1 }],
       access: [{ fid: 1, gid: 1, allowread: 1, allowthread: 1, allowpost: 1, allowattach: 1, allowdown: 1 }],
@@ -490,8 +519,13 @@ describe('只读接口集成（T1-4 DoD）', () => {
     const { env } = envFor(rules);
     const list = await json(await app.request('/api/threads', {}, env as never));
     expect((list.data as { list: unknown[] }).list).toHaveLength(0);
-    const page = await json(await app.request('/api/forums/1/threads', {}, env as never));
-    expect(page.code).toBe(Code.NO_PERMISSION);
+    /* 游客一律先被内容闸拦（连版块都进不去），比「无权限」更早生效 */
+    const guest = await json(await app.request('/api/forums/1/threads', {}, env as never));
+    expect(guest.code).toBe(Code.NOT_LOGIN);
+    /* 登录但不在私密版块白名单：仍是组权限拒绝 */
+    const { env: env2 } = envFor([...memberSession(), ...rules]);
+    const member = await json(await app.request('/api/forums/1/threads', MEMBER_COOKIE, env2 as never));
+    expect(member.code).toBe(Code.NO_PERMISSION);
   });
 
   it('GET /api/bootstrap：版块树 + 游客 me=null', async () => {
@@ -749,9 +783,9 @@ describe('只读接口集成（T1-4 DoD）', () => {
   });
 
   describe('GET /api/threads/:tid/content（#155 正文二次拉取）', () => {
-    it('游客访问免费帖：返回本页完整正文，未脱敏', async () => {
-      const { env } = envFor(baseRules());
-      const body = await json(await app.request('/api/threads/2/content', {}, env as never));
+    it('会员访问免费帖：返回本页完整正文，未脱敏', async () => {
+      const { env } = envFor([...memberSession(), ...baseRules()]);
+      const body = await json(await app.request('/api/threads/2/content', MEMBER_COOKIE, env as never));
       expect(body.code).toBe(Code.OK);
       const data = body.data as ThreadContentData;
       expect(data.list).toHaveLength(2);

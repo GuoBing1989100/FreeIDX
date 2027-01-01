@@ -162,6 +162,31 @@ async function fetchUserExtrasMap(db: D1b, uids: number[]): Promise<Map<number, 
   );
 }
 
+/**
+ * 游客内容闸（2027-01 站长要求）：
+ * 游客在列表页仍能看到主题标题（利于导流），但不得进入主题详情 / 正文 / 楼层回复 /
+ * 热门回复 / 搜索 / 版块页 —— 因为部分帖子无需回复即可见正文，标题可以外泄，正文不行。
+ * 想恢复「游客可读全文」只改这一个常量即可（刻意不做后台开关：这是内容策略，不是运营参数）。
+ */
+const GUEST_CONTENT_LOCKED = true;
+
+/** 游客命中内容闸统一抛 NOT_LOGIN（-1 是既有约定码，前端据此弹登录框而不是报错页） */
+function lockGuest(
+  viewer: { uid: number },
+  t: (k: 'guest.threadLoginRequired' | 'guest.forumLoginRequired' | 'guest.searchLoginRequired') => string,
+  key: 'thread' | 'forum' | 'search',
+): void {
+  if (!GUEST_CONTENT_LOCKED || Number(viewer.uid) > 0) return;
+  throw new AppError(
+    Code.NOT_LOGIN,
+    key === 'forum'
+      ? t('guest.forumLoginRequired')
+      : key === 'search'
+        ? t('guest.searchLoginRequired')
+        : t('guest.threadLoginRequired'),
+  );
+}
+
 /** 仅激活者随行下发字段（uv 认证头衔 / avatar_auto 预设头像 / badge 最高徽章 / gid 仅 VIP 下发），未激活不占带宽 */
 function attachAuthorExtras<T extends ThreadListItem>(item: T, extra?: Partial<AuthorExtras>): T {
   if (!extra) return item;
@@ -350,6 +375,8 @@ async function threadListHandler(c: Context<ReadEnv>, fid: number) {
       loadSetting(cache, db),
     ]);
     const ctx = makeAccessCtx(viewer, forumlist, grouplist);
+    /* 游客内容闸：版块页整页需登录（首页/发现页的标题列表仍对游客开放） */
+    if (fid > 0) lockGuest(viewer, t, 'forum');
     // 审核可见性需要在 SQL 之前确定（ok 条件下推，避免分页空洞）
     const seeCheck = hasSeeCheck(grouplist[viewer.gid]);
     const col =
@@ -389,10 +416,17 @@ async function threadListHandler(c: Context<ReadEnv>, fid: number) {
       canSeeUnapproved(Number(t.ok), { seeCheck, isAuthor: Number(t.uid) === viewer.uid });
     /* 首页放行上锁版块 VIP 帖标题；版块页仍严格按版块可读性过滤 */
     const accessFilter = fid === 0 ? threadListVipVisibleFilter : threadListAccessFilter;
+    /* 游客只下发标题与元信息：摘要（首帖纯文本）与图片组属于正文的一部分，一律不下发 ——
+       否则「不能点进帖子」形同虚设，列表里躺着 300 字首帖正文。 */
+    const titleOnly = GUEST_CONTENT_LOCKED && Number(viewer.uid) <= 0;
     const list = accessFilter(ctx, merged)
       .filter(canSee)
       .map((t) => {
         const item = attachAuthorExtras(toThreadItem(t), extras.get(Number(t.uid)));
+        if (titleOnly) {
+          delete item.summary;
+          delete item.imageUrls;
+        }
         const bounty = bountyMap.get(Number(t.tid));
         return bounty ? { ...item, bounty } : item;
       });
@@ -495,6 +529,7 @@ export function threadRoutes(): Hono<ReadEnv> {
    * 限当前用户组可读版块、浅分页；关键词高亮由前台按 keyword 包裹（后端不注入 HTML）。
    */
   app.get('/api/search', async (c) => {
+    const t = c.get('t');
     const { db, cache } = core(c);
     const q = (c.req.query('q') ?? '').trim().slice(0, 64);
     const rangeRaw = c.req.query('range');
@@ -509,6 +544,8 @@ export function threadRoutes(): Hono<ReadEnv> {
       loadSetting(cache, db),
     ]);
     const ctx = makeAccessCtx(viewer, forumlist, grouplist);
+    /* 游客内容闸：搜索命中带正文摘要（120 字），等于绕过详情页读正文 */
+    lockGuest(viewer, t, 'search');
     const readable = readableFids(ctx, forumlist);
     /* 内容语言筛选：与列表同一口径（站点未开启时忽略参数；all/非法值 = 不过滤） */
     const lang = Number(setting.contentLang) > 0 ? normalizeContentLang(c.req.query('lang')) || undefined : undefined;
@@ -649,6 +686,8 @@ export function threadRoutes(): Hono<ReadEnv> {
       loadSetting(cache, db),
     ]);
     const ctx = makeAccessCtx(viewer, forumlist, grouplist);
+    /* 游客内容闸：主题详情（含楼层与首帖正文）必须登录后才可读 */
+    lockGuest(viewer, t, 'thread');
 
     /**
      * 读路径批量化（§6.4「聚合接口一律 DB.batch」）：原实现是 8 轮**串行** D1 往返
@@ -1035,6 +1074,8 @@ export function threadRoutes(): Hono<ReadEnv> {
       loadViewer(cache, db, c),
     ]);
     const ctx = makeAccessCtx(viewer, forumlist, grouplist);
+    /* 游客内容闸：楼层内联回复列表是正文的一部分 */
+    lockGuest(viewer, t, 'thread');
     const head = await db
       .prepare<{ pid: number; uid: number; create_date: number; message_fmt: string; fid: number; pok: number; tok: number; tuid: number }>(
         `SELECT p.pid,p.uid,p.create_date,p.message_fmt,p.ok AS pok,t.fid AS fid,t.ok AS tok,t.uid AS tuid FROM ${P} p INNER JOIN ${T} t ON t.tid = p.tid WHERE p.pid = ?`,
@@ -1288,6 +1329,8 @@ export function threadRoutes(): Hono<ReadEnv> {
       loadViewer(cache, db, c),
     ]);
     const ctx = makeAccessCtx(viewer, forumlist, grouplist);
+    /* 游客内容闸：正文单独成接口，只拦详情等于没拦 */
+    lockGuest(viewer, t, 'thread');
     const thread = await db
       .prepare<ThreadDetailRow>(`SELECT ${THREAD_DETAIL_COLS} FROM ${T} WHERE tid = ?`)
       .bind(tid)
@@ -1642,6 +1685,8 @@ export function threadRoutes(): Hono<ReadEnv> {
       loadViewer(cache, db, c),
     ]);
     const ctx = makeAccessCtx(viewer, forumlist, grouplist);
+    /* 游客内容闸：热门回复是正文的一部分 */
+    lockGuest(viewer, t, 'thread');
     const th = await db
       .prepare<{ fid: number; ok: number; uid: number; content_buy: number }>('SELECT fid,ok,uid,content_buy FROM bbs_thread WHERE tid = ?')
       .bind(tid)
@@ -1828,6 +1873,8 @@ export function threadRoutes(): Hono<ReadEnv> {
         .all();
       for (const u of us.results) users.set(Number(u.uid), { username: u.username, avatar: Number(u.avatar) });
     }
+    /* 游客内容闸：最新回复的 25 字摘要同样是正文，游客只保留作者与时间 */
+    const titleOnly = GUEST_CONTENT_LOCKED && Number(viewer.uid) <= 0;
     const list = rows.map((x) => {
       // 去标签 + 压缩空白 + 25 字截断
       const text = String(x.message_fmt ?? '')
@@ -1842,7 +1889,7 @@ export function threadRoutes(): Hono<ReadEnv> {
         uid: Number(x.uid),
         username: users.get(Number(x.uid))?.username ?? '',
         avatar: users.get(Number(x.uid))?.avatar ?? 0,
-        text: chars.length > 25 ? `${chars.slice(0, 25).join('')}…` : text,
+        text: titleOnly ? '' : chars.length > 25 ? `${chars.slice(0, 25).join('')}…` : text,
         createDate: Number(x.create_date),
       };
     });
