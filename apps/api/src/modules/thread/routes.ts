@@ -629,6 +629,9 @@ export function threadRoutes(): Hono<ReadEnv> {
     const extras = await fetchUserExtrasMap(db, r.results.map((t) => Number(t.uid)));
     // 悬赏摘要按页批量一次补查（v22 搜索结果列表印章）
     const bountyMap = await fetchThreadBountyMap(db, r.results.map((t) => Number(t.tid)));
+    /* VIP 专属帖对无权者：只按标题命中，既不给正文摘要，也不让正文里的词成为「这帖存在」的证据 */
+    const vipLocked = (t: ThreadRow): boolean =>
+      isVipThread(t) && !vipThreadAccess(t as unknown as { uid: number }, viewer);
     return ok(c, 'ok', {
       data: {
         keyword: q,
@@ -648,6 +651,8 @@ export function threadRoutes(): Hono<ReadEnv> {
               .map((x) => x.toLowerCase());
             if (!terms.length) return true;
             const subject = String(t.subject ?? '').toLowerCase();
+            // VIP 专属帖对无权者：只有标题命中才算合法结果（正文摘要与「正文里出现过这个词」都不给）
+            if (vipLocked(t)) return terms.every((term) => subject.includes(term));
             if (terms.every((term) => subject.includes(term))) return true;
             const clean = redactHideBlocks(
               redactPaidBlocks(String((t as ThreadRow & { snippet_raw?: string | null }).snippet_raw ?? '')),
@@ -658,8 +663,10 @@ export function threadRoutes(): Hono<ReadEnv> {
             const item = attachAuthorExtras(toThreadItem(t), extras.get(Number(t.uid)));
             const bounty = bountyMap.get(Number(t.tid));
             const withBounty = bounty ? { ...item, bounty } : item;
-            // 摘要可能命中付费段：搜索场景一律剥离段内正文（爬虫/游客均可读）
-            const snippet = searchSnippet(redactHideBlocks(redactPaidBlocks((t as ThreadRow & { snippet_raw?: string | null }).snippet_raw ?? '')));
+            // 摘要可能命中付费段：搜索场景一律剥离段内正文（爬虫/游客均可读）；VIP 帖对无权者连摘要都不给
+            const snippet = vipLocked(t)
+              ? ''
+              : searchSnippet(redactHideBlocks(redactPaidBlocks((t as ThreadRow & { snippet_raw?: string | null }).snippet_raw ?? '')));
             return snippet ? { ...withBounty, snippet } : withBounty;
           }),
         users: [] as SearchUserHit[],

@@ -138,3 +138,38 @@ describe('游客内容闸（游客只看得到标题）', () => {
     expect(body.code).toBe(Code.OK);
   });
 });
+
+/**
+ * 搜索不得成为 VIP 专属帖的正文旁路：
+ * 搜索命中正文摘要（range=all）曾不区分 vip_only —— 非 VIP 登录用户能把 VIP 帖正文当摘要读走，
+ * 还能用「这个词命中了吗」反推正文内容。口径统一为：无权者只按标题命中，且永不下发摘要。
+ */
+describe('搜索对 VIP 专属帖的口径', () => {
+  const VIP_THREAD = { ...T2, tid: 176, subject: '奥点云 100 台', vip_only: 1, snippet_raw: '秘密正文片段XYZ 直链在这里' };
+  const searchRules = (): SqlRule[] => [
+    { test: /AS snippet_raw/, rows: [VIP_THREAD] },
+    { test: /SELECT COUNT\(\*\) AS c FROM bbs_thread/, first: { c: 1 } },
+    ...member(),
+  ];
+
+  it('正文命中但标题不含 → 结果不下发（否则等于内容预言机）', async () => {
+    const { env } = envFor(searchRules());
+    const body = await json(
+      await app.request('/api/search?q=%E7%A7%98%E5%AF%86&range=all', COOKIE, env as never),
+    );
+    expect(body.code).toBe(Code.OK);
+    expect((body.data as { list: ThreadListItem[] }).list).toHaveLength(0);
+  });
+
+  it('标题命中 → 保留标题，但不带正文摘要', async () => {
+    const { env } = envFor(searchRules());
+    const body = await json(
+      await app.request('/api/search?q=%E5%A5%A5%E7%82%B9%E4%BA%91&range=all', COOKIE, env as never),
+    );
+    expect(body.code).toBe(Code.OK);
+    const list = (body.data as { list: ThreadListItem[] }).list;
+    expect(list).toHaveLength(1);
+    expect(list[0]!.subject).toBe('奥点云 100 台');
+    expect(list[0]!.snippet).toBeUndefined();
+  });
+});
