@@ -223,8 +223,15 @@ async function buildFallback(
       }>();
     if (!th) return null; // 主题不存在 → 交回核心 404
     if (Number(th.ok) !== 1) return null; // tt_check：未过审/回收站主题不预渲染（爬虫落到 404）
-    // VIP 专属帖：兜底页同样不能拼正文，否则 R2 产物缺失时这条分支又把身份墙漏了
-    if (Number(th.vip_only) > 0) return null;
+    // VIP 专属帖：正文/摘要/附件一个字段都不查、不拼（用户 2027-01 定调「VIP 什么都不给爬虫」）。
+    // 但也不做 404——404 会让这条 URL 变成死链、浪费收录与站内链接；改为 200 的「仅标题页」，
+    // 标题进 h1 与 meta，同时 noindex：标题不参与索引，纯粹让爬虫知道这条 URL 还活着。
+    if (Number(th.vip_only) > 0) {
+      const meta = newPageMeta('thread', rt, setting, { tid, seoTitle: th.subject });
+      meta.description = clipText(t('seo.vipOnlyHint'), SITE_DESC_MAX);
+      meta.noindex = true;
+      return { meta, body: `<main><article><h1>${escAttr(th.subject)}</h1><p>${escAttr(t('seo.vipOnlyHint'))}</p></article></main>` };
+    }
     const first = await db
       .prepare<{ message_fmt: string }>('SELECT message_fmt FROM bbs_post WHERE tid = ? ORDER BY pid ASC LIMIT 1')
       .bind(tid)

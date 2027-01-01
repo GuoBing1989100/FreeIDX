@@ -2448,6 +2448,7 @@ export type ApiKey =
   | 'seo.nextPage'
   | 'seo.replies'
   | 'seo.views'
+  | 'seo.vipOnlyHint'
   | 'thread.likeCancelled'
   | 'thread.liked'
   | 'thread.pendingDenied'

@@ -233,6 +233,29 @@ describe('爬虫预渲染分发（§16.1 核心管线）', () => {
     expect(await res.text()).toBe('<html>PRERENDERED</html>');
   });
 
+  it('VIP 专属帖 → 200 仅标题页 + noindex（正文/摘要/附件一个字段都不给爬虫）', async () => {
+    const fake = fakeD1Sql([
+      {
+        test: /FROM bbs_thread WHERE tid = \?/,
+        first: {
+          subject: '奥点云 100 台', username: 'admin', create_date: 1700000001, posts: 1, ok: 1,
+          vip_only: 1, content_buy: 0, files: 0, images: 0,
+        },
+      },
+      ...rules(),
+    ]);
+    const env = { DB: fake.db, CACHE: fakeKv(), FILES: {}, ASSETS: fakeAssets(), SITE_URL: 'http://localhost' };
+    const res = await app.request('/thread/181', { headers: BOT }, env as never);
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    // 只给标题：h1 + meta 标题都在，正文一个字都不出现
+    expect(html).toContain('<h1>奥点云 100 台</h1>');
+    expect(html).toContain('会员专属');
+    expect(html).not.toContain('首贴内容');
+    // 不收录：标题页只为「别把这条 URL 变成死链」，不该进索引
+    expect(html).toContain('noindex');
+  });
+
   it('停用 seo：核心保底仍有语义 HTML，但无 JSON-LD/OG 片段', async () => {
     const { env } = envFor({ seo: { installed: 1, enable: 0 } });
     const res = await app.request('/thread/2', { headers: BOT }, env as never);

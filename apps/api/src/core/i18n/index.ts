@@ -419,6 +419,7 @@ export const API_MESSAGES: Record<string, MsgDict> = {
   'seo.replies': M('回复 {n}', '回覆 {n}'),
   'seo.views': M('查看 {n}', '查看 {n}'),
   'seo.nextPage': M('下一页', '下一頁'),
+  'seo.vipOnlyHint': M('该帖为会员专属内容，登录并开通会员后可见', '該帖為會員專屬內容，登入並開通會員後可見'),
 
   /* ---------------- 后台 ---------------- */
   'admin.maintTaskInvalid': M('未知的维护任务', '未知的維護任務'),
