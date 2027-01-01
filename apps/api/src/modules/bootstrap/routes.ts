@@ -3,7 +3,7 @@
  * 合并版头渲染依赖的 forumlist/grouplist/当前用户为单请求（§7 首屏 RTT 收敛）。
  */
 import { Hono } from 'hono';
-import { effectiveBanScope, normForumNameI18n } from '@freeidx/shared';
+import { effectiveBanScope, normForumNameI18n, type SiteSetting } from '@freeidx/shared';
 import { USER_PUBLIC_COLS } from '../../core/db/columns';
 import type { D1b } from '../../core/db';
 import type { GroupForAccess } from '../../core/access';
@@ -18,6 +18,22 @@ import { loadThemeId } from '../../core/theme';
 import { ensureUserBadges, getBadgeProgress, getMedalProgress, type BadgeView, type BadgeProgress, type MedalProgress } from '../../core/badge';
 import { ok } from '../../middleware/envelope';
 import { core, avatarAutoOf, type ReadEnv } from '../shared';
+
+/**
+ * 前台可见的 setting：剥掉只给服务端用的注册风控参数（同 IP 限频、一次性邮箱黑名单原文）。
+ * 黑名单一旦下发，脚本只需换域名即可绕开「被拦名单」，等于把风控口径送给对方。
+ */
+function publicSetting(setting: SiteSetting, mailOn: boolean): Record<string, unknown> {
+  const { regIpHour, regIpDay, emailBlockDomains, ...pub } = setting as SiteSetting & {
+    regIpHour?: number;
+    regIpDay?: number;
+    emailBlockDomains?: string;
+  };
+  void regIpHour;
+  void regIpDay;
+  void emailBlockDomains;
+  return { ...pub, mailOn };
+}
 
 export function bootstrapRoutes(): Hono<ReadEnv> {
   const app = new Hono<ReadEnv>();
@@ -180,7 +196,7 @@ export function bootstrapRoutes(): Hono<ReadEnv> {
       // mailOn 现算后覆盖：setting 本身是缓存对象，不得就地改写（L0/L1 共享）
       data: {
         version: '0.1.0',
-        setting: { ...setting, mailOn },
+        setting: publicSetting(setting, mailOn),
         forumlist: nodes,
         grouplist: groups,
         me,

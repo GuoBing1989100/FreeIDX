@@ -58,7 +58,12 @@ export function adminUserRoutes(): Hono<ReadEnv> {
   app.get('/api/admin/users', async (c) => {
     const { db } = core(c);
     const keyword = String(c.req.query('keyword') ?? '').trim();
-    const type = String(c.req.query('type') ?? 'uid');
+    /**
+     * 搜索维度默认 any（智能匹配）：纯数字先按 UID 再按用户名，含 @ 按邮箱，其余按用户名/邮箱。
+     * 历史教训：默认按 uid 时，管理员输入用户名「176」会命中 uid=176 的另一个账号，
+     * 结果封错了人（2027-01-01 生产事故）。any 让「输什么都能找到对的人」成为默认行为。
+     */
+    const type = String(c.req.query('type') ?? 'any');
     const page = Math.max(1, intParam(c.req.query('page'), 1));
     const size = Math.min(100, Math.max(1, intParam(c.req.query('size'), 20)));
     const allowType: Record<string, string> = { uid: 'uid', username: 'username', email: 'email', gid: 'gid', create_ip: 'create_ip' };
@@ -67,8 +72,22 @@ export function adminUserRoutes(): Hono<ReadEnv> {
     const where: string[] = [];
     const params: (number | string)[] = [];
     if (keyword) {
-      where.push(`${col} = ?`); // 精确等值条件
-      params.push(col === 'create_ip' ? ipToLong(keyword) : col === 'uid' || col === 'gid' ? Number(keyword) : keyword);
+      if (type === 'any' || !allowType[type]) {
+        // 智能匹配：一次请求同时比 uid 与 username（纯数字）/ email 与 username（含 @）
+        if (/^\d+$/.test(keyword)) {
+          where.push('(uid = ? OR username = ?)');
+          params.push(Number(keyword), keyword);
+        } else if (keyword.includes('@')) {
+          where.push('(email = ? OR username = ?)');
+          params.push(keyword.toLowerCase(), keyword);
+        } else {
+          where.push('(username = ? OR email = ?)');
+          params.push(keyword, keyword.toLowerCase());
+        }
+      } else {
+        where.push(`${col} = ?`); // 显式选维度时仍用精确等值
+        params.push(col === 'create_ip' ? ipToLong(keyword) : col === 'uid' || col === 'gid' ? Number(keyword) : keyword);
+      }
     }
     const whereSql = where.length ? ` WHERE ${where.join(' AND ')}` : '';
 

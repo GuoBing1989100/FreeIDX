@@ -48,6 +48,11 @@ export interface SqlRule {
 const INFRA_RULES: SqlRule[] = [
   { test: /INSERT INTO bbs_runtime/, rows: [], changes: 1 },
   { test: /SELECT k,v FROM bbs_runtime/, rows: [] },
+  /**
+   * 「最近活动」节流回写：会话刷新（touchSession）与 JWT 静默续期（touchUserSeen）
+   * 都会发这条带 `login_date <` 守卫的 UPDATE，属全局心跳而非业务写，故在此兜底。
+   */
+  { test: /UPDATE bbs_user SET login_date = \? WHERE uid = \? AND login_date < \?/, rows: [], changes: 1 },
 ];
 
 /** 按 SQL 模式分发的测试替身（路由集成测试用；未匹配的 SQL 直接抛错防漂移） */

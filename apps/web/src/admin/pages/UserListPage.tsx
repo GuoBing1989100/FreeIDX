@@ -82,7 +82,7 @@ export function UserListPage() {
   const grouplist = useAuth((s) => s.grouplist);
 
   const urlType = sp.get('type') ?? '';
-  const type = urlType || 'uid';
+  const type = urlType || 'any';
   const keyword = sp.get('keyword') ?? '';
   const page = posInt(sp.get('page'));
 
@@ -127,7 +127,7 @@ export function UserListPage() {
   /** 只把非默认值写进 URL：/admin/users 保持干净，翻页不丢搜索条件 */
   const buildHref = (p: number): string => {
     const params = new URLSearchParams();
-    if (type !== 'uid') params.set('type', type);
+    if (type !== 'any') params.set('type', type);
     if (keyword) params.set('keyword', keyword);
     if (p > 1) params.set('page', String(p));
     const s = params.toString();
@@ -136,8 +136,8 @@ export function UserListPage() {
 
   const submit = () => {
     const params = new URLSearchParams();
-    // 占位空值按 uid 处理，因此 uid 搜索不落 type 参数
-    if (formType && formType !== 'uid') params.set('type', formType);
+    // 占位空值 = 智能匹配（服务端按 uid/用户名/邮箱联合匹配），不落 type 参数
+    if (formType) params.set('type', formType);
     const k = formKey.trim();
     if (k) params.set('keyword', k);
     setSp(new URLSearchParams(params.toString()));
@@ -185,7 +185,7 @@ export function UserListPage() {
       <div className="grid grid-cols-1 items-start gap-x-[30px] md:grid-cols-12">
         <div className="min-w-0 md:col-span-2">
           <Select aria-label={t('search_type', '搜索类型')} value={formType} onChange={(e) => setFormType(e.target.value)}>
-            <option value="">{t('search_type', '搜索类型')}</option>
+            <option value="">{t('admin_user_search_any')}</option>
             {SEARCH_TYPES.map((s) => (
               <option key={s.value} value={s.value}>
                 {t(s.textKey, s.fallback)}：
@@ -313,6 +313,10 @@ export function UserListPage() {
           <h4 className="mb-0 text-[1.1rem] font-normal leading-[1.2]">
             {t('ban_batch', '批量封禁')}（{targets.length}）
           </h4>
+          {/* 目标明细（uid + 用户名）：封禁前再确认一次是谁，防「用户名=别人 uid」这类撞号误封 */}
+          {targets.length > 0 && (
+            <p className="mt-1 mb-0 text-xs text-muted-2">{targets.map((r) => `#${r.uid} ${r.username}`).join(' · ')}</p>
+          )}
           {banAct.flash && <Alert tone={banAct.flash.tone}>{banAct.flash.text}</Alert>}
           <BanScopePicker value={banScope} onChange={setBanScope} />
           <Field label={t('ban_duration', '封禁时长')} htmlFor="batch-ban-duration">
@@ -456,6 +460,8 @@ function UserRow({
       <td className="break-all">{row.email}</td>
       <td>
         {row.username}
+        {/* uid 与用户名同格展示：撞号（用户名恰好是另一个人的 uid）时肉眼可判，避免封错人 */}
+        <span className="ml-[.4rem] whitespace-nowrap text-xs text-muted-2">#{row.uid}</span>
         {manage && <Icon name="shield" className="ml-[.5rem] inline size-[1em] align-[-.125em]" />}
       </td>
       <td>{groupName}</td>

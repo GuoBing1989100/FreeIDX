@@ -39,12 +39,29 @@ export async function createSession(db: D1b, uid: number, init: SessionInit, sid
   return sid;
 }
 
-/** 刷新活跃时间 + 当前页（在线列表 url 口径） */
-export async function touchSession(db: D1b, sid: string, url: string): Promise<void> {
+/**
+ * 最近活动（bbs_user.login_date）回写节流：同一用户 ≥1 小时才真正写一行。
+ * 长期在线的用户不会再走登录接口，login_date 会永远停在首次登录，
+ * 后台「最近登录时间」就会与真实活动脱节（看到「12-14 登录」的人今天还在下单）。
+ * 用 `login_date < now-1h` 守卫把写入压到每活跃用户每小时最多 1 行。
+ */
+const USER_SEEN_TTL = 3600;
+
+export async function touchUserSeen(db: D1b, uid: number): Promise<void> {
+  const now = Math.floor(Date.now() / 1000);
   await db
-    .prepare('UPDATE bbs_session SET last_date = ?, url = ? WHERE sid = ?')
-    .bind(Math.floor(Date.now() / 1000), url.slice(0, 255), sid)
+    .prepare('UPDATE bbs_user SET login_date = ? WHERE uid = ? AND login_date < ?')
+    .bind(now, uid, now - USER_SEEN_TTL)
     .run();
+}
+
+/** 刷新活跃时间 + 当前页（在线列表 url 口径），并顺带节流回写「最近活动」 */
+export async function touchSession(db: D1b, sid: string, url: string, uid: number): Promise<void> {
+  const now = Math.floor(Date.now() / 1000);
+  await db.batch([
+    db.prepare('UPDATE bbs_session SET last_date = ?, url = ? WHERE sid = ?').bind(now, url.slice(0, 255), sid),
+    db.prepare('UPDATE bbs_user SET login_date = ? WHERE uid = ? AND login_date < ?').bind(now, uid, now - USER_SEEN_TTL),
+  ]);
 }
 
 export async function destroySession(db: D1b, sid: string): Promise<void> {

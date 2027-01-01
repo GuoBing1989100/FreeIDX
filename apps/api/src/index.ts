@@ -59,6 +59,7 @@ import { adminCheckRoutes } from './modules/admin/check';
 import { adminEmailRoutes } from './modules/admin/email';
 import { adminPaymentRoutes } from './modules/admin/payment';
 import { adminGoldCardRoutes } from './modules/admin/goldcard';
+import { adminInviteRoutes } from './modules/admin/invite';
 import { adminLotteryRoutes } from './modules/admin/lottery';
 import { adminPointRoutes } from './modules/admin/points';
 import { adminNoticeRoutes } from './modules/admin/notices';
@@ -320,6 +321,8 @@ app.route('/', adminEmailRoutes());
 app.route('/', adminPaymentRoutes());
 // 后台金币卡管理（v8，0047）：批量生成/列表/作废/删除
 app.route('/', adminGoldCardRoutes());
+// 后台邀请码管理（0054，v25）：批量生成 / 列表 / 作废（注册模式走 setting.register_mode）
+app.route('/', adminInviteRoutes());
 // 后台抽奖轮盘（v16，0048）：配置 / 奖品 CRUD / 中奖记录
 app.route('/', adminLotteryRoutes());
 // 积分管理（本项目新增）：用户积分台账 + 手工调整 + 流水查询（奖励三键走 setting 白名单）

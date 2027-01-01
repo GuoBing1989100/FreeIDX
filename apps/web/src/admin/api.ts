@@ -7,6 +7,7 @@
 import { apiGet, apiSend } from '../lib/api';
 import type { ModThreadsReq } from '@freeidx/shared';
 import type {
+  AdminInviteCodeRow,
   AdSlotInput,
   AdSlotRow,
   AdminCardRow,
@@ -401,6 +402,17 @@ export const generateGoldCards = (input: { amount: number; count: number; expire
 export const voidGoldCards = (ids: number[]) => apiSend<{ voided: number }>('POST', '/api/admin/gold-cards/void', { ids });
 /** 批量删除金币卡（仅未使用/已作废卡生效，已使用卡保留账目）：返回实际删除张数 */
 export const deleteGoldCards = (ids: number[]) => apiSend<{ deleted: number }>('POST', '/api/admin/gold-cards/delete', { ids });
+
+/* ---------------- 邀请码（0054，v25）：批量生成 / 列表 / 作废 ---------------- */
+export const getInviteCodes = (q: { used?: string; page?: number; size?: number }) =>
+  apiGet<{ list: AdminInviteCodeRow[]; page: number; size: number; stats: { unused: number; used: number } }>(
+    `/api/admin/invite${qs(q)}`,
+  );
+/** 批量生成邀请码：count 1-100，返回明文码（一码一用） */
+export const generateInviteCodes = (input: { count: number; note?: string }) =>
+  apiSend<{ count: number; codes: string[] }>('POST', '/api/admin/invite', input);
+/** 批量作废邀请码（仅未使用码生效）：返回实际作废条数 */
+export const voidInviteCodes = (ids: number[]) => apiSend<{ voided: number }>('POST', '/api/admin/invite/void', { ids });
 
 /* ---------------- 抽奖轮盘（v16，0048）：配置 / 奖品 CRUD / 中奖记录 ---------------- */
 export const getAdminLotteryConfig = () => apiGet<AdminLotteryConfig>('/api/admin/lottery/config');

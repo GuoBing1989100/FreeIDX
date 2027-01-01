@@ -13,6 +13,7 @@ import { AppError, ok } from '../../middleware/envelope';
 import type { ApiT } from '../../core/i18n';
 import type { D1b } from '../../core/db';
 import { filesBucket } from '../attach/core';
+import { parseDomains } from '../../core/disposable-email';
 import { core, readJson, type ReadEnv } from '../shared';
 
 type Ctx = Context<ReadEnv>;
@@ -27,6 +28,12 @@ const EDITABLE: readonly string[] = [
   'runlevel',
   'runlevel_reason',
   'user_create_on',
+  /* 注册模式（0=开放 1=邀请码 2=关闭）：权威键；保存时同步派生 user_create_on 供旧路径读取 */
+  'register_mode',
+  /* 注册风控（本项目新增）：同 IP 每小时/每天注册上限 + 一次性邮箱自定义黑名单 */
+  'reg_ip_hour',
+  'reg_ip_day',
+  'email_block_domains',
   'user_create_email_on',
   'user_resetpw_on',
   'forum_orderby',
@@ -84,6 +91,9 @@ const INT_KEYS = new Set([
   'digest_days_2',
   'digest_days_3',
   'content_lang',
+  'register_mode',
+  'reg_ip_hour',
+  'reg_ip_day',
   'post_interval',
   'reply_interval',
   'reply_same_interval',
@@ -203,12 +213,18 @@ function validate(
       if (!Number.isFinite(n) || n < 0 || Math.abs(n) > 99_999_999)
         throw new AppError(Code.VALIDATION_ERROR, t('admin.fieldNonNegative', { k }));
       out[k] = Math.round((n + Number.EPSILON) * 10) / 10;
+    } else if (k === 'email_block_domains') {
+      /* 一次性邮箱自定义黑名单：按行/逗号/空格切分、小写去重、只留域名形态，存回「一行一个」 */
+      out[k] = parseDomains(String(v ?? '')).join('\n');
     } else if (BOOL_KEYS.has(k)) {
       out[k] = asBool01(v);
     } else {
       out[k] = String(v ?? '');
     }
   }
+  /* register_mode 是权威开关，user_create_on 只是旧路径的派生量：
+   * 不一起写回的话，后台把注册改成「关闭」后注册接口仍按旧 user_create_on=1 放行。 */
+  if ('register_mode' in out) out.user_create_on = Number(out.register_mode) === 2 ? 0 : 1;
   return out;
 }
 

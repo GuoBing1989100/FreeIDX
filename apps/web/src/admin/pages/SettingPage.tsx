@@ -20,6 +20,7 @@
  */
 import { useEffect, useState, type ComponentProps } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router';
 import { AVAILABLE_LOCALES, RunLevel, normNameI18n, type AdminKey } from '@freeidx/shared';
 import {
   getSetting,
@@ -108,6 +109,11 @@ export function SettingPage() {
       runlevel: num(raw.runlevel, RunLevel.NORMAL),
       runlevel_reason: str(raw.runlevel_reason),
       user_create_on: bool01(raw.user_create_on ?? 1),
+      /* 注册模式缺省按旧 user_create_on 回推（与后端 loadSetting 同口径） */
+      register_mode: num(raw.register_mode, bool01(raw.user_create_on ?? 1) === 1 ? 0 : 2),
+      reg_ip_hour: num(raw.reg_ip_hour, 3),
+      reg_ip_day: num(raw.reg_ip_day, 10),
+      email_block_domains: str(raw.email_block_domains),
       user_create_email_on: bool01(raw.user_create_email_on),
       user_resetpw_on: bool01(raw.user_resetpw_on ?? 1),
       device_phone_on: bool01(raw.device_phone_on ?? 1),
@@ -253,6 +259,12 @@ export function SettingPage() {
     { value: 1, text: t('yes', '是') },
     { value: 0, text: t('no', '否') },
   ];
+  /* 注册模式三档（0=开放 1=邀请码 2=关闭）：后端 register_mode 为权威键 */
+  const registerModeOptions = [
+    { value: 0, text: t('admin_register_mode_open', '开放注册') },
+    { value: 1, text: t('admin_register_mode_invite', '邀请码注册') },
+    { value: 2, text: t('admin_register_mode_closed', '关闭注册') },
+  ];
 
   return (
     <div className="space-y-3">
@@ -395,15 +407,74 @@ export function SettingPage() {
             onChange={(v) => set('runlevel', Number(v))}
           />
         </SettingField>
-        <SettingField label={t('user_create_on', '开启注册')}>
+        <SettingField
+          label={t('admin_register_mode', '注册模式')}
+          hint={t('admin_register_mode_hint', '开放：任何人可注册；邀请码：必须持有后台生成的邀请码；关闭：不再接受新注册')}
+          hintInline
+        >
           <RadioGroup
-            name="user_create_on"
-            value={form.user_create_on ?? 1}
-            options={yesNo}
-            onChange={(v) => set('user_create_on', Number(v))}
+            name="register_mode"
+            value={form.register_mode ?? 0}
+            options={registerModeOptions}
+            onChange={(v) => set('register_mode', Number(v))}
           />
         </SettingField>
-        <SettingField label={t('user_create_email_on', '邮箱验证')}>
+        <SettingField
+          label={t('admin_register_invite_entry', '邀请码管理')}
+          hint={t('admin_register_invite_entry_hint', '生成 / 作废注册邀请码（一码一用）')}
+          hintInline
+        >
+          <Link className="text-sm text-brand hover:underline" to="/admin/setting/invite">
+            {t('admin_register_invite_open', '打开邀请码管理')}
+          </Link>
+        </SettingField>
+        <SettingField
+          label={t('admin_register_ip_limit', '同 IP 注册上限')}
+          hint={t('admin_register_ip_limit_hint', '同一 IP 每小时 / 每天最多成功注册的账号数，0 = 不限制该条；只统计成功注册')}
+          hintInline
+        >
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-2 text-sm">
+              {t('admin_register_ip_hour', '每小时')}
+              <Input
+                type="number"
+                min={0}
+                max={100}
+                step={1}
+                value={String(form.reg_ip_hour ?? 3)}
+                onChange={(e) => set('reg_ip_hour', Number(e.target.value))}
+              />
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              {t('admin_register_ip_day', '每天')}
+              <Input
+                type="number"
+                min={0}
+                max={1000}
+                step={1}
+                value={String(form.reg_ip_day ?? 10)}
+                onChange={(e) => set('reg_ip_day', Number(e.target.value))}
+              />
+            </label>
+          </div>
+        </SettingField>
+        <SettingField
+          label={t('admin_register_email_block', '一次性邮箱黑名单')}
+          hint={t('admin_register_email_block_hint', '一行一个域名（已内置常见临时邮箱）；命中的邮箱不允许注册，子域一并拦截')}
+          hintInline
+        >
+          <Textarea
+            rows={6}
+            placeholder={'tempmail.com\nyopmail.com'}
+            value={form.email_block_domains ?? ''}
+            onChange={(e) => set('email_block_domains', e.target.value)}
+          />
+        </SettingField>
+        <SettingField
+          label={t('user_create_email_on', '邮箱验证')}
+          hint={t('admin_email_verify_hint', '开启后注册必须通过邮箱验证码（同时找回密码也走同一发信通道）；未在「邮箱设置」配好发信账号时后端会自动降级为关闭')}
+          hintInline
+        >
           <RadioGroup
             name="user_create_email_on"
             value={form.user_create_email_on ?? 0}

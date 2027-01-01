@@ -24,6 +24,7 @@ export const USER_TABS: TabItem[] = [
 export const SETTING_TABS: TabItem[] = [
   { k: 'base', to: '/admin/setting', textKey: 'admin_setting_base', fallback: 'Basic Settings' },
   { k: 'email', to: '/admin/setting/email', textKey: 'admin_setting_email', fallback: 'Email Settings' },
+  { k: 'invite', to: '/admin/setting/invite', textKey: 'admin_invite_codes', fallback: 'Invite Codes' },
 ];
 
 /** 只保留本地插件列表一档；官方市场要联网拉取，不做。

@@ -25,7 +25,7 @@ import { remember } from './cache';
 import type { AccessCtx, AccessRow, ForumForAccess, GroupForAccess } from './access';
 import type { Env } from '../types/env';
 import { ACCESS_TOKEN_TTL, verifyJwt } from './auth/jwt';
-import { createSession, ipToLong, touchSession } from './auth/session';
+import { createSession, ipToLong, touchSession, touchUserSeen } from './auth/session';
 
 export interface ForumRow extends ForumForAccess {
   name: string;
@@ -193,6 +193,15 @@ function parseNavItems(raw: unknown): NavItem[] | undefined {
   }
   return out;
 }
+/** 注册模式归一：0=开放 1=邀请码 2=关闭；register_mode 缺省时按旧 user_create_on 回推 */
+function registerModeOf(raw: Record<string, unknown>): 0 | 1 | 2 {
+  if (raw.register_mode === undefined || raw.register_mode === null || raw.register_mode === '') {
+    return raw.user_create_on ? 0 : 2;
+  }
+  const n = Number(raw.register_mode);
+  return n === 1 ? 1 : n === 2 ? 2 : 0;
+}
+
 export async function loadSetting(cache: Cache, db: D1b): Promise<SiteSetting> {
   return remember(cache, 'setting', async () => {
     const row = await db
@@ -217,8 +226,15 @@ export async function loadSetting(cache: Cache, db: D1b): Promise<SiteSetting> {
       kwI18n: normNameI18n(raw.kw_i18n),
       descI18n: normNameI18n(raw.desc_i18n),
       runlevelReasonI18n: normNameI18n(raw.runlevel_reason_i18n),
-      userCreateOn: !!raw.user_create_on,
+      /* 注册模式（0=开放 1=邀请码 2=关闭）：新键缺省时按旧 user_create_on 回推，
+       * 保证存量站点升级后行为不变（开着的继续开放，关着的继续关闭）。 */
+      userCreateOn: registerModeOf(raw) !== 2,
+      registerMode: registerModeOf(raw),
       userCreateEmailOn: !!raw.user_create_email_on,
+      /* 注册限频（同 IP 每小时 / 每天上限，0=关闭该条）与一次性邮箱自定义黑名单（后台一行一个） */
+      regIpHour: Number(raw.reg_ip_hour ?? 3) || 0,
+      regIpDay: Number(raw.reg_ip_day ?? 10) || 0,
+      emailBlockDomains: String(raw.email_block_domains ?? ''),
       userResetpwOn: !!raw.user_resetpw_on,
       forumOrderby: raw.forum_orderby === 1 ? 1 : 0,
       updateViewsOn: !!raw.update_views_on,
@@ -325,6 +341,14 @@ function cookieOf(c: ViewerCtx, name: string): string | undefined {
 }
 
 const isHttps = (siteUrl: string | undefined): boolean => (siteUrl ?? '').startsWith('https://');
+/** Hono 的 ctx.executionCtx 在无运行时（单测 / 本地直调）会抛错，取值必须兜底为 undefined */
+function execCtxOf(c: ViewerCtx): { waitUntil?: (pr: Promise<unknown>) => void } | undefined {
+  try {
+    return (c as unknown as { executionCtx?: { waitUntil?: (pr: Promise<unknown>) => void } }).executionCtx;
+  } catch {
+    return undefined;
+  }
+}
 export const reqIp = (c: ViewerCtx): string =>
   c.req.header('cf-connecting-ip') ??
   c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ??
@@ -380,10 +404,9 @@ export async function loadViewer(cache: Cache, db: D1b, c: ViewerCtx): Promise<V
       uid = Number(sess.uid);
       if (Math.floor(Date.now() / 1000) - Number(sess.last_date) > 60) {
         const url = new URL(c.req.url).pathname;
-        const ex = (
-          c as unknown as { executionCtx?: { waitUntil?: (pr: Promise<unknown>) => void } }
-        ).executionCtx;
-        if (ex?.waitUntil) ex.waitUntil(touchSession(db, sid, url));
+        const ex = execCtxOf(c);
+        if (ex?.waitUntil) ex.waitUntil(touchSession(db, sid, url, uid));
+        else await touchSession(db, sid, url, uid);
       }
     }
   }
@@ -454,6 +477,10 @@ export async function loadViewer(cache: Cache, db: D1b, c: ViewerCtx): Promise<V
       url: new URL(c.req.url).pathname,
     });
     setSidCookie(c, newSid);
+    // JWT 静默续期同样算一次活动：把 login_date 节流回写，后台「最近活动」才不会永远停在首次登录
+    const ex = execCtxOf(c);
+    if (ex?.waitUntil) ex.waitUntil(touchUserSeen(db, uid));
+    else await touchUserSeen(db, uid);
   }
   return viewer;
 }

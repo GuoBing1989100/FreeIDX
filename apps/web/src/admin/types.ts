@@ -463,6 +463,17 @@ export interface MaintR2Status {
   budget?: MaintBudget;
 }
 
+/** 邀请码行（0054）：used_by>0 即已使用，created_by 为生成它的管理员 uid */
+export interface AdminInviteCodeRow {
+  id: number;
+  code: string;
+  note: string;
+  created_by: number;
+  create_date: number;
+  used_by: number;
+  used_date: number;
+}
+
 export interface AdminSettingInput {
   sitename?: string;
   brief?: string;
@@ -478,6 +489,12 @@ export interface AdminSettingInput {
   desc_i18n?: Record<string, string>;
   runlevel_reason_i18n?: Record<string, string>;
   user_create_on?: number;
+  /** 注册模式（0=开放 1=邀请码 2=关闭）：权威键，保存时后端同步派生 user_create_on */
+  register_mode?: number;
+  /** 注册风控：同 IP 每小时/每天注册上限（0=关闭该条）、一次性邮箱自定义黑名单（一行一个） */
+  reg_ip_hour?: number;
+  reg_ip_day?: number;
+  email_block_domains?: string;
   user_create_email_on?: number;
   user_resetpw_on?: number;
   forum_orderby?: number;

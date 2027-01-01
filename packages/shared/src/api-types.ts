@@ -551,7 +551,18 @@ export interface SiteSetting {
   descI18n?: NameI18nMap;
   runlevelReasonI18n?: NameI18nMap;
   userCreateOn: boolean;
+  /**
+   * 注册模式（kv setting.register_mode 归一化；兼容旧 user_create_on）：
+   * 0=开放注册 1=邀请码注册 2=关闭注册。userCreateOn 恒等于 (registerMode !== 2)。
+   */
+  registerMode?: 0 | 1 | 2;
   userCreateEmailOn: boolean;
+  /** 注册限频：同 IP 每小时上限（0=关闭该条）。后台内部口径，bootstrap 会剔除 */
+  regIpHour?: number;
+  /** 注册限频：同 IP 每天上限（0=关闭该条） */
+  regIpDay?: number;
+  /** 一次性邮箱自定义黑名单原文（一行一个；与内置表合并） */
+  emailBlockDomains?: string;
   userResetpwOn: boolean;
   /**
    * 邮件通道是否可用（SMTP 池非空）。由 bootstrap 现算后随 setting 下发，缺省视为可用：
@@ -651,6 +662,8 @@ export interface RegisterReq {
   password: string;
   emailCode?: string;
   turnstileToken?: string;
+  /** 邀请码注册（register_mode=1 时必填；一次性、注册成功即作废） */
+  inviteCode?: string;
 }
 
 export interface LoginReq {

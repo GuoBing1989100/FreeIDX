@@ -200,6 +200,8 @@ interface AuthState {
     email: string;
     password: string;
     emailCode?: string;
+    /** 邀请码注册（register_mode=1 时必填） */
+    inviteCode?: string;
     turnstileToken?: string;
   }) => Promise<RegisterResult>;
   signOut: () => Promise<void>;
@@ -288,6 +290,7 @@ export const useAuth = create<AuthState>((set, get) => ({
       email: input.email,
       password: md5Hex(input.password),
       emailCode: input.emailCode,
+      inviteCode: input.inviteCode,
       turnstileToken: input.turnstileToken,
     });
     await get().load(true);

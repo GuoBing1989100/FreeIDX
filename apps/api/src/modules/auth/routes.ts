@@ -23,6 +23,8 @@ import { issueAdminToken } from '../../core/auth/admin';
 import { isEmail, isPassword, isUsername } from '../../core/auth/validate';
 import { getEmailProvider } from '../../core/email';
 import { verifyTurnstile } from '../../core/turnstile';
+import { isDisposableEmail } from '../../core/disposable-email';
+import { consumeCode, findUsableCode, normInviteCode } from '../invite/core';
 import { USER_SESSION_COLS } from '../../core/db/columns';
 import type { D1b, Stmt } from '../../core/db';
 import { creditDeltaStmts, upgradeGroupByCredits } from '../../core/points';
@@ -56,6 +58,13 @@ const FAIL_LOCK_TTL = 900;
 /** 单 IP 跨账号失败节流：15min 内累计 20 次失败即限流（防换账号慢速爆破/扫号） */
 const IP_LOGIN_LIMIT = 20;
 const IP_LOGIN_WINDOW = 900;
+/**
+ * 注册 IP 限频窗口：只统计「成功注册」的账号数（后台可配上限，0=关闭）。
+ * 按成功计数而不是按请求计数 —— 打错字/重试的正常用户不受影响，而批量注册者拿到的每个号都要记一笔，
+ * 这正是「一个 IP 一天能刷多少个小号」的真实约束。
+ */
+const REG_IP_HOUR_WINDOW = 3600;
+const REG_IP_DAY_WINDOW = 86400;
 /** 找回密码一次性 token（落 email_code 表；§D.8#11）：30min 有效 */
 const RESET_SCENE = 'user_resetpw';
 const RESET_TOKEN_TTL = 1800;
@@ -179,7 +188,7 @@ export function authRoutes(): Hono<ReadEnv> {
   app.post('/api/auth/email-code', async (c) => {
     const t = c.get('t');
     const { db, cache } = core(c);
-    const b = await readJson<{ scene?: string; email?: string; turnstileToken?: string }>(c);
+    const b = await readJson<{ scene?: string; email?: string; inviteCode?: string; turnstileToken?: string }>(c);
     if (!(await verifyTurnstile(c.env, b.turnstileToken, reqIp(c)))) {
       throw new AppError(Code.CAPTCHA_FAILED, t('auth.captchaFailed'));
     }
@@ -204,6 +213,11 @@ export function authRoutes(): Hono<ReadEnv> {
     if (b.scene !== scene) throw new AppError(Code.VALIDATION_ERROR, t('auth.sceneInvalid'));
     // 注册场景校验序
     if (!setting.userCreateOn) throw new AppError(Code.NOT_LOGIN, t('auth.registerDisabled'));
+    /* 邀请制站点：发码前先验邀请码 —— 否则任何陌生人都能拿本站发信池去轰炸任意邮箱，
+     * 邀请制只挡注册入口、挡不住发信额度，等于把域名信誉交给对方。 */
+    if (setting.registerMode === 1 && !(await findUsableCode(db, normInviteCode(b.inviteCode ?? '')))) {
+      throw new AppError(Code.VALIDATION_ERROR, t('auth.inviteInvalid'));
+    }
     if (!setting.userCreateEmailOn) throw new AppError(Code.NOT_LOGIN, t('auth.emailVerifyDisabled'));
     if (!provider) throw new AppError(Code.NOT_LOGIN, t('auth.mailUnconfigured'));
     const dup = await db.prepare('SELECT uid FROM bbs_user WHERE email = ?').bind(email).first<{ uid: number }>();
@@ -259,16 +273,40 @@ export function authRoutes(): Hono<ReadEnv> {
       throw new AppError(Code.CAPTCHA_FAILED, t('auth.captchaFailed'));
     }
     const setting = await loadSetting(cache, db);
-    // user_create_on 开关 + §11.3 降级：无 provider 等效 email 验证关闭
-    if (!setting.userCreateOn) throw new AppError(Code.NOT_LOGIN, t('auth.registerDisabled'));
+    // 注册模式（0=开放 1=邀请码 2=关闭）：关闭时直接拒，邀请制时必须带有效码
+    if (setting.registerMode === 2) throw new AppError(Code.NOT_LOGIN, t('auth.registerDisabled'));
     const provider = await getEmailProvider(c.env, db, cache);
     const emailOn = setting.userCreateEmailOn && provider !== null;
 
+    const ip = ipLongOf(c);
     const email = (b.email ?? '').trim().toLowerCase();
     const username = (b.username ?? '').trim();
     if (!email) throw new AppError(Code.FORM_INVALID_EMAIL, t('auth.emailRequired'));
     if (!username) throw new AppError(Code.FORM_INVALID_USERNAME, t('auth.usernameRequired'));
     if (!b.password) throw new AppError(Code.FORM_PASSWORD_MISMATCH, t('auth.passwordRequired'));
+
+    // 一次性邮箱：能收验证码但记不住，是批量注册最常用的入口，与邮箱验证叠加拦
+    if (isDisposableEmail(email, setting.emailBlockDomains)) {
+      throw new AppError(Code.FORM_INVALID_EMAIL, t('auth.emailDisposable'));
+    }
+
+    // 邀请码：先验码再发码/建号，避免用户白做一遍邮箱验证；码在账号落地后原子占用
+    const inviteMode = setting.registerMode === 1;
+    const inviteCode = normInviteCode(b.inviteCode ?? '');
+    if (inviteMode) {
+      if (!inviteCode) throw new AppError(Code.VALIDATION_ERROR, t('auth.inviteRequired'));
+      if (!(await findUsableCode(db, inviteCode))) throw new AppError(Code.VALIDATION_ERROR, t('auth.inviteInvalid'));
+    }
+
+    // 同 IP 注册上限（小时 / 天）：命中即拒，读的是 L2 权威计数
+    const regHourKey = `reg_ip:${ip}`;
+    const regDayKey = `reg_ip_d:${ip}`;
+    const hourLimit = Number(setting.regIpHour ?? 0);
+    const dayLimit = Number(setting.regIpDay ?? 0);
+    const regHour = (await cache.get<number>(regHourKey)) ?? 0;
+    const regDay = (await cache.get<number>(regDayKey)) ?? 0;
+    if (hourLimit > 0 && regHour >= hourLimit) throw new AppError(Code.RATE_LIMITED, t('auth.registerTooMany'));
+    if (dayLimit > 0 && regDay >= dayLimit) throw new AppError(Code.RATE_LIMITED, t('auth.registerTooMany'));
 
     let rowId = 0;
     if (emailOn) {
@@ -299,7 +337,6 @@ export function authRoutes(): Hono<ReadEnv> {
     if (prer) throw new AppError(Code.FORM_PASSWORD_MISMATCH, prer);
 
     const ts = now();
-    const ip = ipLongOf(c);
     const stored = await hashPassword(b.password);
     const inserted = await db
       .prepare<{ uid: number }>(
@@ -309,6 +346,11 @@ export function authRoutes(): Hono<ReadEnv> {
       .first<{ uid: number }>();
     const uid = Number(inserted?.uid ?? 0);
     if (!uid) throw new AppError(Code.SYSTEM_ERROR, t('auth.registerFailed'));
+    // 邀请码原子占用：抢不到说明另一请求刚用掉同一个码，回滚刚建的空账号（此时还没有任何积分/内容）
+    if (inviteMode && !(await consumeCode(db, inviteCode, uid, ts))) {
+      await db.prepare('DELETE FROM bbs_user WHERE uid = ?').bind(uid).run();
+      throw new AppError(Code.VALIDATION_ERROR, t('auth.inviteInvalid'));
+    }
     // 注册审核（user_check=1 时新用户 ok=0 待审核）
     if (setting.userCheck) await db.prepare('UPDATE bbs_user SET ok = 0 WHERE uid = ?').bind(uid).run();
     if (rowId) await db.prepare('UPDATE bbs_email_code SET used = 1 WHERE id = ?').bind(rowId).run();
@@ -330,6 +372,10 @@ export function authRoutes(): Hono<ReadEnv> {
     if (grantStmts.length) await db.batch(grantStmts);
     // 注册即得初级徽章（is_default）；若注册默认经验已达经验链阈值也一并授予（幂等）
     await ensureUserBadges(db, uid, Number(dflt.credits ?? 0), 0);
+
+    // 成功注册才计数（每 IP 小时 / 天），供下一次请求判定
+    await cache.set(regHourKey, regHour + 1, REG_IP_HOUR_WINDOW);
+    await cache.set(regDayKey, regDay + 1, REG_IP_DAY_WINDOW);
 
     await grant(c, uid, 0, 101);
     return ok(c, t('auth.registerDone'), { data: { uid, username, gid: 101 } });

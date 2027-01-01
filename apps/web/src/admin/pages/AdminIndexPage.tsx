@@ -256,7 +256,14 @@ export function AdminIndexPage() {
               <ServerItem label={t('admin_upload_max_size', '上传上限')}>
                 {Math.round(Number(setting?.uploadMaxSize ?? 0) / 1024 / 1024)} MB
               </ServerItem>
-              <ServerItem label={t('admin_user_create_on', '允许注册')}>{setting?.userCreateOn ? t('yes', '是') : t('no', '否')}</ServerItem>
+              {/* 注册模式一眼可见：现场排查「为什么还能注册」时不用再翻设置页 */}
+              <ServerItem label={t('admin_register_mode', '注册模式')}>
+                {setting?.registerMode === 1
+                  ? t('admin_register_mode_invite', '邀请码注册')
+                  : setting?.userCreateOn
+                    ? t('admin_register_mode_open', '开放注册')
+                    : t('admin_register_mode_closed', '关闭注册')}
+              </ServerItem>
             </div>
             <h6 className="mt-5 mb-3 text-sm font-medium text-ink">{t('admin_runtime_usage', '运行时用量（本请求实测）')}</h6>
             <div className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-2">

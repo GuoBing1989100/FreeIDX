@@ -31,6 +31,7 @@ const SettingPage = lazyPage(() => import('./admin/pages/SettingPage'), 'Setting
 const ThemePage = lazyPage(() => import('./admin/pages/ThemePage'), 'ThemePage');
 const NavBarSettingPage = lazyPage(() => import('./admin/pages/NavBarSettingPage'), 'NavBarSettingPage');
 const EmailSettingPage = lazyPage(() => import('./admin/pages/EmailSettingPage'), 'EmailSettingPage');
+const InviteCodePage = lazyPage(() => import('./admin/pages/InviteCodePage'), 'InviteCodePage');
 const ForumListPage = lazyPage(() => import('./admin/pages/ForumListPage'), 'ForumListPage');
 const ForumEditPage = lazyPage(() => import('./admin/pages/ForumEditPage'), 'ForumEditPage');
 const ThreadAdminPage = lazyPage(() => import('./admin/pages/ThreadAdminPage'), 'ThreadAdminPage');
@@ -84,6 +85,8 @@ function AdminRoutes() {
           <Route index element={<AdminIndexPage />} />
           <Route path="setting" element={<SettingPage />} />
           <Route path="setting/email" element={<EmailSettingPage />} />
+          {/* 邀请码管理（v25，0054）：注册模式为「邀请码注册」时按码放行 */}
+          <Route path="setting/invite" element={<InviteCodePage />} />
           {/* 主题管理（系统分组）：启用/切换内置主题，整页刷新后生效 */}
           <Route path="themes" element={<ThemePage />} />
           {/* 导航栏设置（主页菜单下）：配置前台顶栏自定义导航项 */}

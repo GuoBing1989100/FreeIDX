@@ -238,7 +238,7 @@ export function register(req: RegisterReq): Promise<RegisterResult> {
 export function logout(): Promise<unknown> {
   return apiSend('DELETE', '/api/auth/logout');
 }
-export function sendEmailCode(req: { scene: string; email: string; turnstileToken?: string }): Promise<unknown> {
+export function sendEmailCode(req: { scene: string; email: string; inviteCode?: string; turnstileToken?: string }): Promise<unknown> {
   return apiSend('POST', '/api/auth/email-code', req);
 }
 export function requestPasswordReset(req: { email: string; turnstileToken?: string }): Promise<unknown> {

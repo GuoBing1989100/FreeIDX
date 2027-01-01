@@ -113,6 +113,7 @@ export function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [emailCode, setEmailCode] = useState('');
+  const [inviteCode, setInviteCode] = useState('');
   const [token, setToken] = useState('');
   const [tsNonce, setTsNonce] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -126,6 +127,8 @@ export function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
   // 此时仍显示验证码输入框会给出「必填但发码永远失败」的死路。mailOn 缺省（旧缓存/未下发）视为可用。
   const emailOn = Boolean(setting?.userCreateEmailOn) && setting?.mailOn !== false;
   const createOn = setting?.userCreateOn !== false;
+  /* 邀请制注册（register_mode=1）：邀请码必填；缺省 undefined 视为开放，兼容旧快照 */
+  const inviteOn = setting?.registerMode === 1;
 
   /** 倒计时由发码成功启动一次 interval（不再依赖 cooldown，避免每秒重建定时器） */
   const startCooldown = () => {
@@ -153,7 +156,12 @@ export function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
     setNotice('');
     setSending(true);
     try {
-      await sendEmailCode({ scene: 'user_create', email, turnstileToken: token || undefined });
+      await sendEmailCode({
+        scene: 'user_create',
+        email,
+        inviteCode: inviteOn ? inviteCode.trim() : undefined,
+        turnstileToken: token || undefined,
+      });
       setNotice(t('code_sent_notice'));
       startCooldown();
     } catch (ex) {
@@ -171,7 +179,14 @@ export function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
     setBusy(true);
     setErr('');
     try {
-      await signUp({ username, email, password, emailCode: emailOn ? emailCode : undefined, turnstileToken: token || undefined });
+      await signUp({
+        username,
+        email,
+        password,
+        emailCode: emailOn ? emailCode : undefined,
+        inviteCode: inviteOn ? inviteCode.trim() : undefined,
+        turnstileToken: token || undefined,
+      });
       onSuccess();
     } catch (ex) {
       setErr(apiErrorMessage(ex));
@@ -198,6 +213,15 @@ export function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
         value={email}
         onChange={(e) => setEmail(e.target.value)}
       />
+      {inviteOn && (
+        <IconInput
+          icon="ticket"
+          id="reg-invite"
+          placeholder={t('invite_code')}
+          value={inviteCode}
+          onChange={(e) => setInviteCode(e.target.value)}
+        />
+      )}
       <IconInput
         icon="user"
         id="reg-username"
@@ -230,7 +254,7 @@ export function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
           <button
             type="button"
             className={sendCodeCls}
-            disabled={cooldown > 0 || !email || sending}
+            disabled={cooldown > 0 || !email || sending || (inviteOn && !inviteCode.trim())}
             onClick={() => void sendCode()}
           >
             {sending ? t('sending') : cooldown > 0 ? t('send_code_success', { cooldown }) : t('send_verification_code')}
@@ -240,7 +264,11 @@ export function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
       <Turnstile key={tsNonce} onToken={setToken} />
       {notice && <p className="text-sm text-success">{notice}</p>}
       {err && <p className="text-sm text-destructive">{err}</p>}
-      <button type="submit" disabled={!username || !email || !password || busy} className={authSubmitCls}>
+      <button
+        type="submit"
+        disabled={!username || !email || !password || (inviteOn && !inviteCode.trim()) || busy}
+        className={authSubmitCls}
+      >
         <SubmitInner busy={busy}>{t('next_step')}</SubmitInner>
       </button>
     </form>

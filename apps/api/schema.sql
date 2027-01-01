@@ -11,9 +11,9 @@
 --   pnpm --filter @freeidx/api db:apply && pnpm --filter @freeidx/api db:schema:dump
 -- 并把 migrations/ 与 schema.sql 一起提交。
 --
--- 对象统计：45 表 / 92 索引
+-- 对象统计：47 表 / 83 索引
 
--- ===== 表（45）=====
+-- ===== 表（47）=====
 CREATE TABLE bbs_ad_slot (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   position TEXT NOT NULL DEFAULT '',
@@ -213,6 +213,16 @@ CREATE TABLE bbs_group (
   edit_check INTEGER NOT NULL DEFAULT 0,
   see_check INTEGER NOT NULL DEFAULT 0,
   allowsell INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE bbs_invite_code (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  code TEXT NOT NULL UNIQUE,
+  note TEXT NOT NULL DEFAULT '',
+  created_by INTEGER NOT NULL DEFAULT 0,
+  create_date INTEGER NOT NULL DEFAULT 0,
+  used_by INTEGER NOT NULL DEFAULT 0,
+  used_date INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE bbs_kv (
@@ -607,7 +617,7 @@ CREATE TABLE bbs_vip_plan (
   gold_price INTEGER NOT NULL DEFAULT 0
 );
 
--- ===== 索引（92）=====
+-- ===== 索引（83）=====
 CREATE INDEX bbs_ad_slot_position ON bbs_ad_slot (position, enabled, sort);
 
 CREATE INDEX bbs_announcement_isshow ON bbs_announcement (isshow, aid);
@@ -643,6 +653,8 @@ CREATE INDEX bbs_forum_parent ON bbs_forum (parent_fid);
 CREATE INDEX bbs_forum_rank ON bbs_forum (rank);
 
 CREATE INDEX bbs_like_tid ON bbs_like (tid);
+
+CREATE INDEX idx_invite_code_used ON bbs_invite_code (used_by);
 
 CREATE UNIQUE INDEX bbs_like_uid_tid ON bbs_like (uid, tid);
 
