@@ -495,6 +495,11 @@ export interface AdminSettingInput {
   reg_ip_hour?: number;
   reg_ip_day?: number;
   email_block_domains?: string;
+  /** 事务邮件模板（留空 = 内置默认）：注册验证码 / 重置密码的主题与 HTML 片段 */
+  mail_tpl_create_subject?: string;
+  mail_tpl_create_body?: string;
+  mail_tpl_reset_subject?: string;
+  mail_tpl_reset_body?: string;
   user_create_email_on?: number;
   user_resetpw_on?: number;
   forum_orderby?: number;

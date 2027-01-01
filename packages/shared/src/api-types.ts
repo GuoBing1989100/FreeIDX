@@ -556,6 +556,11 @@ export interface SiteSetting {
    * 0=开放注册 1=邀请码注册 2=关闭注册。userCreateOn 恒等于 (registerMode !== 2)。
    */
   registerMode?: 0 | 1 | 2;
+  /** 事务邮件模板（留空 = 内置默认）：注册验证码 / 重置密码的主题与 HTML 片段 */
+  mailTplCreateSubject?: string;
+  mailTplCreateBody?: string;
+  mailTplResetSubject?: string;
+  mailTplResetBody?: string;
   userCreateEmailOn: boolean;
   /** 注册限频：同 IP 每小时上限（0=关闭该条）。后台内部口径，bootstrap 会剔除 */
   regIpHour?: number;

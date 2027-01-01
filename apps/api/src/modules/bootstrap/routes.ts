@@ -24,14 +24,32 @@ import { core, avatarAutoOf, type ReadEnv } from '../shared';
  * 黑名单一旦下发，脚本只需换域名即可绕开「被拦名单」，等于把风控口径送给对方。
  */
 function publicSetting(setting: SiteSetting, mailOn: boolean): Record<string, unknown> {
-  const { regIpHour, regIpDay, emailBlockDomains, ...pub } = setting as SiteSetting & {
+  const {
+    regIpHour,
+    regIpDay,
+    emailBlockDomains,
+    mailTplCreateSubject,
+    mailTplCreateBody,
+    mailTplResetSubject,
+    mailTplResetBody,
+    ...pub
+  } = setting as SiteSetting & {
     regIpHour?: number;
     regIpDay?: number;
     emailBlockDomains?: string;
+    mailTplCreateSubject?: string;
+    mailTplCreateBody?: string;
+    mailTplResetSubject?: string;
+    mailTplResetBody?: string;
   };
   void regIpHour;
   void regIpDay;
   void emailBlockDomains;
+  /* 邮件模板不进公开 payload：几十 KB 的 HTML 会跟着每次 bootstrap 下发，且模板文本对外无用 */
+  void mailTplCreateSubject;
+  void mailTplCreateBody;
+  void mailTplResetSubject;
+  void mailTplResetBody;
   return { ...pub, mailOn };
 }
 

@@ -66,6 +66,39 @@ describe('站点设置后台（T3-4 DoD）', () => {
     expect(written.custom_ext_keep).toBe('yes'); // 非白名单键保留
   });
 
+  it('PUT 邮件模板：四键进白名单落 kv；正文超 20000 字直接拒', async () => {
+    const { env, calls } = makeEnv(rules());
+    const ok = await app.request(
+      '/api/admin/setting',
+      {
+        method: 'PUT',
+        headers: { cookie: `admin_at=${await token()}; csrf=t`, 'content-type': 'application/json', 'x-csrf-token': 't' },
+        body: JSON.stringify({
+          mail_tpl_create_subject: '【{{site}}】入站验证',
+          mail_tpl_create_body: '<p>{{code_block}}</p>',
+          mail_tpl_reset_body: '',
+        }),
+      },
+      env as never,
+    );
+    expect((await jsonOf(ok)).code).toBe(Code.OK);
+    const written = JSON.parse(String(calls.find((c) => /REPLACE INTO bbs_kv/.test(c.sql))?.params[1])) as Record<string, unknown>;
+    expect(written.mail_tpl_create_subject).toBe('【{{site}}】入站验证');
+    expect(written.mail_tpl_create_body).toBe('<p>{{code_block}}</p>');
+    expect(written.mail_tpl_reset_body).toBe(''); // 留空存空串 = 用内置默认
+
+    const tooLong = await app.request(
+      '/api/admin/setting',
+      {
+        method: 'PUT',
+        headers: { cookie: `admin_at=${await token()}; csrf=t`, 'content-type': 'application/json', 'x-csrf-token': 't' },
+        body: JSON.stringify({ mail_tpl_create_body: 'x'.repeat(20_001) }),
+      },
+      env as never,
+    );
+    expect((await jsonOf(tooLong)).code).toBe(Code.VALIDATION_ERROR);
+  });
+
   it('PUT nav：归一化为 JSON 字符串，labels/icon/iconUrl 原样保留（否则后台保存后多语言名与图标消失）', async () => {
     const { env, calls } = makeEnv(rules());
     const res = await app.request(

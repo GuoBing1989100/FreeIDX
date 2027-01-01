@@ -34,6 +34,11 @@ const EDITABLE: readonly string[] = [
   'reg_ip_hour',
   'reg_ip_day',
   'email_block_domains',
+  /* 事务邮件模板（注册验证码 / 重置密码）：主题 + HTML 片段，留空 = 内置默认 */
+  'mail_tpl_create_subject',
+  'mail_tpl_create_body',
+  'mail_tpl_reset_subject',
+  'mail_tpl_reset_body',
   'user_create_email_on',
   'user_resetpw_on',
   'forum_orderby',
@@ -213,6 +218,13 @@ function validate(
       if (!Number.isFinite(n) || n < 0 || Math.abs(n) > 99_999_999)
         throw new AppError(Code.VALIDATION_ERROR, t('admin.fieldNonNegative', { k }));
       out[k] = Math.round((n + Number.EPSILON) * 10) / 10;
+    } else if (k.startsWith('mail_tpl_')) {
+      /* 模板：主题限长 200，正文（HTML 片段）限 20000；超长直接拒，避免把 kv 单行撑爆
+         （bbs_kv.v 是单值文本，且每次 bootstrap 之外还要全量读回后台页） */
+      const raw = String(v ?? '');
+      const cap = k.endsWith('_subject') ? 200 : 20_000;
+      if (raw.length > cap) throw new AppError(Code.VALIDATION_ERROR, t('admin.fieldTooLong', { k, cap }));
+      out[k] = raw;
     } else if (k === 'email_block_domains') {
       /* 一次性邮箱自定义黑名单：按行/逗号/空格切分、小写去重、只留域名形态，存回「一行一个」 */
       out[k] = parseDomains(String(v ?? '')).join('\n');

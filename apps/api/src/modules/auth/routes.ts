@@ -22,7 +22,10 @@ import { issueAccessToken, ACCESS_TOKEN_TTL } from '../../core/auth/jwt';
 import { issueAdminToken } from '../../core/auth/admin';
 import { isEmail, isPassword, isUsername } from '../../core/auth/validate';
 import { getEmailProvider } from '../../core/email';
+import { mailUiOf, renderMail } from '../../core/mail-tpl';
+import { mailTplOf } from '../../core/loaders';
 import { verifyTurnstile } from '../../core/turnstile';
+import { canonicalBase } from '../../core/site';
 import { isDisposableEmail } from '../../core/disposable-email';
 import { consumeCode, findUsableCode, normInviteCode } from '../invite/core';
 import { USER_SESSION_COLS } from '../../core/db/columns';
@@ -252,10 +255,17 @@ export function authRoutes(): Hono<ReadEnv> {
       .prepare('INSERT INTO bbs_email_code (email, code, scene, create_date, expiry, used) VALUES (?, ?, ?, ?, ?, 0)')
       .bind(email, code, scene, ts, ts + EMAIL_CODE_TTL)
       .run();
-    const subject = t('auth.codeMailSubject', { site: setting.sitename });
+    /* 版式走模板（后台可改），文案变量由服务端注入：模板只摆位置，链接/验证码不可能配错 */
+    const vars = {
+      site: setting.sitename,
+      url: canonicalBase(c, setting),
+      code,
+      minutes: Math.round(EMAIL_CODE_TTL / 60),
+    };
+    const mail = renderMail('user_create', mailTplOf(setting, 'user_create'), vars, mailUiOf(t, 'user_create', vars));
     // 发信不阻塞请求（§D.6 Workers 映射「同步发信→Email Provider + waitUntil，绝不请求内阻塞发信」）：
     // 验证码行已入库、有效性不依赖投递结果；不加队列重试——码 TTL 300s 短于 cron 5min 批处理周期，重试无意义（§11.2 通道仍预留）。
-    const work = provider!.send(email, subject, t('auth.codeMailBody', { site: setting.sitename, code })).catch((e) => {
+    const work = provider!.send(email, mail.subject, mail.text, mail.html).catch((e) => {
       console.error(`[email] ${t0('email.deliverError', { err: e instanceof Error ? `${e.name}: ${e.message}` : String(e) })}`);
       return false;
     });
@@ -566,16 +576,20 @@ export function authRoutes(): Hono<ReadEnv> {
       .prepare('INSERT INTO bbs_email_code (email, code, scene, create_date, expiry, used) VALUES (?, ?, ?, ?, ?, 0)')
       .bind(email, token, RESET_SCENE, ts, ts + RESET_TOKEN_TTL)
       .run();
-    const base = (c.env.SITE_URL ?? '').replace(/\/$/, '');
+    /* 重置链接必须是绝对地址：SITE_URL 未配时旧写法会拼成 `/reset-password?...`，用户点开就是缺域名的死链。
+     * canonicalBase 口径 = 后台站点网址 → SITE_URL → 当前请求 origin。 */
+    const base = canonicalBase(c, setting);
     const link = `${base}/reset-password?email=${encodeURIComponent(email)}&token=${token}`;
     // 发信同样走 waitUntil 不阻塞（§D.6 映射）；token 行已入库，投递失败不影响链接有效性
-    const work = provider
-      .send(
-        email,
-        t('auth.resetMailSubject', { site: setting.sitename }),
-        t('auth.resetMailBody', { link }),
-      )
-      .catch(() => false);
+    const vars = {
+      site: setting.sitename,
+      url: base,
+      email,
+      link,
+      minutes: Math.round(RESET_TOKEN_TTL / 60),
+    };
+    const mail = renderMail('password_reset', mailTplOf(setting, 'password_reset'), vars, mailUiOf(t, 'password_reset', vars));
+    const work = provider.send(email, mail.subject, mail.text, mail.html).catch(() => false);
     const ex = safeExecCtx(c);
     if (ex) ex.waitUntil?.(work);
     else await work;

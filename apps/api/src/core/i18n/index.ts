@@ -467,6 +467,7 @@ export const API_MESSAGES: Record<string, MsgDict> = {
   'admin.emailTestFail': M('测试发信失败：{err}（各账号原因见下方）', '測試發信失敗：{err}（各帳號原因見下方）'),
   'admin.ruleInvalid': M('规则 {k} 数值非法', '規則 {k} 數值非法'),
   'admin.fieldNonNegative': M('{k} 需为非负整数', '{k} 需為非負整數'),
+  'admin.fieldTooLong': M('{k} 超长（上限 {cap} 字符）', '{k} 超長（上限 {cap} 字元）'),
   'admin.okInvalid': M('ok 仅支持 0（待审）/ -1（未通过）', 'ok 僅支援 0（待審）/ -1（未通過）'),
   'admin.truncated': M('清空成功！', '清空成功！'),
   'admin.uidInvalid': M('uid 无效', 'uid 無效'),
@@ -514,6 +515,7 @@ export const API_MESSAGES: Record<string, MsgDict> = {
   'email.acctIncomplete': M('账号配置不完整（缺 {fields}），正式发信会被跳过', '帳號設定不完整（缺 {fields}），正式發信會被跳過'),
   'email.acctOverLimit': M('已达每日发送上限（{limit}），本轮跳过', '已達每日發送上限（{limit}），本輪跳過'),
   'email.testSubject': M('【{site}】邮件通道测试', '【{site}】郵件通道測試'),
+  'email.testPreviewDivider': M('—— 以下为模板预览 ——', '—— 以下為範本預覽 ——'),
   'email.testBody': M('这是一封邮件通道测试邮件，收到即说明发信通道可用。\n发件账号：{account}\n服务商：{provider}', '這是一封郵件通道測試郵件，收到即表示發信通道可用。\n寄件帳號：{account}\n服務商：{provider}'),
   'sec.masterKeyInvalid': M('SECRETS_MASTER_KEY 需为 base64 编码的 32 字节密钥', 'SECRETS_MASTER_KEY 需為 base64 編碼的 32 位元組密鑰'),
   'credit.unsupportedType': M('不支持的积分类型: {type}', '不支援的積分類型: {type}'),
@@ -532,6 +534,19 @@ export const API_MESSAGES: Record<string, MsgDict> = {
   'pay.stripeApiUrlInvalid': M('stripe apiUrl 非法', 'stripe apiUrl 非法'),
   'pay.stripeApiUrlProtocol': M('stripe apiUrl 协议受限', 'stripe apiUrl 協議受限'),
   'pay.stripeCheckoutFailed': M('stripe checkout 创建失败', 'stripe checkout 建立失敗'),
+
+  /* ---------------- 事务邮件版式文案（core/mail-tpl 只摆版式，中文全部在这里；支持简繁） ---------------- */
+  'mail.codeLabel': M('验证码', '驗證碼'),
+  'mail.buttonLabel': M('立即重置密码', '立即重設密碼'),
+  'mail.headerTag': M('账号安全通知 · 请勿回复本邮件', '帳號安全通知 · 請勿回覆本郵件'),
+  'mail.footerNote': M('本邮件由 {site} 系统自动发送，请勿直接回复。', '本郵件由 {site} 系統自動發送，請勿直接回覆。'),
+  'mail.disclaimer': M('如非本人操作，请忽略并考虑更换邮箱密码', '如非本人操作，請忽略並考慮更換信箱密碼'),
+  'mail.createSubject': M('【{site}】注册验证码', '【{site}】註冊驗證碼'),
+  'mail.resetSubject': M('【{site}】重置密码', '【{site}】重設密碼'),
+  'mail.createText': M('【{site}】注册验证码\n\n你的验证码：{code}\n{minutes} 分钟内有效，请勿转发给任何人。\n\n如果不是你本人操作，请忽略本邮件。', '【{site}】註冊驗證碼\n\n你的驗證碼：{code}\n{minutes} 分鐘內有效，請勿轉發給任何人。\n\n如果不是你本人操作，請忽略本郵件。'),
+  'mail.resetText': M('【{site}】重置密码\n\n我们收到了 {email} 在 {site} 的密码重置请求。\n请在 {minutes} 分钟内打开下面的链接完成重置（仅可使用一次）：\n{link}\n\n如果这不是你本人的操作，请忽略本邮件，你的密码不会改变。', '【{site}】重設密碼\n\n我們收到了 {email} 在 {site} 的重設密碼請求。\n請在 {minutes} 分鐘內開啟下面的連結完成重設（僅可使用一次）：\n{link}\n\n如果這不是你本人的操作，請忽略本郵件，你的密碼不會改變。'),
+  'mail.createBody': M('<p style="margin:0 0 14px;font:15px/1.75 -apple-system,Segoe UI,PingFang SC,sans-serif;color:#0f172a">你好，欢迎加入 <strong style="color:#1d4ed8">{site}</strong>。</p><p style="margin:0 0 14px;font:15px/1.75 -apple-system,Segoe UI,PingFang SC,sans-serif;color:#0f172a">你的注册验证码是：</p>{code_block}<p style="margin:0 0 8px;font:13px/1.7 -apple-system,Segoe UI,PingFang SC,sans-serif;color:#64748b">验证码 {minutes} 分钟内有效，请勿转发给任何人。</p><p style="margin:0 0 8px;font:13px/1.7 -apple-system,Segoe UI,PingFang SC,sans-serif;color:#64748b">本站工作人员不会以任何理由向你索取验证码。</p><p style="margin:0 0 8px;font:13px/1.7 -apple-system,Segoe UI,PingFang SC,sans-serif;color:#64748b">如果这不是你本人的操作，直接忽略本邮件即可，你的邮箱不会被绑定。</p>', '<p style="margin:0 0 14px;font:15px/1.75 -apple-system,Segoe UI,PingFang SC,sans-serif;color:#0f172a">你好，歡迎加入 <strong style="color:#1d4ed8">{site}</strong>。</p><p style="margin:0 0 14px;font:15px/1.75 -apple-system,Segoe UI,PingFang SC,sans-serif;color:#0f172a">你的註冊驗證碼是：</p>{code_block}<p style="margin:0 0 8px;font:13px/1.7 -apple-system,Segoe UI,PingFang SC,sans-serif;color:#64748b">驗證碼 {minutes} 分鐘內有效，請勿轉發給任何人。</p><p style="margin:0 0 8px;font:13px/1.7 -apple-system,Segoe UI,PingFang SC,sans-serif;color:#64748b">本站工作人員不會以任何理由向你索取驗證碼。</p><p style="margin:0 0 8px;font:13px/1.7 -apple-system,Segoe UI,PingFang SC,sans-serif;color:#64748b">如果這不是你本人的操作，直接忽略本郵件即可，你的信箱不會被綁定。</p>'),
+  'mail.resetBody': M('<p style="margin:0 0 14px;font:15px/1.75 -apple-system,Segoe UI,PingFang SC,sans-serif;color:#0f172a">我们收到了 <strong>{email}</strong> 在 {site} 的密码重置请求。</p><p style="margin:0 0 14px;font:15px/1.75 -apple-system,Segoe UI,PingFang SC,sans-serif;color:#0f172a">点击下面的按钮设置新密码：</p>{button}<p style="margin:0 0 8px;font:13px/1.7 -apple-system,Segoe UI,PingFang SC,sans-serif;color:#64748b">按钮无法点击时，复制这个链接到浏览器打开：</p><p style="margin:0 0 16px;font:12px/1.6 SF Mono,Menlo,Consolas,monospace;color:#1d4ed8;word-break:break-all">{link}</p><p style="margin:0 0 8px;font:13px/1.7 -apple-system,Segoe UI,PingFang SC,sans-serif;color:#64748b">链接 {minutes} 分钟内有效，且只能使用一次。若已超时，回到站点重新发起一次重置。</p><p style="margin:0 0 8px;font:13px/1.7 -apple-system,Segoe UI,PingFang SC,sans-serif;color:#64748b">如果这不是你本人的操作，请忽略本邮件，你的密码不会改变。</p>', '<p style="margin:0 0 14px;font:15px/1.75 -apple-system,Segoe UI,PingFang SC,sans-serif;color:#0f172a">我們收到了 <strong>{email}</strong> 在 {site} 的重設密碼請求。</p><p style="margin:0 0 14px;font:15px/1.75 -apple-system,Segoe UI,PingFang SC,sans-serif;color:#0f172a">點擊下面的按鈕設定新密碼：</p>{button}<p style="margin:0 0 8px;font:13px/1.7 -apple-system,Segoe UI,PingFang SC,sans-serif;color:#64748b">按鈕無法點擊時，複製這個連結到瀏覽器開啟：</p><p style="margin:0 0 16px;font:12px/1.6 SF Mono,Menlo,Consolas,monospace;color:#1d4ed8;word-break:break-all">{link}</p><p style="margin:0 0 8px;font:13px/1.7 -apple-system,Segoe UI,PingFang SC,sans-serif;color:#64748b">連結 {minutes} 分鐘內有效，且只能使用一次。若已逾時，回到站點重新發起一次重設。</p><p style="margin:0 0 8px;font:13px/1.7 -apple-system,Segoe UI,PingFang SC,sans-serif;color:#64748b">如果這不是你本人的操作，請忽略本郵件，你的密碼不會改變。</p>'),
 
   /* ---------------- MCP 服务（插件 id=mcp）后台令牌管理 ---------------- */
   'mcp.scopeInvalid': M('访问档位无效，可选 read / write / admin', '存取檔位無效，可選 read / write / admin'),

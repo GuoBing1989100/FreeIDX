@@ -22,7 +22,8 @@ import { hasSecretsKey, saveExtConfig, saveExtConfigAndSecret } from '../../core
 import { getEmailSettingState, loadPoolRaw, sendTestMail } from '../../core/email';
 import { HTTP_PROVIDERS, type HttpProvider } from '../../core/email-http';
 import { isEmail } from '../../core/auth/validate';
-import { loadSetting } from '../../core/loaders';
+import { loadSetting, mailTplOf } from '../../core/loaders';
+import { canonicalBase } from '../../core/site';
 import type { ApiT } from '../../core/i18n';
 import { core, readJsonObject, type ReadEnv } from '../shared';
 
@@ -141,7 +142,11 @@ export function adminEmailRoutes(): Hono<ReadEnv> {
     const ferr = isEmail(to, t);
     if (ferr) throw new AppError(Code.FORM_INVALID_EMAIL, ferr);
 
-    const report = await sendTestMail(c.env, db, cache, to, { site: setting.sitename });
+    const report = await sendTestMail(c.env, db, cache, to, {
+      site: setting.sitename,
+      url: canonicalBase(c, setting),
+      tpl: mailTplOf(setting, 'user_create'),
+    });
     const first = report.attempts.find((a) => !a.ok);
     const message = report.ok
       ? t('admin.emailTestOk', { to })

@@ -1793,6 +1793,13 @@
     "invite_col_used_date": "使用時間",
     "invite_mode_note": "邀請碼只在站點設定的註冊模式為「邀請碼註冊」時生效；一碼一用，註冊成功後自動標記為已使用。",
     "invite_mode_goto": "去設定註冊模式",
-    "admin_email_verify_hint": "開啟後註冊必須通過信箱驗證碼（同時找回密碼也走同一發信通道）；未在「信箱設定」配好發信帳號時後端會自動降級為關閉"
+    "admin_email_verify_hint": "開啟後註冊必須通過信箱驗證碼（同時找回密碼也走同一發信通道）；未在「信箱設定」配好發信帳號時後端會自動降級為關閉",
+    "admin_email_tpl_title": "郵件範本",
+    "admin_email_tpl_hint": "只改版式，不改鏈路：連結與驗證碼由伺服器注入，範本寫壞最多是排版難看，不會漏參數。正文填 HTML 片段（外層品牌頭尾自動套用），留空即用內建預設。想看真實效果請點上方「寄送測試郵件」——寄出的那封就是範本渲染結果。",
+    "admin_email_tpl_create": "註冊驗證碼",
+    "admin_email_tpl_reset": "重設密碼",
+    "admin_email_tpl_reset_default": "回復預設",
+    "admin_email_tpl_save": "儲存範本",
+    "admin_email_tpl_save_ok": "範本已儲存，下一封郵件即生效"
   }
 }

@@ -26,6 +26,7 @@ import type { AccessCtx, AccessRow, ForumForAccess, GroupForAccess } from './acc
 import type { Env } from '../types/env';
 import { ACCESS_TOKEN_TTL, verifyJwt } from './auth/jwt';
 import { createSession, ipToLong, touchSession, touchUserSeen } from './auth/session';
+import type { MailScene, MailTemplate } from './mail-tpl';
 
 export interface ForumRow extends ForumForAccess {
   name: string;
@@ -231,6 +232,12 @@ export async function loadSetting(cache: Cache, db: D1b): Promise<SiteSetting> {
       userCreateOn: registerModeOf(raw) !== 2,
       registerMode: registerModeOf(raw),
       userCreateEmailOn: !!raw.user_create_email_on,
+      /* 事务邮件模板（后台可改，留空=内置默认，见 core/mail-tpl）：主题与 HTML 片段。
+       * 只影响版式，链接/验证码仍由服务端注入，模板改坏也不会漏发或漏参数。 */
+      mailTplCreateSubject: String(raw.mail_tpl_create_subject ?? ''),
+      mailTplCreateBody: String(raw.mail_tpl_create_body ?? ''),
+      mailTplResetSubject: String(raw.mail_tpl_reset_subject ?? ''),
+      mailTplResetBody: String(raw.mail_tpl_reset_body ?? ''),
       /* 注册限频（同 IP 每小时 / 每天上限，0=关闭该条）与一次性邮箱自定义黑名单（后台一行一个） */
       regIpHour: Number(raw.reg_ip_hour ?? 3) || 0,
       regIpDay: Number(raw.reg_ip_day ?? 10) || 0,
@@ -492,4 +499,12 @@ export function makeAccessCtx(
   grouplist: Record<number, GroupForAccess>,
 ): AccessCtx {
   return { uid: v.uid, gid: v.gid, forumlist, grouplist };
+}
+
+/** 组装某场景的邮件模板（后台未配置的字段留空 → renderMail 内回退内置默认） */
+export function mailTplOf(s: SiteSetting, scene: MailScene): MailTemplate {
+  const z = (v: unknown): string => String(v ?? '');
+  return scene === 'user_create'
+    ? { subject: z(s.mailTplCreateSubject), body: z(s.mailTplCreateBody) }
+    : { subject: z(s.mailTplResetSubject), body: z(s.mailTplResetBody) };
 }

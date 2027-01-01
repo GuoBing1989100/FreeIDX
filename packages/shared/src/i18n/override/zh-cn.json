@@ -1793,6 +1793,13 @@
     "invite_col_used_date": "使用时间",
     "invite_mode_note": "邀请码只在站点设置的注册模式为「邀请码注册」时生效；一码一用，注册成功后自动标记为已使用。",
     "invite_mode_goto": "去设置注册模式",
-    "admin_email_verify_hint": "开启后注册必须通过邮箱验证码（同时找回密码也走同一发信通道）；未在「邮箱设置」配好发信账号时后端会自动降级为关闭"
+    "admin_email_verify_hint": "开启后注册必须通过邮箱验证码（同时找回密码也走同一发信通道）；未在「邮箱设置」配好发信账号时后端会自动降级为关闭",
+    "admin_email_tpl_title": "邮件模板",
+    "admin_email_tpl_hint": "只改版式，不改链路：链接与验证码由服务端注入，模板写坏最多是排版难看，不会漏参数。正文填 HTML 片段（外层品牌头尾自动套用），留空即用内置默认。想看真实效果请点上方「发送测试邮件」——发出去的那封就是模板渲染结果。",
+    "admin_email_tpl_create": "注册验证码",
+    "admin_email_tpl_reset": "重置密码",
+    "admin_email_tpl_reset_default": "恢复默认",
+    "admin_email_tpl_save": "保存模板",
+    "admin_email_tpl_save_ok": "模板已保存，下一封邮件即生效"
   }
 }

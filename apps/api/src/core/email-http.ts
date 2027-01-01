@@ -45,13 +45,14 @@ export function buildHttpMailRequest(
   to: string,
   subject: string,
   text: string,
+  html = '',
 ): HttpMailRequest {
   switch (cfg.provider) {
     case 'resend':
       return {
         url: 'https://api.resend.com/emails',
         headers: { authorization: `Bearer ${key}` },
-        body: { from: cfg.from, to: [to], subject, text },
+        body: { from: cfg.from, to: [to], subject, text, ...(html ? { html } : {}) },
       };
     case 'sendgrid':
       return {
@@ -61,20 +62,30 @@ export function buildHttpMailRequest(
           personalizations: [{ to: [{ email: to }] }],
           from: { email: cfg.from },
           subject,
-          content: [{ type: 'text/plain', value: text }],
+          /* SendGrid 要求正文按 part 排列：纯文本在前、HTML 在后（后者是客户端优先显示的一份） */
+          content: [
+            { type: 'text/plain', value: text },
+            ...(html ? [{ type: 'text/html', value: html }] : []),
+          ],
         },
       };
     case 'brevo':
       return {
         url: 'https://api.brevo.com/v3/smtp/email',
         headers: { 'api-key': key },
-        body: { sender: { email: cfg.from }, to: [{ email: to }], subject, textContent: text },
+        body: {
+          sender: { email: cfg.from },
+          to: [{ email: to }],
+          subject,
+          textContent: text,
+          ...(html ? { htmlContent: html } : {}),
+        },
       };
     case 'custom':
       return {
         url: cfg.url ?? '',
         headers: { authorization: `Bearer ${key}` },
-        body: { from: cfg.from, to, subject, text },
+        body: { from: cfg.from, to, subject, text, ...(html ? { html } : {}) },
       };
   }
 }
@@ -127,7 +138,7 @@ export class HttpSendError extends Error {
 }
 
 /**
- * 经 HTTP API 投递一封纯文本邮件；失败抛错（原因含服务商原文），由上层判失败与展示。
+ * 经 HTTP API 投递一封邮件（text 必填，html 可选：服务商侧作为 alternative part 附带）；失败抛错（原因含服务商原文），由上层判失败与展示。
  * 成功判定：HTTP 2xx（各服务商的受理码 200/201/202 均在此范围）。
  */
 export async function sendViaHttp(
@@ -136,8 +147,9 @@ export async function sendViaHttp(
   to: string,
   subject: string,
   text: string,
+  html = '',
 ): Promise<void> {
-  const req = buildHttpMailRequest(cfg, key, to, subject, text);
+  const req = buildHttpMailRequest(cfg, key, to, subject, text, html);
   if (!req.url) throw new HttpSendError('HTTP endpoint missing', 'config');
   let res: Response;
   try {

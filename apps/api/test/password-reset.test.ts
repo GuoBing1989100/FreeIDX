@@ -127,6 +127,28 @@ describe('POST /api/auth/password-reset/request', () => {
     expect(body).toBe(await ghostRes.text());
   });
 
+  it('重置链接必须是绝对地址：SITE_URL 为空时回落请求 origin（此前会发成 /reset-password 死链）', async () => {
+    const { env } = makeEnv();
+    (env as Record<string, unknown>).SITE_URL = '';
+    await app.request('https://idx.148668.xyz/api/auth/password-reset/request', post('/x', { email: 'a@b.c' }), env);
+    const body = String((vi.mocked(fetch).mock.calls.at(-1)?.[1] as { body?: string })?.body ?? '');
+    const link = /https?:\/\/[^\s"]+\/reset-password\?email=[^\s"]+&token=[0-9a-f]+/.exec(body);
+    expect(link).not.toBeNull();
+    expect(link?.[0].startsWith('https://idx.148668.xyz/reset-password?')).toBe(true);
+    /* 富文本版块也要是绝对地址（按钮 href 与页脚都指向同一 origin；HTML 里 & 必须转义成 &amp;） */
+    const sent = JSON.parse(body) as { html?: string };
+    expect(sent.html).toContain('href="https://idx.148668.xyz/reset-password?email=');
+    expect(sent.html).toContain('&amp;token=');
+  });
+
+  it('配了 SITE_URL 时优先用它：邮件链接不跟备用域名走（多域名部署下固定指向主域名）', async () => {
+    const { env } = makeEnv();
+    await app.request('https://backup.example.com/api/auth/password-reset/request', post('/x', { email: 'a@b.c' }), env);
+    const body = String((vi.mocked(fetch).mock.calls.at(-1)?.[1] as { body?: string })?.body ?? '');
+    expect(body).toContain('https://x.test/reset-password?email=');
+    expect(body).not.toContain('backup.example.com');
+  });
+
   it('未注册邮箱：同构成功、不发信、不落 token（防枚举）', async () => {
     const { env, calls } = makeEnv([{ test: /SELECT uid FROM bbs_user WHERE email = \?/, first: null }]);
     const res = await app.request('/api/auth/password-reset/request', post('/x', { email: 'ghost@b.c' }), env);

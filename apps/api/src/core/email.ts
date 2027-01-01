@@ -27,6 +27,7 @@ import type { D1b } from './db';
 import { loadExtConfig, loadExtSecret } from './ext-store';
 import { HTTP_PROVIDERS, HttpSendError, sendViaHttp, type HttpMailConfig, type HttpProvider } from './email-http';
 import { t0 } from './i18n';
+import { mailUiOf, renderMail, type MailTemplate } from './mail-tpl';
 
 const EMAIL_EXT_ID = 'email';
 /** 轮询指针 kv 行 key（bbs_kv，k 为主键） */
@@ -34,7 +35,8 @@ const RR_KEY = 'ext:email:rr';
 
 interface EmailProvider {
   readonly name: string;
-  send(to: string, subject: string, text: string): Promise<boolean>;
+  /** html 可选：给了就作为 alternative part 附带，收件端显示富文本、纯文本兜底 */
+  send(to: string, subject: string, text: string, html?: string): Promise<boolean>;
 }
 
 /** 后台「邮箱设置」回显行（Key 永不回显，只回 hasKey；坏行 provider 为 ''，便于管理员看见并修正） */
@@ -311,7 +313,7 @@ class HttpPoolProvider implements EmailProvider {
 
   /** 从轮询位起依次尝试：超每日限额的账号直接跳过，确定性失败顺延下一个；
    *  全败或全部账号达限额返回 false（上层按投递失败静默，原因落日志与 kv） */
-  async send(to: string, subject: string, text: string): Promise<boolean> {
+  async send(to: string, subject: string, text: string, html = ''): Promise<boolean> {
     const n = this.accounts.length;
     // 轮询指针只影响「从哪台开始试」，D1 抖动时退化为固定从 0 开始，不能因此不发信
     const start = await nextRoundRobin(this.db, n).catch((e: unknown) => {
@@ -346,7 +348,7 @@ class HttpPoolProvider implements EmailProvider {
         }
       }
       try {
-        await sendViaHttp(cfgOf(acct), acct.key, to, subject, text);
+        await sendViaHttp(cfgOf(acct), acct.key, to, subject, text, html);
       } catch (e) {
         const err =
           e instanceof HttpSendError
@@ -393,11 +395,15 @@ export async function sendTestMail(
   db: D1b,
   cache: Cache,
   to: string,
-  opts: { site?: string; maxAccounts?: number } = {},
+  opts: { site?: string; url?: string; tpl?: MailTemplate | null; maxAccounts?: number } = {},
 ): Promise<MailReport> {
   const [cfg, sec] = await Promise.all([loadExtConfig(cache, db, EMAIL_EXT_ID), loadExtSecret(db, EMAIL_EXT_ID, env)]);
   const { rows, keys } = poolSource(cfg, sec);
   const site = str(opts.site) || 'HTTP';
+  /* 测试信直接套「注册验证码」模板：邮件样式只有发出去才看得见，用固定码 000000 当占位，
+     站长一眼能判断字号、按钮、深色模式是否可读，不必真去注册一遍。 */
+  const vars = { site, url: str(opts.url), code: '000000', minutes: 5 };
+  const preview = renderMail('user_create', opts.tpl ?? null, vars, mailUiOf(t0, 'user_create', vars));
   const maxAccounts = Math.max(1, Math.floor(opts.maxAccounts ?? 3));
   const attempts: MailAttempt[] = [];
 
@@ -430,8 +436,9 @@ export async function sendTestMail(
         cfgOf(acct),
         acct.key,
         to,
-        t0('email.testSubject', { site }),
-        t0('email.testBody', { account, provider: acct.provider }),
+        `${t0('email.testSubject', { site })} · ${preview.subject}`,
+        `${t0('email.testBody', { account, provider: acct.provider })}\n${t0('email.testPreviewDivider')}\n${preview.text}`,
+        preview.html,
       );
       attempts.push({ account, ok: true });
     } catch (e) {

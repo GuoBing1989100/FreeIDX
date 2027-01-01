@@ -18,14 +18,14 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { getEmailSetting, putEmailSetting, testEmailSetting } from '../api';
+import { getEmailSetting, getSetting, putEmailSetting, putSetting, testEmailSetting } from '../api';
 import type { EmailSettingView, HttpMailProvider, MailAccountInput, MailReport } from '../types';
 import { apiErrorMessage } from '../../lib/errors';
 import { fmtDate } from '../../lib/api';
 import { useAdminT } from '../t';
 import { useAdminAction } from '../use-action';
 import { SETTING_TABS } from '../tabs';
-import { Alert, Button, Card, ErrorState, Input, PageTitle, Select, SubmitRow, TabBar } from '../ui';
+import { Alert, Button, Card, ErrorState, Input, PageTitle, Select, SubmitRow, TabBar, Textarea } from '../ui';
 
 interface PoolRow {
   provider: HttpMailProvider | '';
@@ -323,6 +323,7 @@ export function EmailSettingPage() {
           {t('confirm', '确定')}
         </Button>
       </SubmitRow>
+      <MailTplCard />
       <p className="text-xs text-muted-2">
         {t(
           'admin_email_note',
@@ -330,5 +331,130 @@ export function EmailSettingPage() {
         )}
       </p>
     </div>
+  );
+}
+
+/* ───────────────────────── 邮件模板（注册验证码 / 重置密码） ───────────────────────── */
+
+interface TplForm {
+  createSubject: string;
+  createBody: string;
+  resetSubject: string;
+  resetBody: string;
+}
+
+const TPL_KEYS = {
+  createSubject: 'mail_tpl_create_subject',
+  createBody: 'mail_tpl_create_body',
+  resetSubject: 'mail_tpl_reset_subject',
+  resetBody: 'mail_tpl_reset_body',
+} as const;
+
+const tplOf = (raw: Record<string, unknown>): TplForm => ({
+  createSubject: String(raw[TPL_KEYS.createSubject] ?? ''),
+  createBody: String(raw[TPL_KEYS.createBody] ?? ''),
+  resetSubject: String(raw[TPL_KEYS.resetSubject] ?? ''),
+  resetBody: String(raw[TPL_KEYS.resetBody] ?? ''),
+});
+
+/** 正文里可用的占位符：前两个是版式块（写它就有默认视觉），其余是变量 */
+const TPL_VARS = ['{code_block}', '{button}', '{site}', '{url}', '{code}', '{link}', '{email}', '{minutes}'];
+
+/**
+ * 邮件模板编辑：只改版式，不改链路。
+ * 链接与验证码由服务端渲染时注入（`{{code}}` / `{{link}}`），所以模板写坏最多是排版丑，
+ * 不会出现「点开缺域名」或「验证码错位」；留空即回内置默认，随时可一键还原。
+ */
+function MailTplCard() {
+  const t = useAdminT();
+  const q = useQuery({ queryKey: ['admin', 'setting'], queryFn: getSetting });
+  const [form, setForm] = useState<TplForm>({ createSubject: '', createBody: '', resetSubject: '', resetBody: '' });
+  const inited = useRef(false);
+  useEffect(() => {
+    if (inited.current || !q.data) return;
+    inited.current = true;
+    setForm(tplOf(q.data));
+  }, [q.data]);
+
+  const save = useAdminAction(
+    () =>
+      putSetting({
+        [TPL_KEYS.createSubject]: form.createSubject,
+        [TPL_KEYS.createBody]: form.createBody,
+        [TPL_KEYS.resetSubject]: form.resetSubject,
+        [TPL_KEYS.resetBody]: form.resetBody,
+      }),
+    { ok: t('admin_email_tpl_save_ok', '模板已保存，下一封邮件即生效'), invalidate: [['admin', 'setting']] },
+  );
+
+  const reset = (scene: 'create' | 'reset') =>
+    scene === 'create'
+      ? setForm((f) => ({ ...f, createSubject: '', createBody: '' }))
+      : setForm((f) => ({ ...f, resetSubject: '', resetBody: '' }));
+
+  const field = (scene: 'create' | 'reset', kind: 'Subject' | 'Body') =>
+    `${scene}${kind}` as keyof TplForm;
+
+  const block = (scene: 'create' | 'reset', title: string, bodyHint: string) => (
+    <div className="space-y-2 rounded-[6px] border border-line p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-medium text-ink">{title}</p>
+        <button type="button" className="text-sm text-brand hover:underline" onClick={() => reset(scene)}>
+          {t('admin_email_tpl_reset_default', '恢复默认')}
+        </button>
+      </div>
+      <Input
+        value={form[field(scene, 'Subject')]}
+        placeholder="{site} - subject"
+        onChange={(e) => setForm((f) => ({ ...f, [field(scene, 'Subject')]: e.target.value }))}
+      />
+      <Textarea
+        rows={10}
+        spellCheck={false}
+        className="font-mono text-xs leading-relaxed"
+        value={form[field(scene, 'Body')]}
+        placeholder={bodyHint}
+        onChange={(e) => setForm((f) => ({ ...f, [field(scene, 'Body')]: e.target.value }))}
+      />
+    </div>
+  );
+
+  return (
+    <Card title={t('admin_email_tpl_title', '邮件模板')}>
+      {save.flash && <Alert tone={save.flash.tone}>{save.flash.text}</Alert>}
+      <p className="mb-3 text-sm leading-relaxed text-muted">
+        {t(
+          'admin_email_tpl_hint',
+          '只改版式，不改链路：链接与验证码由服务端注入，模板写坏最多是排版难看，不会漏参数。正文填 HTML 片段（外层品牌头尾自动套用），留空即用内置默认。想看真实效果请点上方「发送测试邮件」——发出去的那封就是模板渲染结果。',
+        )}
+      </p>
+      <div className="space-y-3">
+        {block(
+          'create',
+          t('admin_email_tpl_create', '注册验证码'),
+          '<p>Welcome to <strong>{site}</strong>.</p>\n{code_block}\n<p>Valid for {minutes} minutes.</p>',
+        )}
+        {block(
+          'reset',
+          t('admin_email_tpl_reset', '重置密码'),
+          '<p>Reset requested for {email} on {site}.</p>\n{button}\n<p>{link}</p>',
+        )}
+      </div>
+      <div className="mt-3 flex flex-wrap gap-1.5">
+        {TPL_VARS.map((v) => (
+          <span
+            key={v}
+            className="rounded-[4px] border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] text-muted"
+          >
+            {v}
+          </span>
+        ))}
+      </div>
+      <SubmitRow indentClass="">
+        <Button block loading={save.pending} onClick={() => save.mutate()}>
+          {t('admin_email_tpl_save', '保存模板')}
+        </Button>
+      </SubmitRow>
+    </Card>
   );
 }
