@@ -21,8 +21,8 @@
  *    缓存摘掉，否则点进去会先命中 error 状态闪一下错误页；
  *  - 触摸设备没有 hover 语义，`pointerType === 'touch'` 一律跳过；键盘/读屏用户走 `focusin`。
  */
-import type { ThreadDetail } from '@freeidx/shared';
-import { apiGet } from './api';
+import type { ThreadDetail, ThreadDetailMe } from '@freeidx/shared';
+import { apiGet, fetchThreadContent, fetchThreadMe } from './api';
 import { queryClient } from './query-client';
 import { useAuth } from '../store/auth';
 
@@ -88,6 +88,30 @@ function prefetch(t: Target): void {
 
   attempted.add(id);
   started += 1;
+  const meKey = ['thread-me', t.tid] as const;
+  /* 进帖页要等三个请求：公共详情 → /me（身份态）→ 解锁后 /content（完整正文）。
+     详情此前已预取，但后两个没预取，所以点进去仍要串两轮跨境往返才见到正文。
+     这里在同一个「悬停意图」里把 /me 一起取回，并在确认已解锁时顺手把 /content 也取回：
+     点击时三份数据都在缓存，正文直接出。仍在 MAX_PREFETCH 的条数封顶之内。 */
+  void queryClient
+    .prefetchQuery({
+      queryKey: meKey,
+      queryFn: () => fetchThreadMe(t.tid),
+      staleTime: 30_000,
+      retry: false,
+    })
+    .then(() => {
+      const me = queryClient.getQueryData<ThreadDetailMe>(meKey);
+      if (!me || !(me.purchased || me.hiddenVisible)) return;
+      if (queryClient.getQueryState(['thread-content', t.tid, t.page] as const)?.status === 'success') return;
+      void queryClient.prefetchQuery({
+        queryKey: ['thread-content', t.tid, t.page] as const,
+        queryFn: () => fetchThreadContent(t.tid, t.page),
+        staleTime: 30_000,
+        retry: false,
+      });
+    })
+    .catch(() => undefined);
   void queryClient
     .prefetchQuery({
       queryKey,
