@@ -45,16 +45,18 @@ export class ApiTimeoutError extends ApiError {
 /* ---------------- 请求超时（稳定性项 D2） ----------------
  * 浏览器 fetch 默认没有超时：边缘节点抖动或 D1 慢查询时请求会一直挂着，
  * 表现为「转圈不止」，且 React Query 的 retry 永远等不到一次失败。
- * 20s 覆盖冷启动 + 慢查询的尾部（首屏 bootstrap 是整站壳的硬依赖，15s 在弱网/冷启动下偏紧）；
+ * 10s：弱网/跨区链路偶发丢包时，TCP 重传阶梯会把一次请求拖到 15s 以上（实测 16s），
+ * 与其让用户干等，不如 10s 主动断开、交给 React Query 的 retry:1 换一条链路重连——
+ * 最坏仍是 20s，但绝大多数抖动第二次就通了。
  * 上传给更宽的窗口（大文件传一半被误杀比失败更糟）。 */
-const API_TIMEOUT_MS = 20_000;
+const API_TIMEOUT_MS = 10_000;
 const UPLOAD_TIMEOUT_MS = 60_000;
 const DOWNLOAD_TIMEOUT_MS = 60_000;
 
 async function request(url: string, init?: RequestInit, timeoutMs = API_TIMEOUT_MS): Promise<Response> {
   const ctl = new AbortController();
   // 内部 controller 只负责超时；外部 signal（React Query 的取消信号）通过 AbortSignal.any 合并，
-  // 否则路由/参数快速切换、组件卸载时旧请求无法取消，只会白等 20s 超时。
+  // 否则路由/参数快速切换、组件卸载时旧请求无法取消，只会白等 10s 超时。
   const outer = init?.signal;
   const signal = outer ? AbortSignal.any([ctl.signal, outer]) : ctl.signal;
   // 只用「是否由本超时定时器中止」判定超时：页面卸载等原因的 abort 不该被误报成超时
