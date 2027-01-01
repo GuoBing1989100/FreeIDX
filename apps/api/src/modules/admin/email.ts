@@ -20,7 +20,13 @@ import { Code } from '@freeidx/shared';
 import { AppError, ok } from '../../middleware/envelope';
 import { hasSecretsKey, saveExtConfig, saveExtConfigAndSecret } from '../../core/ext-store';
 import { getEmailSettingState, loadPoolRaw, sendTestMail } from '../../core/email';
-import { HTTP_PROVIDERS, type HttpProvider } from '../../core/email-http';
+import {
+  DUAL_KEY_PROVIDERS,
+  HTTP_PROVIDERS,
+  URL_PROVIDERS,
+  splitDualKey,
+  type HttpProvider,
+} from '../../core/email-http';
 import { isEmail } from '../../core/auth/validate';
 import { loadSetting, mailTplOf } from '../../core/loaders';
 import { canonicalBase } from '../../core/site';
@@ -48,12 +54,24 @@ function validateRow(
   if (!from || ferr) throw new AppError(Code.VALIDATION_ERROR, t('admin.emailRowFrom', { row: idx + 1 }));
   const url = String(r.url ?? '').trim();
   // custom 必须是 https 地址：Worker 到 http:// 的出站既不安全也常被拦，没必要支持
-  if (provider === 'custom' && !/^https:\/\/[^\s]+$/i.test(url))
+  if (URL_PROVIDERS.has(provider as HttpProvider) && !/^https:\/\/[^\s]+$/i.test(url))
     throw new AppError(Code.VALIDATION_ERROR, t('admin.emailRowUrl', { row: idx + 1 }));
+  /* 双凭证服务商（阿里云 / Mailjet）必须在保存时就拦住格式错误：
+     存进去只会在发信时变成 401 或签名错，用户看到的是「验证码一直没来」。
+     既有 Key 留空保持的场景不在这里校验（下面按身份取回，格式早就对过）。 */
+  const k = String(r.key ?? '').trim();
+  if (k && DUAL_KEY_PROVIDERS.has(provider as HttpProvider) && !splitDualKey(k))
+    throw new AppError(Code.VALIDATION_ERROR, t('admin.emailRowKeyPair', { row: idx + 1 }));
   const dailyLimit = Math.floor(Number(r.dailyLimit ?? 0));
   if (!(dailyLimit >= 0 && dailyLimit <= 100000))
     throw new AppError(Code.VALIDATION_ERROR, t('admin.emailRowLimit', { row: idx + 1 }));
-  return { provider: provider as HttpProvider, from, url: provider === 'custom' ? url : '', dailyLimit, key: String(r.key ?? '').trim() };
+  return {
+    provider: provider as HttpProvider,
+    from,
+    url: URL_PROVIDERS.has(provider as HttpProvider) ? url : '',
+    dailyLimit,
+    key: k,
+  };
 }
 
 export function adminEmailRoutes(): Hono<ReadEnv> {

@@ -53,14 +53,37 @@ const rowsOf = (v: EmailSettingView): PoolRow[] =>
 
 const th = 'px-2 py-2 text-left font-medium text-muted';
 
-const PROVIDERS: HttpMailProvider[] = ['resend', 'sendgrid', 'brevo', 'custom'];
-/** 下拉显示名（服务商品牌名不翻译） */
+const PROVIDERS: HttpMailProvider[] = [
+  'resend',
+  'sendgrid',
+  'brevo',
+  'postmark',
+  'mailersend',
+  'mailgun',
+  'smtp2go',
+  'aliyun',
+  'mailjet',
+  'plunk',
+  'custom',
+];
+/** 下拉显示名（服务商品牌名不翻译；阿里云走词条 admin_email_provider_aliyun） */
 const PROVIDER_LABEL: Record<HttpMailProvider, string> = {
   resend: 'Resend',
   sendgrid: 'SendGrid',
   brevo: 'Brevo',
+  postmark: 'Postmark',
+  mailersend: 'MailerSend',
+  mailgun: 'Mailgun',
+  smtp2go: 'SMTP2GO',
+  aliyun: '',
+  mailjet: 'Mailjet',
+  plunk: 'Plunk',
   custom: 'custom',
 };
+/** 需要自己填「接口地址」的两家：custom 填完整接口，mailgun 填账号的 v3 域名基址 */
+const NEEDS_URL: HttpMailProvider[] = ['custom', 'mailgun'];
+/** 双凭证服务商：Key 一栏要填「ID:Secret」两段 */
+const NEEDS_PAIR: HttpMailProvider[] = ['aliyun', 'mailjet'];
 
 /**
  * 一份发信报告：收件人 + 结果 + 逐账号尝试明细（失败时带阶段与服务商原文）。
@@ -251,7 +274,11 @@ export function EmailSettingPage() {
                       )}
                       {PROVIDERS.map((p) => (
                         <option key={p} value={p}>
-                          {p === 'custom' ? t('admin_email_http_custom', '自定义接口') : PROVIDER_LABEL[p]}
+                          {p === 'custom'
+                            ? t('admin_email_http_custom', '自定义接口')
+                            : p === 'aliyun'
+                              ? t('admin_email_provider_aliyun', '阿里云邮件推送')
+                              : PROVIDER_LABEL[p]}
                         </option>
                       ))}
                     </Select>
@@ -267,9 +294,13 @@ export function EmailSettingPage() {
                   <td className="px-2 py-2">
                     <Input
                       value={r.url}
-                      placeholder="https://mail.example.com/send"
+                      placeholder={
+                        r.provider === 'mailgun'
+                          ? 'https://api.mailgun.net/v3/mg.example.com'
+                          : 'https://mail.example.com/send'
+                      }
                       autoComplete="off"
-                      disabled={r.provider !== 'custom'}
+                      disabled={!NEEDS_URL.includes(r.provider as HttpMailProvider)}
                       onChange={(e) => patch(i, { url: e.target.value })}
                     />
                   </td>
@@ -289,7 +320,13 @@ export function EmailSettingPage() {
                       autoComplete="new-password"
                       spellCheck={false}
                       value={r.key}
-                      placeholder={r.hasKey ? t('admin_email_key_configured', '已配置——留空保持不变') : 'API Key'}
+                      placeholder={
+                        r.hasKey
+                          ? t('admin_email_key_configured', '已配置——留空保持不变')
+                          : NEEDS_PAIR.includes(r.provider as HttpMailProvider)
+                            ? 'AccessKeyId:AccessKeySecret'
+                            : 'API Key'
+                      }
                       onChange={(e) => patch(i, { key: e.target.value })}
                     />
                   </td>

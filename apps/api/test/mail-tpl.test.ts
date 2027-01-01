@@ -100,26 +100,26 @@ describe('邮件请求体：HTML 部分按服务商字段名下发', () => {
     url: provider === 'custom' ? 'https://mail.example.com/send' : '',
   });
 
-  it('resend 用 html 字段', () => {
-    const req = buildHttpMailRequest(cfgOf('resend'), 'k', 'to@x.com', 's', 'plain', '<b>rich</b>');
+  it('resend 用 html 字段', async () => {
+    const req = await buildHttpMailRequest(cfgOf('resend'), 'k', 'to@x.com', 's', 'plain', '<b>rich</b>');
     expect(req.body).toMatchObject({ html: '<b>rich</b>', text: 'plain' });
   });
 
-  it('brevo 用 htmlContent 字段', () => {
-    const req = buildHttpMailRequest(cfgOf('brevo'), 'k', 'to@x.com', 's', 'plain', '<b>rich</b>');
+  it('brevo 用 htmlContent 字段', async () => {
+    const req = await buildHttpMailRequest(cfgOf('brevo'), 'k', 'to@x.com', 's', 'plain', '<b>rich</b>');
     expect(req.body).toMatchObject({ htmlContent: '<b>rich</b>', textContent: 'plain' });
   });
 
-  it('sendgrid 纯文本在前、HTML 在后（多 part）', () => {
-    const req = buildHttpMailRequest(cfgOf('sendgrid'), 'k', 'to@x.com', 's', 'plain', '<b>rich</b>');
+  it('sendgrid 纯文本在前、HTML 在后（多 part）', async () => {
+    const req = await buildHttpMailRequest(cfgOf('sendgrid'), 'k', 'to@x.com', 's', 'plain', '<b>rich</b>');
     expect((req.body as { content: { type: string }[] }).content.map((p) => p.type)).toEqual([
       'text/plain',
       'text/html',
     ]);
   });
 
-  it('没有 html 时不带多余字段（老调用方行为不变）', () => {
-    const req = buildHttpMailRequest(cfgOf('resend'), 'k', 'to@x.com', 's', 'plain');
+  it('没有 html 时不带多余字段（老调用方行为不变）', async () => {
+    const req = await buildHttpMailRequest(cfgOf('resend'), 'k', 'to@x.com', 's', 'plain');
     expect(req.body).toEqual({ from: 'no-reply@idx.example.com', to: ['to@x.com'], subject: 's', text: 'plain' });
   });
 });

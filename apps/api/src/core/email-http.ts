@@ -9,6 +9,9 @@
  *  - resend   https://api.resend.com/emails            Authorization: Bearer
  *  - sendgrid https://api.sendgrid.com/v3/mail/send    Authorization: Bearer
  *  - brevo    https://api.brevo.com/v3/smtp/email      api-key
+ *  - mailjet  https://api.mailjet.com/v3.1/send        Basic（APIKey:SecretKey 双凭证）
+ *  - plunk    https://api.useplunk.com/v1/send         Authorization: Bearer
+ *  - aliyun   阿里云邮件推送 SingleSendMail（RPC 表单 + HMAC-SHA1 签名，AccessKeyId:AccessKeySecret）
  *  - custom   自建/其他中转（POST JSON {from,to,subject,text}，Authorization: Bearer）
  *
  * 约束：from 必须是**在服务商侧已验证**的地址（自有域名最佳）；`@qq.com` 这类你无法验证的
@@ -16,14 +19,39 @@
  */
 
 /** 支持的 HTTP 服务商标识 */
-export const HTTP_PROVIDERS = ['resend', 'sendgrid', 'brevo', 'custom'] as const;
+export const HTTP_PROVIDERS = [
+  'resend',
+  'sendgrid',
+  'brevo',
+  'postmark',
+  'mailersend',
+  'mailgun',
+  'smtp2go',
+  'aliyun',
+  'mailjet',
+  'plunk',
+  'custom',
+] as const;
 export type HttpProvider = (typeof HTTP_PROVIDERS)[number];
+
+/** 必须在后台「接口地址」里填 url 的服务商：custom 填完整接口，mailgun 填账号 v3 域名基址 */
+export const URL_PROVIDERS = new Set<HttpProvider>(['custom', 'mailgun']);
+
+/** 需要「ID:Secret」双凭证的服务商（后台 Key 一栏按 `AccessKeyId:AccessKeySecret` 填） */
+export const DUAL_KEY_PROVIDERS = new Set<HttpProvider>(['aliyun', 'mailjet']);
+
+/** 拆双凭证：只认第一个冒号，Secret 里允许出现冒号（阿里云 Secret 不会，但别自找麻烦） */
+export function splitDualKey(key: string): { id: string; secret: string } | null {
+  const i = key.indexOf(':');
+  if (i <= 0 || i === key.length - 1) return null;
+  return { id: key.slice(0, i).trim(), secret: key.slice(i + 1).trim() };
+}
 
 export interface HttpMailConfig {
   provider: HttpProvider;
   /** 发件地址（服务商侧已验证） */
   from: string;
-  /** provider=custom 时的完整接口地址（https） */
+  /** provider=custom（完整接口）或 mailgun（账号里 v3 域名基址）时的接口地址（https） */
   url?: string;
 }
 
@@ -31,6 +59,8 @@ export interface HttpMailRequest {
   url: string;
   headers: Record<string, string>;
   body: unknown;
+  /** 表单编码体（Mailgun 只吃 form/multipart）；给了它就忽略 body，改发 x-www-form-urlencoded */
+  form?: Record<string, string>;
 }
 
 /** 请求超时（单次 API 调用） */
@@ -38,15 +68,63 @@ const HTTP_TIMEOUT = 15_000;
 /** 错误原文截断长度（落到 kv 与面板，避免服务商返回大段 HTML 撑爆） */
 const ERR_MAX = 300;
 
-/** 按服务商组装请求（纯函数，便于单测） */
-export function buildHttpMailRequest(
+/**
+ * 双凭证取用：缺失冒号时明确报「凭证格式」而不是发出去等 401/签名错，
+ * 后台会把这条原文直接显示给管理员（stage=config，不消耗每日额度）。
+ */
+function dualOf(key: string): { id: string; secret: string } {
+  const pair = splitDualKey(key);
+  if (!pair) throw new HttpSendError('credential must be "id:secret"', 'config');
+  return pair;
+}
+
+/** 阿里云 RPC 签名用的 RFC3986 编码（encodeURIComponent 不转 !'()* 与空格，这里补齐） */
+function pe(v: string): string {
+  return encodeURIComponent(v).replace(
+    /[!'()*]/g,
+    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+}
+
+/**
+ * 阿里云 API 签名（HMAC-SHA1）：
+ * StringToSign = `POST&%2F&` + pe(按 key 字典序拼接的 `k=pe(v)` 串)，密钥是 `AccessKeySecret&`。
+ * 签名自身不参与 StringToSign（否则自证循环），只在最后追加进表单。
+ */
+async function aliyunSign(secret: string, params: Record<string, string>): Promise<string> {
+  const canonical = Object.keys(params)
+    .sort()
+    .map((k) => `${pe(k)}=${pe(params[k] ?? '')}`)
+    .join('&');
+  const toSign = `POST&${pe('/')}&${pe(canonical)}`;
+  const enc = new TextEncoder();
+  const ck = await crypto.subtle.importKey(
+    'raw',
+    enc.encode(`${secret}&`),
+    { name: 'HMAC', hash: 'SHA-1' },
+    false,
+    ['sign'],
+  );
+  const sig = await crypto.subtle.sign('HMAC', ck, enc.encode(toSign));
+  let bin = '';
+  for (const b of new Uint8Array(sig)) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
+
+/**
+ * 按服务商组装请求（无副作用，便于单测）。
+ * 阿里云要现算 HMAC 签名（WebCrypto 只有异步接口），所以这里是 async。
+ */
+export async function buildHttpMailRequest(
   cfg: HttpMailConfig,
   key: string,
   to: string,
   subject: string,
   text: string,
   html = '',
-): HttpMailRequest {
+  /** 阿里云签名用的时间戳/随机串（测试注入固定值；运行时不传即现取） */
+  sign?: { timestamp?: string; nonce?: string },
+): Promise<HttpMailRequest> {
   switch (cfg.provider) {
     case 'resend':
       return {
@@ -81,6 +159,83 @@ export function buildHttpMailRequest(
           ...(html ? { htmlContent: html } : {}),
         },
       };
+    case 'postmark':
+      return {
+        url: 'https://api.postmarkapp.com/email',
+        /* Postmark 用自定义头而不是 Authorization，写错就是 401 且错误码不提头名 */
+        headers: { 'x-postmark-server-token': key },
+        body: { From: cfg.from, To: to, Subject: subject, TextBody: text, ...(html ? { HtmlBody: html } : {}) },
+      };
+    case 'mailersend':
+      return {
+        url: 'https://api.mailersend.com/v1/email',
+        headers: { authorization: `Bearer ${key}` },
+        body: { from: { email: cfg.from }, to: [{ email: to }], subject, text, ...(html ? { html } : {}) },
+      };
+    case 'mailgun':
+      /* 账号域名在 url 里（后台按 https://api.mailgun.net/v3/<your-domain> 填），此处只拼 /messages。
+         鉴权是 HTTP Basic：用户名固定 api，密码是 key（private API key 才是这个形态）。 */
+      return {
+        url: `${(cfg.url ?? '').replace(/\/+$/, '')}/messages`,
+        headers: { authorization: `Basic ${btoa(`api:${key}`)}` },
+        body: null,
+        form: { from: cfg.from, to, subject, text, ...(html ? { html } : {}) },
+      };
+    case 'smtp2go':
+      return {
+        /* SMTP2GO 的 key 走 JSON 体里的 api_key（不是头），放头里会被当成未授权 */
+        url: 'https://api.smtp2go.com/v3/email/send',
+        headers: {},
+        body: { api_key: key, sender: cfg.from, to: [to], subject, text_body: text, ...(html ? { html_body: html } : {}) },
+      };
+    case 'mailjet':
+      /* Mailjet 同账号两把钥匙：API Key 当用户名、Secret Key 当密码（单填只会 401） */
+      return {
+        url: 'https://api.mailjet.com/v3.1/send',
+        headers: { authorization: `Basic ${btoa(`${dualOf(key).id}:${dualOf(key).secret}`)}` },
+        body: {
+          Messages: [
+            {
+              From: { Email: cfg.from },
+              To: [{ Email: to }],
+              Subject: subject,
+              TextPart: text,
+              ...(html ? { HTMLPart: html } : {}),
+            },
+          ],
+        },
+      };
+    case 'plunk':
+      /* Plunk 只吃 HTML 体：没有 html 时把纯文本塞进 body，至少内容不丢 */
+      return {
+        url: 'https://api.useplunk.com/v1/send',
+        headers: { authorization: `Bearer ${key}` },
+        body: { to, subject, body: html || text },
+      };
+    case 'aliyun': {
+      /* 阿里云邮件推送走 RPC 风格：全部参数（含签名）放在表单体里，签名用 HMAC-SHA1。
+         这套签名只对「排序 + RFC3986 编码 + POST&%2F&」敏感，错一半就报 SignatureDoesNotMatch。 */
+      const { id, secret } = dualOf(key);
+      const params: Record<string, string> = {
+        AccessKeyId: id,
+        Action: 'SingleSendMail',
+        AccountName: cfg.from,
+        AddressType: '1',
+        ReplyToAddress: 'false',
+        ToAddress: to,
+        Subject: subject,
+        TextBody: text,
+        ...(html ? { HtmlBody: html } : {}),
+        Format: 'JSON',
+        SignatureMethod: 'HMAC-SHA1',
+        SignatureVersion: '1.0',
+        SignatureNonce: sign?.nonce ?? crypto.randomUUID(),
+        Timestamp: sign?.timestamp ?? new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
+        Version: '2015-11-23',
+      };
+      params.Signature = await aliyunSign(secret, params);
+      return { url: 'https://dm.aliyuncs.com/', headers: {}, body: null, form: params };
+    }
     case 'custom':
       return {
         url: cfg.url ?? '',
@@ -149,14 +304,24 @@ export async function sendViaHttp(
   text: string,
   html = '',
 ): Promise<void> {
-  const req = buildHttpMailRequest(cfg, key, to, subject, text, html);
+  const req = await buildHttpMailRequest(cfg, key, to, subject, text, html);
   if (!req.url) throw new HttpSendError('HTTP endpoint missing', 'config');
+  /* 表单型服务商（Mailgun / 阿里云）与 JSON 型分流：编码方式由服务商决定，不能统一 JSON.stringify。
+     阿里云按 RFC3986 校验签名，body 必须用同一个 pe() 编码（URLSearchParams 会把 * 漏成原字符、
+     空格编成 +，签名与实际参数对不上就直接 SignatureNotMatch），Mailgun 也接受这一编码。 */
+  const form = req.form;
+  const payload = form
+    ? Object.keys(form)
+        .map((k) => `${pe(k)}=${pe(form[k] ?? '')}`)
+        .join('&')
+    : JSON.stringify(req.body);
+  const contentType = form ? 'application/x-www-form-urlencoded' : 'application/json';
   let res: Response;
   try {
     res = await fetch(req.url, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', accept: 'application/json', ...req.headers },
-      body: JSON.stringify(req.body),
+      headers: { 'content-type': contentType, accept: 'application/json', ...req.headers },
+      body: payload,
       signal: AbortSignal.timeout(HTTP_TIMEOUT),
     });
   } catch (e) {

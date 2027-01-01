@@ -25,7 +25,14 @@ import type { Env } from '../types/env';
 import type { Cache } from './cache';
 import type { D1b } from './db';
 import { loadExtConfig, loadExtSecret } from './ext-store';
-import { HTTP_PROVIDERS, HttpSendError, sendViaHttp, type HttpMailConfig, type HttpProvider } from './email-http';
+import {
+  HTTP_PROVIDERS,
+  HttpSendError,
+  URL_PROVIDERS,
+  sendViaHttp,
+  type HttpMailConfig,
+  type HttpProvider,
+} from './email-http';
 import { t0 } from './i18n';
 import { mailUiOf, renderMail, type MailTemplate } from './mail-tpl';
 
@@ -88,6 +95,7 @@ const LAST_KEY = 'ext:email:last';
 const str = (v: unknown): string => String(v ?? '').trim();
 
 const isProvider = (v: string): v is HttpProvider => (HTTP_PROVIDERS as readonly string[]).includes(v);
+
 
 /** 账号标签：http:provider:from（诊断展示用，不含 Key） */
 const labelOf = (a: { provider: string; from: string }): string => `http:${a.provider}:${a.from}`;
@@ -164,10 +172,12 @@ function poolSource(cfg: Record<string, unknown>, sec: Record<string, unknown>):
 function toView(raw: Record<string, unknown>, key: unknown): MailAccountView {
   const provider = str(raw?.provider).toLowerCase();
   const url = str(raw?.url);
+  /* 只有 custom/mailgun 认「接口地址」，其余服务商端点写死在代码里，脏数据不带到回显与发信 */
+  const needsUrl = isProvider(provider) && URL_PROVIDERS.has(provider);
   return {
     provider: isProvider(provider) ? provider : '',
     from: str(raw?.from),
-    url: provider === 'custom' ? url : '',
+    url: needsUrl ? url : '',
     dailyLimit: limitOf(raw?.dailyLimit),
     hasKey: str(key) !== '',
   };
@@ -180,8 +190,15 @@ function toAccount(raw: Record<string, unknown>, key: unknown): MailAccount | nu
   const url = str(raw?.url);
   const k = str(key);
   if (!isProvider(provider) || !from || !k) return null;
-  if (provider === 'custom' && !url) return null;
-  return { provider, from, url: provider === 'custom' ? url : '', dailyLimit: limitOf(raw?.dailyLimit), hasKey: true, key: k };
+  if (URL_PROVIDERS.has(provider) && !url) return null;
+  return {
+    provider,
+    from,
+    url: URL_PROVIDERS.has(provider) ? url : '',
+    dailyLimit: limitOf(raw?.dailyLimit),
+    hasKey: true,
+    key: k,
+  };
 }
 
 /** 读取并规范化池：坏行静默剔除（缺 provider/from/Key 即不可用） */
@@ -417,7 +434,7 @@ export async function sendTestMail(
       const missing = [
         !view.provider && 'provider',
         !view.from && 'from',
-        view.provider === 'custom' && !view.url && 'url',
+        URL_PROVIDERS.has(view.provider as HttpProvider) && !view.url && 'url',
         !view.hasKey && 'key',
       ]
         .filter(Boolean)
