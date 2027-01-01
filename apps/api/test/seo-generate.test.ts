@@ -107,7 +107,7 @@ describe('SEO 生成侧单元（T2-7）', () => {
     expect(d.r2.store.get(seoKey(500))?.opts).toMatchObject({ httpMetadata: { contentType: 'text/html; charset=utf-8' } });
   });
 
-  it('generateThreadSeoHtml：正文超 200 字 → 静态页只留摘要，全文不外泄', async () => {
+  it('正文超 200 字 → 静态页只留摘要，全文不外泄', async () => {
     const long = `<p>${'甲'.repeat(400)}</p><p>结尾暗号SENTINEL</p>`;
     const rules: SqlRule[] = seoRules().map((r) =>
       r.test.source.includes('SELECT message_fmt FROM bbs_post')
@@ -120,6 +120,20 @@ describe('SEO 生成侧单元（T2-7）', () => {
     expect(html).toContain('甲'.repeat(200));
     expect(html).not.toContain('甲'.repeat(201));
     expect(html).not.toContain('SENTINEL');
+  });
+
+  it('主题静态页不落 [hide] 段正文（静态页没有「已回复」态）', async () => {
+    const fmt = '<p>公开开头</p><p>[hide]回复可见暗号HIDEKEY[/hide]</p>';
+    const rules: SqlRule[] = seoRules().map((r) =>
+      r.test.source.includes('SELECT message_fmt FROM bbs_post')
+        ? { test: r.test, first: { message_fmt: fmt } }
+        : r,
+    );
+    const d = makeDeps(rules);
+    expect(await generateThreadSeoHtml({ db: d.db as never, cache: d.cache, env: d.env as never }, 500)).toBe(true);
+    const html = d.r2.store.get(seoKey(500))?.value ?? '';
+    expect(html).toContain('公开开头');
+    expect(html).not.toContain('HIDEKEY');
   });
 
   it('generateThreadSeoHtml：主题不存在 → false 且不写产物', async () => {

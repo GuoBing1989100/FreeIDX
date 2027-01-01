@@ -52,14 +52,15 @@ export const THREAD_PREVIEW_MAX = 200;
  * 生成侧（写 R2）与分发侧兜底共用，避免两条链路口径漂移。
  */
 export function threadPreview(messageFmt: string, th: { content_buy: number; files: number; images: number }): string {
-  const raw = needsPurchase({
+  // 付费段按购买态剥；隐藏段（[hide]）静态页永远没有「已回复」态，一律剥——否则伪 UA 能把回复可见的正文读走
+  const base = needsPurchase({
     contentBuy: th.content_buy,
     hasPayBlock: hasPayBlock(messageFmt),
     attachCount: Number(th.files ?? 0) + Number(th.images ?? 0),
   })
-    ? redactHideBlocks(redactPaidBlocks(messageFmt))
+    ? redactPaidBlocks(messageFmt)
     : stripPaidMarkers(messageFmt);
-  const text = plainText(raw);
+  const text = plainText(redactHideBlocks(base));
   const cut = clipText(text, THREAD_PREVIEW_MAX);
   return cut && cut.length < text.length ? `${cut}…` : cut;
 }
