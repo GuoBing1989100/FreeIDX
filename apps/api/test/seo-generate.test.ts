@@ -94,16 +94,32 @@ function makeDeps(rules: SqlRule[]) {
 beforeEach(() => l0Clear());
 
 describe('SEO 生成侧单元（T2-7）', () => {
-  it('generateThreadSeoHtml：主题存在 → 写 seo/{tid}.html 且含标题/正文/canonical', async () => {
+  it('generateThreadSeoHtml：主题存在 → 写 seo/v2/{tid}.html 且含标题/摘要/canonical', async () => {
     const d = makeDeps(seoRules());
     const ok = await generateThreadSeoHtml({ db: d.db as never, cache: d.cache, env: d.env as never }, 500);
     expect(ok).toBe(true);
     const html = d.r2.store.get(seoKey(500))?.value ?? '';
     expect(html).toContain('<title>');
     expect(html).toContain('新标题');
-    expect(html).toContain('<p>正文</p>');
+    // 摘要以纯文本落地（不再整段 HTML 正文），全文不落静态页
+    expect(html).toContain('正文');
     expect(html).toContain('http://localhost/thread/500');
     expect(d.r2.store.get(seoKey(500))?.opts).toMatchObject({ httpMetadata: { contentType: 'text/html; charset=utf-8' } });
+  });
+
+  it('generateThreadSeoHtml：正文超 200 字 → 静态页只留摘要，全文不外泄', async () => {
+    const long = `<p>${'甲'.repeat(400)}</p><p>结尾暗号SENTINEL</p>`;
+    const rules: SqlRule[] = seoRules().map((r) =>
+      r.test.source.includes('SELECT message_fmt FROM bbs_post')
+        ? { test: r.test, first: { message_fmt: long } }
+        : r,
+    );
+    const d = makeDeps(rules);
+    expect(await generateThreadSeoHtml({ db: d.db as never, cache: d.cache, env: d.env as never }, 500)).toBe(true);
+    const html = d.r2.store.get(seoKey(500))?.value ?? '';
+    expect(html).toContain('甲'.repeat(200));
+    expect(html).not.toContain('甲'.repeat(201));
+    expect(html).not.toContain('SENTINEL');
   });
 
   it('generateThreadSeoHtml：主题不存在 → false 且不写产物', async () => {

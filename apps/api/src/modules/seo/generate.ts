@@ -1,5 +1,6 @@
 /**
- * SEO HTML 生成侧（T2-7，§16.1/§16.4）：写入期定稿产物——把主题详情页渲染成静态 HTML 存 R2 `seo/{tid}.html`，
+ * SEO HTML 生成侧（T2-7，§16.1/§16.4）：写入期定稿产物——把主题详情页渲染成静态 HTML 存 R2 `seo/v2/{tid}.html`，
+ * 正文只放前 200 字摘要（整篇不落静态页，否则伪造爬虫 UA 即可读全文）。
  * 供爬虫预渲染分发（modules/seo/core.ts prerender）直接命中，请求期 CPU≈0。
  *  - 生成时机：post:created/updated（首帖或回帖使 last_date/subject 变化）、thread 删除→主动失效。
  *  - head 贡献：经 getExtensions().bus.emit('render:head', meta)，seo 插件的 OG/JSON-LD 在此并入（契约⑤）。
@@ -12,11 +13,14 @@ import type { Env } from '../../types/env';
 import { loadSetting } from '../../core/loaders';
 import { createApiT } from '../../core/i18n';
 import { getExtensions } from '../../core/extensions';
-import { escAttr } from '../../core/fmt';
+import { escAttr, htmlSpecialChars } from '../../core/fmt';
 import { canonicalBaseFromSetting } from '../../core/site';
-import { getExecCtx, redactHideBlocks, redactPaidBlocks, stripPaidMarkers, type ReadEnv } from '../shared';
-import { hasPayBlock, needsPurchase } from '../thread/paid';
-import { newPageMeta, renderFallbackHtml } from './core';
+import { getExecCtx, type ReadEnv } from '../shared';
+import { SITE_DESC_MAX, clipText } from '@freeidx/shared';
+import { newPageMeta, renderFallbackHtml, seoKey, threadPreview } from './core';
+
+/** 分发侧与本文件共用同一 key 定义（版本号升级即让旧口径产物失效） */
+export { seoKey };
 
 interface SeoDeps {
   db: D1b;
@@ -41,8 +45,7 @@ interface ThreadSeoRow {
   vip_only: number;
 }
 
-/** R2 key：与分发侧 prerender 读取的 `seo/{tid}.html` 完全一致 */
-export const seoKey = (tid: number): string => `seo/${tid}.html`;
+/** R2 key 由 core.seoKey 统一定义（`seo/v{版本}/{tid}.html`），此处仅供调用方复用 */
 
 /**
  * 生成并写入单主题 SEO HTML。返回：true=已写、false=主题不存在（调用方应删除产物）。
@@ -73,6 +76,10 @@ export async function generateThreadSeoHtml(deps: SeoDeps, tid: number): Promise
     const site = canonicalBaseFromSetting(setting, env);
     const canonical = `${site}/thread/${tid}`;
     const meta = newPageMeta('thread', canonical, setting, { tid, seoTitle: th.subject, lastDate: th.create_date });
+    /* 正文只出摘要（threadPreview 与分发侧兜底共用）：内容闸门是「游客只看标题」，
+       静态页若吐全篇，任何人伪造 Googlebot UA 就能整篇读完。摘要顺带做 meta description。 */
+    const preview = threadPreview(first?.message_fmt ?? '', th);
+    if (preview) meta.description = clipText(preview, SITE_DESC_MAX);
 
     // 契约⑤：插件（seo）贡献 OG/JSON-LD/head 片段，核心保底 title/canonical 已在 renderFallbackHtml 输出
     const rt = await getExtensions(cache, db);
@@ -83,16 +90,8 @@ export async function generateThreadSeoHtml(deps: SeoDeps, tid: number): Promise
       `<main><article><h1>${escAttr(th.subject)}</h1>` +
       `<p>${escAttr(t('seo.author', { name: th.username }))} · <time datetime="${date}">${date.slice(0, 10)}</time>` +
       ` · ${escAttr(t('seo.replies', { n: th.posts }))} · ${escAttr(t('seo.views', { n: th.views }))}</p>` +
-      // 静态页无购买态：付费主题剥离段内正文，免费主题仅去掉历史残留标记
-      `<div>${
-        needsPurchase({
-          contentBuy: th.content_buy,
-          hasPayBlock: hasPayBlock(first?.message_fmt),
-          attachCount: Number(th.files ?? 0) + Number(th.images ?? 0),
-        })
-          ? redactHideBlocks(redactPaidBlocks(first?.message_fmt ?? ''))
-          : stripPaidMarkers(first?.message_fmt ?? '')
-      }</div></article>` +
+      // 静态页无购买态、也无登录态：只拼摘要文本（付费段/隐藏段先剥离，再取前 200 字）
+      `<div>${htmlSpecialChars(preview)}</div></article>` +
       (th.posts > 0 ? `<p><a href="${escAttr(`${site}/thread/${tid}/p/2`)}">${escAttr(t('seo.nextPage'))}</a></p>` : '') +
       `</main>`;
 

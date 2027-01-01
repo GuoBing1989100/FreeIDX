@@ -26,7 +26,7 @@ import { BOT_HTML_TTL, SHARED_UA, edgeLookup, edgeStore, isPersonalRequest, mayb
 import { loadSetting } from '../../core/loaders';
 import { createApiT } from '../../core/i18n';
 import { getExtensions } from '../../core/extensions';
-import { escAttr, iconLinkTags } from '../../core/fmt';
+import { escAttr, htmlSpecialChars, iconLinkTags } from '../../core/fmt';
 import type { ExtensionsRuntime } from '../../core/extensions/registry';
 import { classifyUserAgent, matchPolicyCrawler, pageRoute } from '../../core/crawler';
 import { canonicalBase } from '../../core/site';
@@ -35,6 +35,34 @@ import { hasPayBlock, needsPurchase } from '../thread/paid';
 import type { Env } from '../../types/env';
 
 type ReadEnv = { Bindings: Env; Variables: { db: D1b; cache: Cache; runlevel: number } };
+
+/**
+ * R2 产物 key：`seo/v{版本}/{tid}.html`。版本号是**内容契约版本**——正文口径变更时必须升版，
+ * 否则线上存量产物仍是旧口径全文（R2 对象无法批量删改，换 key 即让旧产物自然失效）。
+ * v2：主题静态页只出标题 + 前 200 字摘要（v1 是全篇正文）。
+ */
+export const SEO_ARTIFACT_VERSION = 2;
+export const seoKey = (tid: number): string => `seo/v${SEO_ARTIFACT_VERSION}/${tid}.html`;
+
+/** 主题静态页摘要字数上限：只吐开头，整篇正文留在登录态（伪造爬虫 UA 也拿不到全文） */
+export const THREAD_PREVIEW_MAX = 200;
+
+/**
+ * 主题静态页可见正文（摘要）：先按付费/隐藏段剥离规则清干净，再取纯文本前 N 字。
+ * 生成侧（写 R2）与分发侧兜底共用，避免两条链路口径漂移。
+ */
+export function threadPreview(messageFmt: string, th: { content_buy: number; files: number; images: number }): string {
+  const raw = needsPurchase({
+    contentBuy: th.content_buy,
+    hasPayBlock: hasPayBlock(messageFmt),
+    attachCount: Number(th.files ?? 0) + Number(th.images ?? 0),
+  })
+    ? redactHideBlocks(redactPaidBlocks(messageFmt))
+    : stripPaidMarkers(messageFmt);
+  const text = plainText(raw);
+  const cut = clipText(text, THREAD_PREVIEW_MAX);
+  return cut && cut.length < text.length ? `${cut}…` : cut;
+}
 
 /** 核心 robots 基线（含 serach-* 历史拼写兼容存量规则）+ 新路径 */
 export const CORE_ROBOTS_BASE = ['User-agent: *', 'Disallow: /admin', 'Disallow: /user-*', 'Disallow: /serach-*'];
@@ -201,19 +229,15 @@ async function buildFallback(
       .bind(tid)
       .first<{ message_fmt: string }>();
     const meta = newPageMeta('thread', rt, setting, { tid, seoTitle: th.subject, lastDate: th.create_date });
+    /* 正文只给摘要：伪造爬虫 UA 也只能拿到开头 200 字，整篇留在登录态；
+       description 顺带用摘要，SERP 仍是真实内容而不是站点通用描述。 */
+    const preview = threadPreview(first?.message_fmt ?? '', th);
+    if (preview) meta.description = clipText(preview, SITE_DESC_MAX);
     const body =
       `<main><article><h1>${escAttr(th.subject)}</h1>` +
       `<p>${escAttr(t('seo.author', { name: th.username }))} · <time datetime="${new Date(th.create_date * 1000).toISOString()}">` +
       `${new Date(th.create_date * 1000).toISOString().slice(0, 10)}</time> · ${escAttr(t('seo.replies', { n: th.posts }))}</p>` +
-      `<div>${
-        needsPurchase({
-          contentBuy: th.content_buy,
-          hasPayBlock: hasPayBlock(first?.message_fmt),
-          attachCount: Number(th.files ?? 0) + Number(th.images ?? 0),
-        })
-          ? redactHideBlocks(redactPaidBlocks(first?.message_fmt ?? ''))
-          : stripPaidMarkers(first?.message_fmt ?? '')
-      }</div></article>` +
+      `<div>${htmlSpecialChars(preview)}</div></article>` +
       `<p><a href="${escAttr(rt.replace(/\/thread\/\d+/, `/thread/${tid}/p/2`))}">${escAttr(t('seo.nextPage'))}</a></p></main>`;
     return { meta, body };
   }
@@ -347,7 +371,7 @@ export function prerender() {
       }
       // thread 预渲染产物：R2 get（I/O 不计 CPU）
       if (route.kind === 'thread' && route.id) {
-        const key = `seo/${route.id}.html`;
+        const key = seoKey(route.id);
         const r2 = c.env.FILES as unknown as { get?: (k: string) => Promise<{ text: () => Promise<string> } | null> };
         const obj = await r2.get?.(key);
         if (obj) {

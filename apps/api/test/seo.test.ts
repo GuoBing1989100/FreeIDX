@@ -223,11 +223,12 @@ describe('爬虫预渲染分发（§16.1 核心管线）', () => {
     expect(html).toContain('<h1>你好世界</h1>');
     expect(html).toContain('DiscussionForumPosting'); // 契约 ⑤：seo 插件贡献 JSON-LD
     expect(html).toContain('og:title');
-    expect(html).toContain('<p>首贴内容</p>');
+    // 兜底页正文只给摘要（纯文本），整篇正文不落预渲染 HTML
+    expect(html).toContain('<div>首贴内容</div>');
   });
 
-  it('R2 已有 seo/2.html 产物 → 直接吐出（生成侧写权在 T2-7）', async () => {
-    const { env } = envFor(undefined, { 'seo/2.html': '<html>PRERENDERED</html>' });
+  it('R2 已有 seo/v2/2.html 产物 → 直接吐出（生成侧写权在 T2-7）', async () => {
+    const { env } = envFor(undefined, { 'seo/v2/2.html': '<html>PRERENDERED</html>' });
     const res = await app.request('/thread/2', { headers: BOT }, env as never);
     expect(await res.text()).toBe('<html>PRERENDERED</html>');
   });
