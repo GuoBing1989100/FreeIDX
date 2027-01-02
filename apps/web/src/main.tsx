@@ -5,6 +5,7 @@ import { BrowserRouter } from 'react-router';
 import { loadLocaleBundle } from '@freeidx/shared/i18n/bundles';
 import { App } from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { ScrollManager } from './components/ScrollManager';
 import { I18nProvider, initialLocale } from './lib/i18n';
 import { queryClient } from './lib/query-client';
 import { getRankThreads, getRankUsers } from './lib/api';
@@ -92,6 +93,7 @@ void (async () => {
     <StrictMode>
       <QueryClientProvider client={queryClient}>
         <BrowserRouter>
+          <ScrollManager />
           <I18nProvider>
             <ThemeProvider theme={theme}>
               <ErrorBoundary>

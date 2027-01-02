@@ -71,7 +71,10 @@ export async function noticeSendMany(
   if (stmts.length) await db.batch(stmts);
 }
 
+/* 楼层锚点必须和前端 PostCard 的 DOM id 对齐（`id={`pid-${pid}`}`）：
+   原来写成 `#${pid}` 是个空锚点，点通知进来既跳不到楼层、还会被浏览器把哈希当无效目标丢掉。 */
 const threadHref = (tid: number) => `/thread/${tid}`;
+const postHref = (tid: number, pid: number) => `${threadHref(tid)}#pid-${pid}`;
 
 /** 评论通知（回复分支）：回复了你的《主题》+ 回复摘要 */
 export function noticeReplyHtml(tid: number, subject: string, pid: number, message: string, t: ApiT = t0): string {
@@ -79,9 +82,9 @@ export function noticeReplyHtml(tid: number, subject: string, pid: number, messa
   const brief = noticeSubstr(message, 40);
   const topic = `<a href="${threadHref(tid)}">${t('notice.topicWrap', { subject: sub })}</a>`;
   return (
-    `<div class="comment-info"><a class="mr-1 text-grey" href="${threadHref(tid)}#${pid}">${t('notice.replyAnchor')}</a>` +
+    `<div class="comment-info"><a class="mr-1 text-grey" href="${postHref(tid, pid)}">${t('notice.replyAnchor')}</a>` +
     `${t('notice.replyTemplate', { topic })}</div>` +
-    `<div class="single-comment"><a href="${threadHref(tid)}#${pid}">${brief}</a></div>`
+    `<div class="single-comment"><a href="${postHref(tid, pid)}">${brief}</a></div>`
   );
 }
 
@@ -97,10 +100,10 @@ export function noticeQuoteHtml(
   const sub = noticeSubstr(subject, 20);
   const topic = `<a href="${threadHref(tid)}">${t('notice.topicWrap', { subject: sub })}</a>`;
   return (
-    `<div class="comment-info"><a class="mr-1 text-grey" href="${threadHref(tid)}#${pid}">${t('notice.replyAnchor')}</a>` +
+    `<div class="comment-info"><a class="mr-1 text-grey" href="${postHref(tid, pid)}">${t('notice.replyAnchor')}</a>` +
     `${t('notice.quoteTemplate', { topic })}</div>` +
     `<div class="quote-comment">${noticeSubstr(quoteMessage, 40)}</div>` +
-    `<div class="reply-comment"><a href="${threadHref(tid)}#${pid}">${noticeSubstr(replyMessage, 40)}</a></div>`
+    `<div class="reply-comment"><a href="${postHref(tid, pid)}">${noticeSubstr(replyMessage, 40)}</a></div>`
   );
 }
 

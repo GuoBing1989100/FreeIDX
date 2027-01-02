@@ -720,6 +720,17 @@ export function ThreadPage() {
 
   const fid = th?.fid ?? 0;
 
+  /* 回帖成功后的定位：新回帖落在列表末尾（第 1 页最后一条），不主动跳过去，
+     用户发完只看到自己还在原地，会以为没发出去。等数据刷新回来、楼层 DOM 出现再滚。 */
+  const [jumpPid, setJumpPid] = useState(0);
+  useEffect(() => {
+    if (!jumpPid) return;
+    const el = document.getElementById(`pid-${jumpPid}`);
+    if (!el) return; // 数据/分包还没到，等下一次 d 变化重试
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setJumpPid(0);
+  }, [jumpPid, d]);
+
   /* 回帖金币到账轻提示：gain 由后端按实际发放结果生成，3 秒自动消失 */
   const [replyGain, setReplyGain] = useState('');
   useEffect(() => {
@@ -777,6 +788,7 @@ export function ThreadPage() {
       setQuoted(null);
       // 回复奖励实际到账才提示（后端已判首次回复防重）
       if (data.gain) setReplyGain(data.gain);
+      if (!light.threadReplyReload) setJumpPid(data.pid);
       // thread_reply_reload：整页刷新替代增量失效（失败回滚仍走 onError）
       if (light.threadReplyReload) window.location.reload();
     },
