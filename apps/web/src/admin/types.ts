@@ -928,3 +928,20 @@ export interface AdminNoticeRow {
   ann_aid: number | null;
   ann_isshow: number | null;
 }
+
+/** 违禁词配置（GET/PUT /api/admin/sensitive）：词表整量落地，命中即拒绝发布 */
+export interface AdminSensitiveCfg {
+  on: number;
+  words: string[];
+  minChars: number;
+  maxChars: number;
+}
+
+/** 违禁词试跑结果（POST /api/admin/sensitive/test） */
+export interface AdminSensitiveTestResult {
+  on: number;
+  hits: string[];
+  chars: number;
+  minChars: number;
+  maxChars: number;
+}

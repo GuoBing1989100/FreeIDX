@@ -730,6 +730,46 @@ html {
   border-left: 5px solid #0084ff;
   padding: 0.5rem 0.75rem;
 }
+/* 引用块里的作者头像：服务端输出的是 Discuz 遗留类名 avatar-1（本仓库无此规则），
+   只靠 class 时 <img> 按头像原图尺寸渲染 —— 240px 一大块，把引用块撑成「巨大头像 + 一句话」。
+   尺寸走 CSS 是为了连存量已落库的旧 HTML 一起修好（新帖另有 width/height 属性兜底）。 */
+.post-body blockquote img {
+  display: inline-block;
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 9999px;
+  object-fit: cover;
+  vertical-align: -0.22rem;
+  margin-right: 0.3rem;
+}
+/* 引用块作者名与摘要：小字灰调，和正文拉开层次（原来作者名与正文同色同字号） */
+.post-body blockquote .user {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 0.25rem;
+  font-weight: 500;
+  color: var(--color-zh-blue);
+}
+.post-body blockquote .user:hover {
+  color: var(--color-zh-blue-hover);
+}
+/* 长代码块折叠（PostBody 脚本给超过 22rem 的 pre 打 code-folded）：折叠态隐藏溢出并压一层暗渐变，
+   点击注入的「展开代码」按钮切换；展开后恢复 CSS 默认的横向滚动。 */
+.post-body pre.code-folded {
+  max-height: 22rem;
+  overflow: hidden;
+}
+.post-body pre.code-folded::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3.25rem;
+  pointer-events: none;
+  border-radius: 0 0 6px 6px;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0) 0%, #0f172a 90%);
+}
 /* 视频外链播放器（B 站/YouTube/Vimeo/优酷）：铺满正文可用宽度、16:9 等比，
    属性里的 width/height 只作 CSS 未生效时的兜底与首屏比例预留 */
 .post-body iframe.video-embed,

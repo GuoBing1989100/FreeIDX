@@ -383,7 +383,7 @@ describe('内容写接口集成（T2-6 DoD）', () => {
     const fmt = String(ins?.params[7] ?? '');
     expect(fmt).not.toContain('<script>'); // 写侧定稿已净化
     expect(fmt).toContain('hi');
-    expect(r.calls.length).toBeLessThanOrEqual(28); // 原 25 + forumlist L2 读 + runtime 原子 UPSERT 各 1
+    expect(r.calls.length).toBeLessThanOrEqual(29); // 原 25 + forumlist L2 读 + runtime 原子 UPSERT 各 1 + 违禁词配置首读（每 isolate 60s 一次）
   });
 
   it('回复奖励帖：首次回复 → golds 增加 + 写奖励账本，消息含金币+50', async () => {

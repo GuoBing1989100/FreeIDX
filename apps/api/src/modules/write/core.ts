@@ -27,6 +27,7 @@ import type { D1b, Stmt } from '../../core/db';
 import type { Cache } from '../../core/cache';
 import type { Env } from '../../types/env';
 import { postMessageFmt, MESSAGE_MAX_CHARS } from '../../core/fmt';
+import { assertContent } from '../../core/sensitive';
 import { paidSummaryNote } from '../../core/i18n';
 import { bumpListEpoch } from '../../core/cache/edge';
 import { forumAccessMod, forumAccessUser, type AccessCtx } from '../../core/access';
@@ -145,13 +146,19 @@ export function assertNotBanned(author: AuthorRow, t: ApiT): void {
 /* -------------------------------- 内部工具 -------------------------------- */
 
 /** 引用块：正文原文 → 去标签转义截 100 → 带头像/用户名链接的 blockquote */
+/**
+ * 引用块 HTML（写时定稿，随 message_fmt 落库）。
+ * 头像必须带 width/height 属性：`avatar-1` 是 Discuz 遗留类名，本站样式表从来没有对应规则，
+ * 只给 class 的话 <img> 会按上传头像原图尺寸（240px）渲染，引用块里顶出一大块空白（2027-01 线上实例）。
+ * 属性是「样式没加载到」时的兜底，最终尺寸仍由 globals.css 的 blockquote img 规则统一。
+ */
 function postQuoteHtml(uid: number, username: string, avatar: number, brief: string): string {
   const userHref = `/user/${uid}`;
   const avatarSrc = avatar > 0 ? `/files/avatar/${String(uid).padStart(9, '0').slice(0, 3)}/${uid}.png?v=${avatar}` : '';
   return (
     '<blockquote class="blockquote">' +
     `<a href="${userHref}" class="text-small text-muted user">` +
-    `<img class="avatar-1" src="${avatarSrc}">` +
+    `<img class="avatar-1" width="16" height="16" alt="" src="${avatarSrc}">` +
     `${username}</a>${brief}</blockquote>`
   );
 }
@@ -378,6 +385,8 @@ export async function createThreadCore(
   const doctype = Number(draft.doctype ?? 0);
   if (doctype > 10) throw new AppError(Code.VALIDATION_ERROR, t('write.doctypeUnsupported'));
   if (codeLen(message) > MESSAGE_MAX_CHARS) throw new AppError(Code.FORM_MESSAGE_TOO_LONG, t('write.contentTooLong'));
+  // 违禁词 / 字数闸门：命中即拒（标题与正文同一套规则，站长豁免见 core/sensitive.ts）
+  await assertContent(deps, viewer.gid, t, subject, message);
 
   // 外链图片转存：写时定稿前下载到 R2 并把 src 改写为站内地址（失败保留外链，不阻断发帖）
   const localized = await localizeRemoteImages({ db: deps.db, env: deps.env }, { uid: viewer.uid, message });
@@ -563,6 +572,8 @@ export async function createReplyCore(
   if (!message.trim()) throw new AppError(Code.VALIDATION_ERROR, t('write.contentRequired'));
   const doctype = Number(draft.doctype ?? 0);
   if (codeLen(message) > MESSAGE_MAX_CHARS) throw new AppError(Code.FORM_MESSAGE_TOO_LONG, t('write.contentTooLong'));
+  // 违禁词 / 字数闸门（回帖口径同主题；不带标题判定）
+  await assertContent(deps, viewer.gid, t, '', message);
 
   // 外链图片转存：写时定稿前下载到 R2 并把 src 改写为站内地址（失败保留外链，不阻断回帖）
   const localized = await localizeRemoteImages({ db: deps.db, env: deps.env }, { uid: viewer.uid, message });

@@ -15,6 +15,7 @@ import { AppError, ok } from '../../middleware/envelope';
 import type { D1b, Stmt } from '../../core/db';
 import type { Cache } from '../../core/cache';
 import { postMessageFmt } from '../../core/fmt';
+import { assertContent } from '../../core/sensitive';
 import { bumpListEpoch } from '../../core/cache/edge';
 import { canDeletePost, canUpdatePost, forumAccessMod, forumAccessUser } from '../../core/access';
 import { forumLangOf, loadSetting, loadViewer, reqIp } from '../../core/loaders';
@@ -202,6 +203,9 @@ async function updatePost(c: Ctx): Promise<Response> {
   if (!message.trim()) throw new AppError(Code.VALIDATION_ERROR, t('write.contentRequired'));
   // 编辑上限 2048000（与创建上限 2028000 不一致，按既有行为保留）
   if (codeLen(message) > 2_048_000) throw new AppError(Code.FORM_MESSAGE_TOO_LONG, t('write.contentTooLong'));
+  /* 违禁词闸门（编辑同口径，否则「先发干净帖、再改出违禁内容」就是一条绕过路径）；
+     字数上下限不在此判定：存量短帖一旦被改一个字就被最小值拦下，属于误伤。 */
+  await assertContent(core, viewer.gid, t, b.subject !== undefined ? String(b.subject) : thread.subject, message, { skipLength: true });
 
   // 外链图片转存：写时定稿前下载到 R2 并把 src 改写为站内地址（失败保留外链，不阻断编辑）
   const localized = await localizeRemoteImages({ db: core.db, env: c.env }, { uid: viewer.uid, message });

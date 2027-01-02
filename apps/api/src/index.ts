@@ -56,6 +56,7 @@ import { adminRuntimeRoutes } from './modules/admin/runtime';
 import { adminMaintenanceRoutes } from './modules/admin/maintenance';
 import { adminExtensionsRoutes } from './modules/admin/extensions';
 import { adminCheckRoutes } from './modules/admin/check';
+import { adminSensitiveRoutes } from './modules/admin/sensitive';
 import { adminEmailRoutes } from './modules/admin/email';
 import { adminPaymentRoutes } from './modules/admin/payment';
 import { adminGoldCardRoutes } from './modules/admin/goldcard';
@@ -331,6 +332,8 @@ app.route('/', adminPointRoutes());
 app.route('/', adminNoticeRoutes());
 // 内容审核后台（tt_check）：三道审核队列 + 回收站 + 矩阵设置 + 清空回收站
 app.route('/', adminCheckRoutes());
+// 违禁词后台（core/sensitive.ts）：开关 / 字数上下限 / 词表整量保存 / 试跑检测
+app.route('/', adminSensitiveRoutes());
 // 加V认证后台：审核两列表 + 通过/拒绝 + 手动加V + 收费参数
 app.route('/', adminVRoutes());
 // MCP 服务（插件 id=mcp）后台：个人访问令牌 CRUD（明文只在创建响应出现一次）

@@ -79,6 +79,12 @@ export function policyFor(key: string): KeyPolicy {
    * 只挂 L2：消费判定要权威（各 isolate 的 L0 旧值等于没有标记）。
    */
   if (key.startsWith('pow_used:')) return { ttl: 300, layers: ['L2'] };
+  /**
+   * 违禁词配置（core/sensitive.ts）：词表可达数千条，体积远大于普通配置键，
+   * 只挂进程内 L0（命中即读内存，不占 D1 读写）；跨 isolate 靠 60s 自然过期，
+   * 后台保存时本 isolate 的 cache.del 立即生效。写链路每次请求最多因此多 1 次 D1 读（每 isolate 每 60s 一次）。
+   */
+  if (key === 'sensitive:cfg') return { ttl: 60, layers: ['L0'] };
   // 注册 IP 桶（小时 / 天）：同属计数型键，只挂 L2 —— L0 旧值会把「每 IP 每小时 N 个」放大成 N×isolate 数
   if (key.startsWith('reg_ip_d:')) return { ttl: 86400, layers: ['L2'] };
   if (key.startsWith('reg_ip:')) return { ttl: 3600, layers: ['L2'] };

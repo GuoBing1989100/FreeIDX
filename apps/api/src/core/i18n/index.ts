@@ -170,6 +170,10 @@ export const API_MESSAGES: Record<string, MsgDict> = {
 
   'write.contentRequired': M('请输入内容', '請輸入內容'),
   'write.contentTooLong': M('内容过长', '內容過長'),
+  /* 违禁词与字数闸门（core/sensitive.ts）：命中即拒，文案直接告诉用户改哪里 */
+  'write.contentTooShort': M('正文太短：至少 {n} 字', '正文太短：至少 {n} 字'),
+  'write.contentTooLongLimit': M('正文超出长度上限：最多 {n} 字', '正文超出長度上限：最多 {n} 字'),
+  'write.sensitiveBlocked': M('内容包含违禁词「{w}」，请修改后再发布', '內容包含違禁詞「{w}」，請修改後再發布'),
   'write.doctypeUnsupported': M('不支持的文档类型', '不支援的文件類型'),
   'write.postCreateFailed': M('创建帖子失败', '建立帖子失敗'),
   'write.threadCreateFailed': M('创建主题失败', '建立主題失敗'),
@@ -442,6 +446,9 @@ export const API_MESSAGES: Record<string, MsgDict> = {
   'admin.positionRequired': M('position 不能为空', 'position 不能為空'),
   'admin.slotTypeInvalid': M('type 需为 html/image/adsense', 'type 需為 html/image/adsense'),
   'admin.configInvalid': M('config 需为 JSON 对象', 'config 需為 JSON 物件'),
+  /* 违禁词后台（modules/admin/sensitive.ts） */
+  'admin.sensitiveTooMany': M('词条数量超出上限（最多 {n} 条），请分批保存', '詞條數量超出上限（最多 {n} 條），請分批儲存'),
+  'admin.sensitiveLimitInvalid': M('最少字数不能大于最多字数', '最少字數不能大於最多字數'),
   'admin.secretInvalid': M('secret 需为 JSON 对象', 'secret 需為 JSON 物件'),
   'admin.secretPatchInvalid': M('secretPatch 需为 JSON 对象', 'secretPatch 需為 JSON 物件'),
   'admin.masterKeyMissing': M('未配置 SECRETS_MASTER_KEY，无法保存私密项', '未設定 SECRETS_MASTER_KEY，無法儲存私密項'),

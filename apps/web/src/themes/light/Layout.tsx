@@ -164,12 +164,18 @@ function SearchForm({
   );
 }
 
-/** 右缘回顶：50×25 左半圆角，滚动 200px 后滑入 */
+/**
+ * 回顶按钮（右下角，滚动超过 400px 才滑入）：
+ * 原实现是右缘中段 50×25 的浅色半圆片 + 灰色小箭头，缩进在竖排悬浮条里几乎看不见（2027-01 反馈）。
+ * 现在改成白底胶囊 + 品牌蓝图标/文字，hover 反色成蓝底白字：
+ *  - 有文字而不是纯图标，第一次来的人不用猜「那个三角是干嘛的」；
+ *  - 手机端只留图标（44px 圆形触控区，符合最小可点尺寸），避免遮住正文。
+ */
 function GoTop() {
   const t = useT();
   const [show, setShow] = useState(false);
   useEffect(() => {
-    const onScroll = () => setShow(window.scrollY > 80);
+    const onScroll = () => setShow(window.scrollY > 400);
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
@@ -181,11 +187,12 @@ function GoTop() {
       title={t('back_to_top')}
       onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
       className={cx(
-        'fixed right-0 top-[200px] z-[1000] flex h-[25px] w-[50px] items-center justify-center rounded-l-[15px] bg-card text-zh-grey shadow-[0_1px_4px_rgba(0,0,0,0.08)] transition-transform duration-300 hover:text-brand',
-        show ? 'translate-x-0' : 'translate-x-[60px]',
+        'fixed bottom-6 right-4 z-[1000] flex h-11 items-center gap-1.5 rounded-full bg-card px-3 text-brand shadow-[0_4px_18px_rgba(0,0,0,0.16)] ring-1 ring-black/5 transition-all duration-300 hover:bg-brand hover:text-white hover:shadow-[0_6px_22px_rgba(64,158,255,0.45)] sm:right-6 sm:px-3.5',
+        show ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-3 opacity-0',
       )}
     >
-      <Icon name="chevron_up" className="size-4" />
+      <Icon name="chevron_up" className="size-5 shrink-0" />
+      <span className="hidden text-sm font-medium sm:inline">{t('back_to_top')}</span>
     </button>
   );
 }

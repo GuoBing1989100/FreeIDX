@@ -14,6 +14,8 @@ import type {
   AdminGoldCardRow,
   AdminCheckPostRow,
   AdminCheckSetting,
+  AdminSensitiveCfg,
+  AdminSensitiveTestResult,
   AdminCheckThreadRow,
   AdminForumRow,
   AdminOrderRow,
@@ -466,6 +468,12 @@ export const getCheckUsers = (q: { ok: 0 | -1; page?: number; size?: number }) =
 export const getCheckRecycle = (q: { page?: number; size?: number }) =>
   apiGet<PageData<AdminCheckThreadRow>>(`/api/admin/check/recycle${qs(q)}`);
 export const getCheckSetting = () => apiGet<AdminCheckSetting>('/api/admin/check/setting');
+/** 违禁词过滤（本站新增）：开关 / 字数上下限 / 词表 */
+export const getSensitive = () => apiGet<AdminSensitiveCfg>('/api/admin/sensitive');
+export const putSensitive = (body: { on: 0 | 1; minChars: number; maxChars: number; words: string[] }) =>
+  apiSend<AdminSensitiveCfg>('PUT', '/api/admin/sensitive', body);
+/** 试跑：粘贴一段文字看会命中哪些词、当前字数落在哪个区间 */
+export const testSensitive = (text: string) => apiSend<AdminSensitiveTestResult>('POST', '/api/admin/sensitive/test', { text });
 /** 保存审核设置：开关 + 组/板块矩阵（服务端先全清后置选中） */
 export const putCheckSetting = (body: {
   user_check: 0 | 1;

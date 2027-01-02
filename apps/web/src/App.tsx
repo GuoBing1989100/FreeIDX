@@ -61,6 +61,8 @@ const BadgeAdminPage = lazyPage(() => import('./admin/pages/BadgeAdminPage'), 'B
 const PayIncomePage = lazyPage(() => import('./admin/pages/PayIncomePage'), 'PayIncomePage');
 const NoticeAdminPage = lazyPage(() => import('./admin/pages/NoticeAdminPage'), 'NoticeAdminPage');
 const CheckPage = lazyPage(() => import('./admin/pages/CheckPage'), 'CheckPage');
+/* 违禁词过滤（本站新增）：开关 + 字数上下限 + 词表 + 试跑 */
+const SensitivePage = lazyPage(() => import('./admin/pages/SensitivePage'), 'SensitivePage');
 const AdminVPage = lazyPage(() => import('./admin/pages/AdminVPage'), 'AdminVPage');
 
 /**
@@ -143,6 +145,8 @@ function AdminRoutes() {
           <Route path="notices/*" element={<NoticeAdminPage />} />
           {/* 内容审核八档：待审/未过审 主题·回帖·用户 + 回收站 + 设置 */}
           <Route path="check/*" element={<CheckPage />} />
+          {/* 违禁词过滤：开关 + 字数上下限 + 词表（命中即拒绝发布）+ 试跑 */}
+          <Route path="sensitive" element={<SensitivePage />} />
           {/* 加V认证四档：待审核 / 已通过 / 手动加V / 收费设置 */}
           <Route path="v/*" element={<AdminVPage />} />
           {/* 版本更新（系统分组最后一项）：路径用 update，勿再用 about（前台「关于」语义） */}

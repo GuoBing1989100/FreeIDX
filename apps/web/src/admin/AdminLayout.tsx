@@ -57,6 +57,9 @@ const MENU: MenuGroup[] = [
       { key: 'thread', to: '/admin/threads', label: { textKey: 'admin_menu_thread_list', fallback: 'Thread List' }, icon: 'message', prefixes: ['/admin/threads'] },
       /* 「内容审核」后台：8 档同页切换（待审/未过审 主题·回帖·用户 + 回收站 + 设置） */
       { key: 'check', to: '/admin/check', label: { textKey: 'admin_menu_content_check', fallback: 'Content Review' }, icon: 'shield', prefixes: ['/admin/check'] },
+      /* 「违禁词过滤」也是内容治理的一部分（命中即拒绝发布），挂在内容分组、紧跟内容审核；
+         icon 用 warning_circle（警示），与 shield(审核)/message(帖子) 区分 */
+      { key: 'sensitive', to: '/admin/sensitive', label: { textKey: 'admin_menu_sensitive', fallback: 'Word Filter' }, icon: 'warning_circle', prefixes: ['/admin/sensitive'] },
     ],
   },
   {
