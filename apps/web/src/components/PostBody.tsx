@@ -16,8 +16,16 @@ const BTN_CLS =
 /** 展开/收起按钮：排在复制按钮下方（top-9），折叠态用品牌色描边，一眼能找到 */
 const FOLD_BTN_CLS =
   'absolute right-2 top-9 rounded-[3px] border border-brand/50 bg-[rgba(255,255,255,0.92)] px-1.5 py-0.5 text-[11px] font-medium leading-none text-brand transition-colors hover:bg-brand hover:text-white';
-/** 折叠判定阈值（px）：超过就收成预览，避免整屏代码把楼层挤下去 */
+/** 代码块折叠阈值（px）：超过就收成预览，避免整屏代码把楼层挤下去 */
 const FOLD_MAX = 352;
+/**
+ * 整楼折叠阈值（px，约一屏高）：很多人把 PHP/日志**直接粘成纯文本**而不插代码块，
+ * `<pre>` 一个都没有，楼层照样占两屏；这里兜底把过长正文收成 26rem 预览。
+ */
+const FOLD_BODY_MAX = 672;
+/** 整楼折叠按钮：底部居中胶囊（z-[1] 保证盖在渐变遮罩之上） */
+const BODY_BTN_CLS =
+  'absolute bottom-2 left-1/2 z-[1] -translate-x-1/2 rounded-full border border-brand/40 bg-[rgba(255,255,255,0.95)] px-3.5 py-1 text-[12px] font-medium leading-none text-brand shadow-[0_2px_8px_rgba(0,0,0,0.08)] transition-colors hover:bg-brand hover:text-white';
 
 async function copyText(text: string): Promise<boolean> {
   try {
@@ -100,9 +108,31 @@ export function PostBody({ html, className, id, onClick }: PostBodyProps) {
       pre.appendChild(foldBtn);
       foldBtns.push(foldBtn);
     }
+    /* 整楼折叠：若已有折叠中的代码块，说明「长」是代码块的锅、由上面的按钮负责，
+       不再整楼折叠（否则两个「展开」叠在一起，用户不知道该点哪个）。 */
+    let bodyBtn: HTMLButtonElement | null = null;
+    if (!root.querySelector('pre.code-folded') && root.scrollHeight > FOLD_BODY_MAX) {
+      root.classList.add('post-folded');
+      if (getComputedStyle(root).position === 'static') root.style.position = 'relative';
+      bodyBtn = document.createElement('button');
+      bodyBtn.type = 'button';
+      bodyBtn.dataset.bodyFold = '1';
+      bodyBtn.className = BODY_BTN_CLS;
+      bodyBtn.textContent = t('post_expand');
+      bodyBtn.addEventListener('click', (e) => {
+        /* 楼层本身有点击处理（图片灯箱等）：不拦的话点「展开」会顺带打开图片 */
+        e.stopPropagation();
+        const folded = root.classList.toggle('post-folded');
+        bodyBtn!.textContent = folded ? t('post_expand') : t('post_collapse');
+      });
+      root.appendChild(bodyBtn);
+    }
     return () => {
       for (const b of btns) b.remove();
       for (const b of foldBtns) b.remove();
+      bodyBtn?.remove();
+      root.classList.remove('post-folded');
+      root.style.position = '';
     };
   }, [html, t]);
 

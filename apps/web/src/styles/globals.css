@@ -759,6 +759,23 @@ html {
   max-height: 22rem;
   overflow: hidden;
 }
+/* 整楼折叠（PostBody 兜底：正文自身超过约一屏，常见于把 PHP 代码直接粘成纯文本、没有 <pre>）：
+   收成 26rem 预览 + 底部渐变，「展开全文 / 收起」按钮由脚本注入并置顶于渐变之上。 */
+.post-body.post-folded {
+  position: relative;
+  max-height: 26rem;
+  overflow: hidden;
+}
+.post-body.post-folded::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 5rem;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, hsl(var(--card)) 92%);
+}
 .post-body pre.code-folded::after {
   content: '';
   position: absolute;

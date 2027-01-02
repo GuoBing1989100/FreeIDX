@@ -772,7 +772,9 @@
     "bounty_cancel_confirm": "確認取消懸賞？凍結的 {amount} 金幣將全額退回你的帳戶。",
     "invite_code": "邀請碼",
     "code_expand": "展開程式碼",
-    "code_collapse": "收合程式碼"
+    "code_collapse": "收合程式碼",
+    "post_expand": "展開全文",
+    "post_collapse": "收合"
   },
   "admin": {
     "site_text_i18n_title": "{field}多語言",

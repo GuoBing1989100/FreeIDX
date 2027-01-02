@@ -772,7 +772,9 @@
     "bounty_cancel_confirm": "确认取消悬赏？冻结的 {amount} 金币将全额退回你的账户。",
     "invite_code": "邀请码",
     "code_expand": "展开代码",
-    "code_collapse": "收起代码"
+    "code_collapse": "收起代码",
+    "post_expand": "展开全文",
+    "post_collapse": "收起"
   },
   "admin": {
     "site_text_i18n_title": "{field}多语言",
