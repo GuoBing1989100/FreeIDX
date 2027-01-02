@@ -691,19 +691,33 @@ export function Layout({ children }: { children?: ReactNode }) {
                     {light.headerNoticeIcon && (
                       <Link
                         to="/me?s=notices"
-                        className="relative flex size-10 items-center justify-center text-ink-soft transition-colors hover:text-brand"
+                        className="relative mr-1 flex size-11 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-brand/10 hover:text-brand"
                         aria-label={
                           (me.unreadNotices ?? 0) > 0
                             ? t('message_unread_count', { count: me.unreadNotices ?? 0 })
                             : t('messages_short')
                         }
-                        title={t('messages_short')}
+                        title={
+                          (me.unreadNotices ?? 0) > 0
+                            ? t('message_unread_count', { count: me.unreadNotices ?? 0 })
+                            : t('messages_short')
+                        }
                       >
-                        <Icon name="bell" className="size-[18px]" />
+                        <Icon
+                          name="bell"
+                          className={cx(
+                            'size-[22px] transition-transform',
+                            (me.unreadNotices ?? 0) > 0 ? 'text-destructive' : '',
+                          )}
+                        />
                         {(me.unreadNotices ?? 0) > 0 && (
-                          <span className="absolute right-0.5 top-0.5 min-w-4 rounded-full bg-destructive px-1 text-center text-[11px] font-medium leading-4 text-white tabular-nums">
-                            {(me.unreadNotices ?? 0) > 99 ? '99+' : me.unreadNotices}
-                          </span>
+                          <>
+                            {/* 呼吸光晕：一眼能看见「有新消息」，静态小圆点太容易被忽略 */}
+                            <span className="pointer-events-none absolute right-1 top-1.5 size-2.5 animate-ping rounded-full bg-destructive/70" />
+                            <span className="absolute right-0 top-1 flex h-[19px] min-w-[19px] items-center justify-center rounded-full bg-destructive px-1 text-center text-[11.5px] font-bold leading-none text-white shadow-[0_1px_4px_rgba(220,53,69,0.55)] ring-2 ring-white tabular-nums">
+                              {(me.unreadNotices ?? 0) > 99 ? '99+' : me.unreadNotices}
+                            </span>
+                          </>
                         )}
                       </Link>
                     )}
@@ -1135,7 +1149,7 @@ export function Layout({ children }: { children?: ReactNode }) {
             >
               <Icon name="message" className="size-[20px]" />
               {(me?.unreadNotices ?? 0) > 0 && (
-                <span className="absolute right-[18%] top-[6px] min-w-4 rounded-full bg-destructive px-1 text-center text-[11px] leading-4 text-white tabular-nums">
+                <span className="absolute right-[16%] top-[4px] flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-destructive px-1 text-center text-[11px] font-bold leading-none text-white shadow-[0_1px_3px_rgba(220,53,69,0.5)] ring-2 ring-white tabular-nums">
                   {(me?.unreadNotices ?? 0) > 99 ? '99+' : me?.unreadNotices}
                 </span>
               )}
