@@ -487,6 +487,7 @@ export type FrontKey =
   | 'net_slow_hint'
   | 'new_badge'
   | 'new_members'
+  | 'new_message_unread_tip'
   | 'new_password_mismatch'
   | 'new_reply'
   | 'new_thread'
