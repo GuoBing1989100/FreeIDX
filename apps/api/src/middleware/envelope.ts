@@ -42,6 +42,9 @@ export function handleError(err: Error, c: Context) {
   }
   if (err instanceof AppError) {
     const body = { code: err.code, message: err.message, ...err.extra };
+    /* 403 = 资源存在但无权（VIP 墙等）：除 HTTP 状态码外再补一条响应头声明。
+       有些爬虫/抓取服务只读 header 不解析 meta，光靠页面里的 noindex 拦不住它们。 */
+    if (err.status === 403) c.header('X-Robots-Tag', 'noindex, nofollow');
     return err.status === 200 ? c.json(body) : c.json(body, err.status as 400);
   }
   console.error('[envelope] unhandled error:', err);

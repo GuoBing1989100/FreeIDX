@@ -775,7 +775,10 @@
     "code_collapse": "收起代码",
     "post_expand": "展开全文",
     "post_collapse": "收起",
-    "copy_floor_link": "复制本楼链接"
+    "copy_floor_link": "复制本楼链接",
+    "share_thread": "分享",
+    "link_copied": "链接已复制",
+    "link_copy_failed": "复制失败，请手动复制地址栏"
   },
   "admin": {
     "site_text_i18n_title": "{field}多语言",

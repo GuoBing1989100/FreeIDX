@@ -5,6 +5,7 @@ import { Code, PageSize, type FavoriterItem, type FrontKey, type HotPostsData, t
 import { LoadFailed } from '../../../components/LoadFailed';
 import { acceptBounty, cancelBounty, ApiError, apiGet, checkAudit, createReply, deletePost, fetchPostReplies, fetchQuickReplyMessage, fetchThreadContent, fetchThreadMe, fmtDate, getThreadPaylist, modThreads, payThread, recycleThread, rewardThread, tipThread, toggleFavorite, toggleLike, togglePostLike, updatePost } from '../../../lib/api';
 import { apiErrorMessage } from '../../../lib/errors';
+import { copyText } from '../../../lib/clipboard';
 import { clearComposeDraft, editScope, readComposeDraft, writeComposeDraft, type ComposeDraft } from '../../../lib/compose-draft';
 import { idParam, posInt } from '../../../lib/params';
 import { AttachRows } from '../../../components/AttachRows';
@@ -230,6 +231,11 @@ export function ThreadPage() {
   const [collapsed, setCollapsed] = useState(false);
   const [quick, setQuick] = useState('');
   const [quickErr, setQuickErr] = useState('');
+  /* 快捷回复的表情面板开关 + 输入框引用（要在光标处插入，不能只会追加到末尾） */
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const quickTaRef = useRef<HTMLTextAreaElement>(null);
+  /* 分享结果轻提示（复制成功/失败），2 秒自清 */
+  const [shareTip, setShareTip] = useState('');
   const { markRead } = useReadUnread();
   const me = useAuth((s) => s.me);
   const refreshMe = useAuth((s) => s.refresh);
@@ -880,6 +886,45 @@ export function ThreadPage() {
   };
 
   /** overrideText：快速回复下拉选中即发（赋值后立刻提交，不等 React 状态回写） */
+  /** 在光标处插入表情（textarea 原生 setRangeText 会把光标吞到末尾，这里手动复位） */
+  const insertEmoji = (ch: string) => {
+    const ta = quickTaRef.current;
+    if (!ta) {
+      setQuick((v) => v + ch);
+      return;
+    }
+    const start = ta.selectionStart ?? ta.value.length;
+    const end = ta.selectionEnd ?? start;
+    setQuick(ta.value.slice(0, start) + ch + ta.value.slice(end));
+    requestAnimationFrame(() => {
+      ta.focus();
+      ta.setSelectionRange(start + ch.length, start + ch.length);
+    });
+  };
+
+  /** 分享主题：移动端优先系统分享面板（微信/QQ 都在里面），桌面直接复制链接 */
+  const shareThread = async () => {
+    const url = `${window.location.origin}/thread/${tid}`;
+    const nav = navigator as Navigator & { share?: (d: { title?: string; url?: string }) => Promise<void> };
+    if (nav.share) {
+      try {
+        await nav.share({ title: th?.subject ?? '', url });
+        return;
+      } catch {
+        /* 用户取消分享 → 静默，不再弹「已复制」打扰 */
+        return;
+      }
+    }
+    setShareTip((await copyText(url)) ? t('link_copied') : t('link_copy_failed'));
+  };
+
+  /* 分享提示 2 秒自动消失 */
+  useEffect(() => {
+    if (!shareTip) return;
+    const timer = window.setTimeout(() => setShareTip(''), 2000);
+    return () => window.clearTimeout(timer);
+  }, [shareTip]);
+
   const submitQuick = async (overrideText?: string) => {
     setQuickErr('');
     const text = (overrideText ?? quick).trim();
@@ -1050,7 +1095,18 @@ export function ThreadPage() {
   };
 
   const href = (p: number) => (p === 1 ? `/thread/${tid}` : `/thread/${tid}/p/${p}`);
-  /** 卡脚/悬浮条“回复”钮：滚到快捷回复框并聚焦 */
+  /* 快捷回复的表情表：一串 unicode 表情，插进纯文本 textarea 后随手就能发。
+   这里刻意不用站内 emoicon 图片（<img class="em_icon">）：快捷回复走的是纯文本 → 转义成 <p>，
+   标签会被 esc 成可见字符。想要图文混排请点「高级回复」，那里是富文本编辑器。 */
+const QUICK_EMOJIS = [
+  '😀', '😄', '😁', '😆', '😅', '🤣', '😂', '😊', '😍', '🤩',
+  '😎', '🤔', '😏', '😴', '😪', '😢', '😭', '😡', '🥺', '😱',
+  '👍', '👎', '👏', '🙏', '💪', '🤝', '👌', '✌️', '🤞', '🫡',
+  '❤️', '💔', '🔥', '✨', '🎉', '🌹', '☕', '🍺', '🎁', '💰',
+  '✅', '❌', '⚠️', '❓', '❗', '💡', '📌', '🚀', '⌛', '🖥️',
+];
+
+/** 卡脚/悬浮条“回复”钮：滚到快捷回复框并聚焦 */
   const focusReply = (e?: MouseEvent) => {
     e?.preventDefault();
     if (!me) {
@@ -1114,6 +1170,13 @@ export function ThreadPage() {
           </div>
         </div>
       )}
+      {shareTip && (
+        <div className="fixed bottom-24 left-1/2 z-[1080] -translate-x-1/2" role="status" aria-live="polite">
+          <div className="rounded-[9999px] bg-[rgba(17,24,39,0.9)] px-4 py-2 text-xs font-medium text-white shadow-[0_8px_24px_rgba(0,0,0,0.18)]">
+            {shareTip}
+          </div>
+        </div>
+      )}
       <div className="flex flex-col gap-5 lg:flex-row">
         {/* ============ 左侧悬浮工具栏（thread_left_switch：仅 lg+）============ */}
         {th && d && light.threadLeftSwitch && (
@@ -1150,6 +1213,12 @@ export function ThreadPage() {
                   <Icon name="star" className="size-[25px]" />
                 </button>
                 <span className={barBadge}>{d.favorites}</span>
+              </div>
+              {/* 分享：原来整站没有分享入口，想把好帖发给别人只能自己复制地址栏 */}
+              <div className="flex flex-col items-center gap-1.5">
+                <button type="button" className={barBtn} title={t('share_thread')} aria-label={t('share_thread')} onClick={() => void shareThread()}>
+                  <Icon name="share" className="size-[25px]" />
+                </button>
               </div>
               {me && d?.tip?.enabled === 1 && Number(me.uid) !== Number(th.uid) && (
                 <div className="flex flex-col items-center gap-1.5">
@@ -1243,6 +1312,16 @@ export function ThreadPage() {
                     onClick={() => setFavUsersOpen(true)}
                   >
                     <Icon name="users" className="size-3.5" />
+                  </button>
+                  {/* 移动端/窄屏没有左栏，分享入口放这里（系统分享面板或复制链接） */}
+                  <button
+                    type="button"
+                    title={t('share_thread')}
+                    aria-label={t('share_thread')}
+                    className="flex items-center gap-1 transition-colors hover:text-brand"
+                    onClick={() => void shareThread()}
+                  >
+                    <Icon name="share" className="size-3.5" />
                   </button>
                 </>
               }
@@ -1791,8 +1870,41 @@ export function ThreadPage() {
                               ))}
                             </select>
                           )}
+                          {/* 表情：快捷回复是纯文本框，原来连一个表情都插不进去 */}
+                          <div className="mb-1.5 flex items-center gap-1">
+                            <button
+                              type="button"
+                              title={t('emoji_label')}
+                              aria-label={t('emoji_label')}
+                              aria-expanded={emojiOpen}
+                              onClick={() => setEmojiOpen((o) => !o)}
+                              className={cx(
+                                'inline-flex h-7 items-center gap-1 rounded-[4px] px-2 text-xs transition-colors',
+                                emojiOpen ? 'bg-[rgba(64,158,255,0.12)] text-brand' : 'text-zh-grey hover:text-brand',
+                              )}
+                            >
+                              <Icon name="smile" className="size-4" />
+                              {t('emoji_label')}
+                            </button>
+                          </div>
+                          {emojiOpen && (
+                            <div className="mb-2 grid grid-cols-10 gap-1 rounded-[5px] border border-zh-line bg-lt-aid p-2">
+                              {QUICK_EMOJIS.map((e) => (
+                                <button
+                                  key={e}
+                                  type="button"
+                                  aria-label={e}
+                                  className="flex h-7 items-center justify-center rounded-[4px] text-lg leading-none transition-colors hover:bg-card"
+                                  onClick={() => insertEmoji(e)}
+                                >
+                                  {e}
+                                </button>
+                              ))}
+                            </div>
+                          )}
                           {/* 快捷回复输入（min-h 5rem 圆角 4px，聚焦蓝环） */}
                           <textarea
+                            ref={quickTaRef}
                             id="quick_reply_text"
                             className="min-h-[5rem] w-full resize-none rounded-[4px] border border-[#ced4da] bg-card px-3 py-2 text-sm leading-6 text-foreground outline-none transition-[border-color,box-shadow] placeholder:text-zh-grey focus:border-[#a0cfff] focus:ring-3 focus:ring-[rgba(64,158,255,0.25)]"
                             placeholder={t('join_reply_placeholder')}

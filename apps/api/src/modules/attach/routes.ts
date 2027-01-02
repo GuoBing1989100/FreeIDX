@@ -298,8 +298,9 @@ async function attachVisibilityGate(
     throw new AppError(Code.NO_PERMISSION, t('attach.downloadDenied'));
   }
   // VIP 专属帖身份墙：非 VIP（非作者/管理/超版）不可取附件（先于购买墙）
+  // 附件是 VIP 内容最实的部分：这里也回 403（HTTP 语义「存在但无权」），不是 200 + 一句提示
   if (isVipThread(th) && !vipThreadAccess(th, v)) {
-    throw new AppError(Code.NO_PERMISSION, t('thread.vipRequired'));
+    throw new AppError(Code.NO_PERMISSION, t('thread.vipRequired'), {}, 403);
   }
   /* 附件级回复可见（reply_hide=1）：主题作者 / 附件上传者 / 管理员放行；其余登录用户须在本帖有 ok=1 回帖，
      游客一律拒绝。预览与下载共用本闸门，堵住按 aid 直取等绕过路径。 */

@@ -1226,8 +1226,11 @@ export function threadRoutes(): Hono<ReadEnv> {
     const seeCheck = hasSeeCheck(grouplist[viewer.gid]);
     if (!canSeeUnapproved(Number(thread.ok), { seeCheck, isAuthor: Number(thread.uid) === viewer.uid }))
       throw new AppError(Code.NOT_FOUND, t('common.threadNotFoundOrDeleted'));
+    /* VIP 身份墙：正文接口对无权者直接 403，而不是 200 + 空正文。
+       200 的语义是「请求成功、这就是全部内容」，脚本/代理分不清「被锁」与「帖子本来就空」；
+       403 明确表示「资源存在但你没权限」，配合 robots 与 noindex 才是一套完整口径。 */
     if (isVipThread(thread) && !vipThreadAccess(thread, viewer))
-      throw new AppError(Code.NO_PERMISSION, t('thread.vipRequired'));
+      throw new AppError(Code.NO_PERMISSION, t('thread.vipRequired'), {}, 403);
 
     const isAuthor = viewer.uid > 0 && Number(thread.uid) === viewer.uid;
     const posts = ((postsRes?.results ?? []) as unknown as PostRow[]).filter((p) =>

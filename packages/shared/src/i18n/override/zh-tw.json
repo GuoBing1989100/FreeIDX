@@ -775,7 +775,10 @@
     "code_collapse": "收合程式碼",
     "post_expand": "展開全文",
     "post_collapse": "收合",
-    "copy_floor_link": "複製本樓連結"
+    "copy_floor_link": "複製本樓連結",
+    "share_thread": "分享",
+    "link_copied": "連結已複製",
+    "link_copy_failed": "複製失敗，請手動複製網址列"
   },
   "admin": {
     "site_text_i18n_title": "{field}多語言",

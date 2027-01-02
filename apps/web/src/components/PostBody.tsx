@@ -11,6 +11,7 @@
  * 点击大图弹全屏浮层（点任意处/ESC 关闭），小图与表情、引用块头像不接管。
  */
 import { useEffect, useRef, type MouseEventHandler, type RefObject } from 'react';
+import { copyText } from '../lib/clipboard';
 import { useT } from '../lib/i18n';
 
 const BTN_CLS =
@@ -28,30 +29,6 @@ const FOLD_BODY_MAX = 672;
 /** 整楼折叠按钮：底部居中胶囊（z-[1] 保证盖在渐变遮罩之上） */
 const BODY_BTN_CLS =
   'absolute bottom-2 left-1/2 z-[1] -translate-x-1/2 rounded-full border border-brand/40 bg-[rgba(255,255,255,0.95)] px-3.5 py-1 text-[12px] font-medium leading-none text-brand shadow-[0_2px_8px_rgba(0,0,0,0.08)] transition-colors hover:bg-brand hover:text-white';
-
-async function copyText(text: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    /* 非安全上下文/权限拒绝 → 降级 */
-  }
-  try {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    ta.style.position = 'fixed';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.select();
-    const ok = document.execCommand('copy');
-    document.body.removeChild(ta);
-    return ok;
-  } catch {
-    return false;
-  }
-}
 
 export interface PostBodyProps {
   html: string;

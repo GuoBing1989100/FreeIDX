@@ -395,8 +395,11 @@ export function prerender() {
       if (!fb) return next();
       await rt.bus.emit('render:head', fb.meta);
       const html = renderFallbackHtml(fb.meta, fb.body);
+      /* VIP 专属帖这类「标题可抓、正文不给」的页面：保持 200（不制造死链、URL 继续有效），
+         但同时用 meta robots + 响应头双重声明 noindex —— 只靠 meta 会漏掉只读 header 的抓取方。 */
+      const robotsHeaders: Record<string, string> = fb.meta.noindex ? { 'x-robots-tag': 'noindex, follow' } : {};
       c.res = new Response(html, {
-        headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=3600' },
+        headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=3600', ...robotsHeaders },
       });
       edgeStore(c.req.url, 'searchbot', html, BOT_HTML_TTL, maybeCtx(c));
       return;
