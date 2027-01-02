@@ -7,6 +7,8 @@
  * 折叠阈值按实际渲染高度而不是行数判定：一行折成两行、窄屏长行都会把视觉高度放大，
  * 按行数切会「该折的没折、不该折的折了」。
  * 剪贴板：优先 navigator.clipboard（需 https/localhost），失败降级 textarea + execCommand。
+ * 正文图片：CSS 已按高度封顶（26rem），但截图里的字要看清就得点开原尺寸 ——
+ * 点击大图弹全屏浮层（点任意处/ESC 关闭），小图与表情、引用块头像不接管。
  */
 import { useEffect, useRef, type MouseEventHandler, type RefObject } from 'react';
 import { useT } from '../lib/i18n';
@@ -108,10 +110,13 @@ export function PostBody({ html, className, id, onClick }: PostBodyProps) {
       pre.appendChild(foldBtn);
       foldBtns.push(foldBtn);
     }
-    /* 整楼折叠：若已有折叠中的代码块，说明「长」是代码块的锅、由上面的按钮负责，
-       不再整楼折叠（否则两个「展开」叠在一起，用户不知道该点哪个）。 */
+    /* 整楼折叠只兜底「回帖」：主题首帖（#thread-first-post）是这帖的脸面，进来就被截一半、
+       还可能有付费/回复可见块的「支付/去回复」按钮，一律不整楼折叠。
+       另外若已有折叠中的代码块，说明「长」是代码块的锅、由上面的按钮负责，
+       也不再整楼折叠（否则两个「展开」叠在一起，用户不知道该点哪个）。 */
     let bodyBtn: HTMLButtonElement | null = null;
-    if (!root.querySelector('pre.code-folded') && root.scrollHeight > FOLD_BODY_MAX) {
+    const isFirstPost = root.id === 'thread-first-post';
+    if (!isFirstPost && !root.querySelector('pre.code-folded') && root.scrollHeight > FOLD_BODY_MAX) {
       root.classList.add('post-folded');
       if (getComputedStyle(root).position === 'static') root.style.position = 'relative';
       bodyBtn = document.createElement('button');
@@ -127,12 +132,69 @@ export function PostBody({ html, className, id, onClick }: PostBodyProps) {
       });
       root.appendChild(bodyBtn);
     }
+    /* 正文图片：点开看原尺寸。
+       判定阈值用原始像素（480×380）而不是渲染尺寸 —— 被 CSS 压到 26rem 的大截图渲染后并不大，
+       但内容密度高，正是最需要点开看的；表情（em_icon）、引用块里的小头像不算。 */
+    let mask: HTMLDivElement | null = null;
+    const closeMask = () => {
+      mask?.remove();
+      mask = null;
+      document.removeEventListener('keydown', onMaskKey);
+    };
+    const onMaskKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') closeMask();
+    };
+    const openZoom = (src: string, alt: string) => {
+      closeMask();
+      mask = document.createElement('div');
+      mask.className = 'img-zoom-mask';
+      const big = document.createElement('img');
+      big.className = 'img-zoom-img';
+      big.src = src;
+      big.alt = alt;
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'img-zoom-close';
+      closeBtn.textContent = '✕';
+      closeBtn.setAttribute('aria-label', t('close_label'));
+      mask.append(big, closeBtn);
+      /* 点遮罩/图/按钮都关：看图时不用瞄准那个 ✕ */
+      mask.addEventListener('click', closeMask);
+      document.addEventListener('keydown', onMaskKey);
+      document.body.appendChild(mask);
+    };
+    const zoomable = (img: HTMLImageElement): boolean =>
+      !img.classList.contains('em_icon') &&
+      !img.closest('a') &&
+      !img.closest('blockquote') &&
+      (img.naturalWidth >= 480 || img.naturalHeight >= 380);
+    const onImgClick = (ev: MouseEvent) => {
+      const el = ev.target as HTMLElement | null;
+      if (!el || el.tagName !== 'IMG') return;
+      const img = el as HTMLImageElement;
+      if (!zoomable(img)) return;
+      ev.preventDefault();
+      openZoom(img.currentSrc || img.src, img.alt);
+    };
+    const onImgLoad = (ev: Event) => {
+      const img = ev.target as HTMLImageElement;
+      if (img.tagName === 'IMG' && zoomable(img)) img.classList.add('img-zoomable');
+    };
+    for (const img of Array.from(root.querySelectorAll('img'))) {
+      if (img.complete && zoomable(img)) img.classList.add('img-zoomable');
+      img.addEventListener('load', onImgLoad);
+    }
+    root.addEventListener('click', onImgClick);
+
     return () => {
       for (const b of btns) b.remove();
       for (const b of foldBtns) b.remove();
       bodyBtn?.remove();
       root.classList.remove('post-folded');
       root.style.position = '';
+      root.removeEventListener('click', onImgClick);
+      for (const img of Array.from(root.querySelectorAll('img'))) img.removeEventListener('load', onImgLoad);
+      closeMask();
     };
   }, [html, t]);
 

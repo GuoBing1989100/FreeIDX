@@ -702,10 +702,58 @@ html {
 }
 
 /* 正文/编辑器渲染：图片自适应、代码块横向滚动、占位符 */
+/* 上传时已经压到长边 ≤1920、WebP，但这里只限宽不限高：一张 1920×1080 截图落在 900px 的内容列里
+   会按 900×506 铺开，一屏只剩一张图，看着就像「原始大小」。按高度再封一档（26rem 一屏内），
+   保持比例、小的表情/头像不受影响（它们自带更小的宽高），点图看原尺寸。 */
 .post-body img {
   max-width: 100%;
+  max-height: 26rem;
+  width: auto;
   height: auto;
   border-radius: 4px;
+}
+.post-body img.img-zoomable {
+  cursor: zoom-in;
+}
+/* 编辑器里同样封顶，否则编辑一篇带大图的帖子，图片自己独占一屏 */
+.ProseMirror img:not(.em_icon) {
+  max-width: 100%;
+  max-height: 26rem;
+  height: auto;
+}
+/* 点图看原尺寸：全屏黑底浮层，点任意处或 ESC 关闭 */
+.img-zoom-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2.5vh 2.5vw;
+  background: rgba(0, 0, 0, 0.82);
+  cursor: zoom-out;
+}
+.img-zoom-img {
+  max-width: 95vw;
+  max-height: 95vh;
+  border-radius: 4px;
+  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.5);
+}
+.img-zoom-close {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font-size: 1.1rem;
+  line-height: 1;
+  transition: background 0.15s;
+}
+.img-zoom-close:hover {
+  background: rgba(255, 255, 255, 0.3);
 }
 .post-body pre {
   background: #0f172a;
@@ -775,6 +823,16 @@ html {
   height: 5rem;
   pointer-events: none;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, hsl(var(--card)) 92%);
+}
+/* 打印 / 导 PDF 时展开全文：折叠是屏幕上的省空间手段，打印被截断就是丢内容 */
+@media print {
+  .post-body.post-folded {
+    max-height: none;
+    overflow: visible;
+  }
+  .post-body.post-folded::after {
+    display: none;
+  }
 }
 .post-body pre.code-folded::after {
   content: '';
