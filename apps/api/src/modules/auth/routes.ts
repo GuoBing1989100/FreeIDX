@@ -11,7 +11,16 @@
  */
 import { Hono, type Context } from 'hono';
 import { setCookie } from 'hono/cookie';
-import { ADMIN_TOKEN_TTL, BanScope, Code, GroupId, effectiveBanScope, type LoginReq, type RegisterReq } from '@freeidx/shared';
+import {
+  ADMIN_TOKEN_TTL,
+  BanScope,
+  Code,
+  GroupId,
+  effectiveBanScope,
+  type LoginReq,
+  type PowProof,
+  type RegisterReq,
+} from '@freeidx/shared';
 import { AppError, ok } from '../../middleware/envelope';
 import { core, randomPresetAvatar, type ReadEnv } from '../shared';
 import { loadSetting, loadViewer, reqIp } from '../../core/loaders';
@@ -24,7 +33,8 @@ import { isEmail, isPassword, isUsername } from '../../core/auth/validate';
 import { getEmailProvider } from '../../core/email';
 import { mailUiOf, renderMail } from '../../core/mail-tpl';
 import { mailTplOf } from '../../core/loaders';
-import { verifyTurnstile } from '../../core/turnstile';
+import { verifyHuman } from '../../core/human';
+import { issuePowChallenge } from '../../core/pow';
 import { canonicalBase } from '../../core/site';
 import { disposableHit } from '../../core/disposable-email';
 import { recordEmailBlock } from '../../core/email-block-stat';
@@ -189,11 +199,27 @@ async function grant(c: Context<ReadEnv>, uid: number, tokenVersion: number, gid
 export function authRoutes(): Hono<ReadEnv> {
   const app = new Hono<ReadEnv>();
 
+  /**
+   * 同源 PoW 挑战（2027-01）：GET 即签发，纯计算 + HMAC，不触库不写缓存，可公开调用。
+   * 未配置密钥（本地开发）时返回 null ⇒ 前端跳过求解、服务端也直通。
+   */
+  app.get('/api/auth/pow', async (c) => {
+    const ch = await issuePowChallenge(c.env);
+    c.header('Cache-Control', 'no-store');
+    return ok(c, 'ok', { data: ch });
+  });
+
   app.post('/api/auth/email-code', async (c) => {
     const t = c.get('t');
     const { db, cache } = core(c);
-    const b = await readJson<{ scene?: string; email?: string; inviteCode?: string; turnstileToken?: string }>(c);
-    if (!(await verifyTurnstile(c.env, b.turnstileToken, reqIp(c)))) {
+    const b = await readJson<{
+      scene?: string;
+      email?: string;
+      inviteCode?: string;
+      turnstileToken?: string;
+      pow?: PowProof;
+    }>(c);
+    if (!(await verifyHuman(c.env, cache, reqIp(c), b.turnstileToken, b.pow))) {
       throw new AppError(Code.CAPTCHA_FAILED, t('auth.captchaFailed'));
     }
     const setting = await loadSetting(cache, db);
@@ -287,7 +313,7 @@ export function authRoutes(): Hono<ReadEnv> {
     const t = c.get('t');
     const { db, cache } = core(c);
     const b = await readJson<RegisterReq>(c);
-    if (!(await verifyTurnstile(c.env, b.turnstileToken, reqIp(c)))) {
+    if (!(await verifyHuman(c.env, cache, reqIp(c), b.turnstileToken, b.pow))) {
       throw new AppError(Code.CAPTCHA_FAILED, t('auth.captchaFailed'));
     }
     const setting = await loadSetting(cache, db);
@@ -405,7 +431,7 @@ export function authRoutes(): Hono<ReadEnv> {
     const t = c.get('t');
     const { db, cache } = core(c);
     const b = await readJson<LoginReq>(c);
-    if (!(await verifyTurnstile(c.env, b.turnstileToken, reqIp(c)))) {
+    if (!(await verifyHuman(c.env, cache, reqIp(c), b.turnstileToken, b.pow))) {
       throw new AppError(Code.CAPTCHA_FAILED, t('auth.captchaFailed'));
     }
     const account = (b.account ?? '').trim();
@@ -536,8 +562,8 @@ export function authRoutes(): Hono<ReadEnv> {
   app.post('/api/auth/password-reset/request', async (c) => {
     const t = c.get('t');
     const { db, cache } = core(c);
-    const b = await readJson<{ email?: string; turnstileToken?: string }>(c);
-    if (!(await verifyTurnstile(c.env, b.turnstileToken, reqIp(c)))) {
+    const b = await readJson<{ email?: string; turnstileToken?: string; pow?: PowProof }>(c);
+    if (!(await verifyHuman(c.env, cache, reqIp(c), b.turnstileToken, b.pow))) {
       throw new AppError(Code.CAPTCHA_FAILED, t('auth.captchaFailed'));
     }
     const setting = await loadSetting(cache, db);

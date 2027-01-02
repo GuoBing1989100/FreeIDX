@@ -14,7 +14,7 @@ import { resolveActiveTheme } from './lib/theme/active';
 import { pageNameOfPath } from './lib/theme/page-of-path';
 import { reloadForNewAssets } from './lib/chunk-reload';
 import { installThreadPrefetch } from './lib/prefetch-thread';
-import { installTurnstileWarm } from './lib/turnstile-warm';
+import { installPowWarm } from './lib/pow';
 import './styles/globals.css';
 
 /* 主题彩蛋：控制台版权输出（配色 #409EFF / #f2f3f5） */
@@ -62,10 +62,10 @@ if (/^\/(?:page\/\d+)?$/.test(window.location.pathname)) {
 installThreadPrefetch();
 
 /**
- * 人机验证预热：首次交互后空闲时预拉 Turnstile 脚本（~90KB），
- * 免得点开登录弹窗后盯着空白的验证区等 1~3s。见 lib/turnstile-warm.ts。
+ * 人机校验预热：首次交互后空闲时先解一份 PoW 证明（本地计算，约 0.3~1s），
+ * 免得提交时才现场算、按钮像卡住。见 lib/pow.ts。
  */
-installTurnstileWarm();
+installPowWarm();
 
 /**
  * 首屏预载：语言包（词典按需加载）与启用主题（外观层）并行取回后再挂载，

@@ -199,7 +199,6 @@ export function ComposePage() {
         vipOnly: vipOnlyOn ? 1 : 0,
         // 悬赏金币（v21）：发帖冻结托管，采纳后结算；关闭时传 0
         bountyAmount: bountyOn ? Number(bountyNum || 0) : 0,
-        turnstileToken: change.turnstileToken,
         tags: selTags,
         // 内容语言：版块绑定优先（服务端强制），否则手动选择，最后用前端预判结果（与服务端检测同源同实现）
         lang: boundLang || langSel || detected || undefined,
@@ -444,7 +443,6 @@ export function ComposePage() {
 
           <div className="mt-3">
             <Composer
-              turnstile
               submitLabel={t('thread_create')}
               busy={create.isPending}
               allowSell={canSell && sellOn}

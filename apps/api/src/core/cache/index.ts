@@ -73,6 +73,12 @@ export function policyFor(key: string): KeyPolicy {
   if (key.startsWith('code_fail:')) return { ttl: 900, layers: ['L2'] };
   // 登录失败计数（账号桶 + IP 桶）同属计数型键：只挂 L2，避免 L0 旧值把限流阈值放大数倍
   if (key.startsWith('login_fail:') || key.startsWith('login_ip:')) return { ttl: 900, layers: ['L2'] };
+  /**
+   * PoW 一次性消费标记（core/pow.ts）：必须覆盖挑战有效期 300s。
+   * 默认策略 ttl=60 会让「过了 60 秒、但仍在 exp 内」的同一份证明被重放，故显式声明；
+   * 只挂 L2：消费判定要权威（各 isolate 的 L0 旧值等于没有标记）。
+   */
+  if (key.startsWith('pow_used:')) return { ttl: 300, layers: ['L2'] };
   // 注册 IP 桶（小时 / 天）：同属计数型键，只挂 L2 —— L0 旧值会把「每 IP 每小时 N 个」放大成 N×isolate 数
   if (key.startsWith('reg_ip_d:')) return { ttl: 86400, layers: ['L2'] };
   if (key.startsWith('reg_ip:')) return { ttl: 3600, layers: ['L2'] };

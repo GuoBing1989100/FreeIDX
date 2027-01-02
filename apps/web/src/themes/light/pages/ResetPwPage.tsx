@@ -3,7 +3,6 @@ import { Link, useSearchParams } from 'react-router';
 import { confirmPasswordReset, requestPasswordReset } from '../../../lib/api';
 import { apiErrorMessage } from '../../../lib/errors';
 import { md5Hex } from '@freeidx/shared';
-import { Turnstile } from '../../../components/Turnstile';
 import { authSubmitCls, AuthAnnouncement } from '../../../components/AuthForms';
 import { IconInput } from '../../../components/ui';
 import { Icon } from '../../../components/icons';
@@ -13,7 +12,7 @@ import { SiteLogo } from '../../../components/SiteLogo';
 
 /**
  * 找回密码（§4.7，两步 token 流）：
- *  ① GET /resetpw：Email + Turnstile → POST /api/auth/password-reset/request（发放一次性 token 并发信）。
+ *  ① GET /resetpw：Email（+ 同源 PoW 人机校验）→ POST /api/auth/password-reset/request（发放一次性 token 并发信）。
  *  ② 邮件链接 /reset-password?email=…&token=… → 识别 query → 邮箱只读 + 新密码 + 重复新密码 → POST /api/auth/password-reset/confirm。
  *  版式同登录/注册：900px 白卡两栏。
  */
@@ -28,8 +27,6 @@ export function ResetPwPage() {
   const isConfirmStep = emailFromLink !== '' && token !== '';
 
   const [email, setEmail] = useState(emailFromLink);
-  const [turnstile, setTurnstile] = useState('');
-  const [tsNonce, setTsNonce] = useState(0);
   const [password, setPassword] = useState('');
   const [password2, setPassword2] = useState('');
   const [busy, setBusy] = useState(false);
@@ -51,15 +48,12 @@ export function ResetPwPage() {
         await confirmPasswordReset({ email: emailFromLink, token, password: md5Hex(password) });
         setDone(true);
       } else {
-        await requestPasswordReset({ email, turnstileToken: turnstile || undefined });
+        await requestPasswordReset({ email });
         setNotice(t('reset_email_sent'));
       }
     } catch (ex) {
       setErr(apiErrorMessage(ex));
     } finally {
-      // token 一次性（siteverify 校验即消耗）⇒ 不论成败都重挂换发，失败后可立即重试
-      setTurnstile('');
-      setTsNonce((n) => n + 1);
       setBusy(false);
     }
   };
@@ -185,7 +179,6 @@ export function ResetPwPage() {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                     />
-                    <Turnstile key={tsNonce} onToken={setTurnstile} />
                     {notice && <p className="text-sm text-success">{notice}</p>}
                     {err && <p className="text-sm text-destructive">{err}</p>}
                     {submitButton}

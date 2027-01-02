@@ -54,7 +54,9 @@ SITE_URL = ""
 #                                       # （两轨已用 typ 硬隔离，回退不会导致前台令牌越权进后台）
 #   （邮件无仓库密钥：发信走 HTTP 邮件 API 账号池（443 HTTPS），账号与 Key 在后台「邮件设置」配置，
 #     落 ext:email:config / ext:email:secret；README 旧文档中的 EMAIL_API_KEY 已废弃）
-#   wrangler secret put TURNSTILE_SECRET
+#   wrangler secret put POW_SECRET       # 同源 PoW 人机校验签名密钥（2027-01，取代 Turnstile 挂件）；
+#                                       # 不配则 PoW 闸门不生效（退回 Turnstile / 两者都无即直通）
+#   wrangler secret put TURNSTILE_SECRET  # 旧版前端包的兜底通道，可保留
 #   wrangler secret put SECRETS_MASTER_KEY  # 可选：邮件 API Key / 插件私密字段 AES-GCM master key（§15.5）
 #   不配置时（或值非法时）自动用必填项 JWT_SECRET 经 SHA-256 派生 32 字节密钥，邮箱功能开箱可用；
 #   配置后优先使用（想把邮件凭据与登录密钥分开管理时再配）。

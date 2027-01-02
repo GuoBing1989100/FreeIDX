@@ -660,6 +660,19 @@ export interface GroupRow {
   allowsell: number;
 }
 
+/**
+ * 同源 PoW 人机校验证明（2027-01，取代 Turnstile 跨域 iframe）。
+ * salt/bits/exp/sig 由服务端 GET /api/auth/pow 签发并签名（bits 与 exp 不可被篡改），
+ * counter 是前端本地算出的解：SHA-256("<salt>.<counter>") 前 bits 位为 0。一次性，用后即废。
+ */
+export interface PowProof {
+  salt: string;
+  bits: number;
+  exp: number;
+  sig: string;
+  counter: number;
+}
+
 export interface RegisterReq {
   username: string;
   email: string;
@@ -667,6 +680,8 @@ export interface RegisterReq {
   password: string;
   emailCode?: string;
   turnstileToken?: string;
+  /** 同源 PoW 证明（Turnstile 不可用时的主通道） */
+  pow?: PowProof;
   /** 邀请码注册（register_mode=1 时必填；一次性、注册成功即作废） */
   inviteCode?: string;
 }
@@ -675,6 +690,7 @@ export interface LoginReq {
   account: string; // email 或 username
   password: string;
   turnstileToken?: string;
+  pow?: PowProof;
 }
 
 export interface CreateThreadReq {
@@ -690,6 +706,8 @@ export interface CreateThreadReq {
   contentBuyType?: number;
   /** Turnstile 挂件产出的一次性 token；服务端未配 TURNSTILE_SECRET 时可不带（附录 B 同位挂载） */
   turnstileToken?: string;
+  /** 同源 PoW 证明：Turnstile iframe 被拦截（300010）时的主通道 */
+  pow?: PowProof;
   /** 标签（简蓝主题）：≤4 个，服务端归一（剔空白/逗号、单标签 ≤12 字、去重）后落 thread.tags */
   tags?: string[];
   /** 内容语言（zh/en/ja/ko/ru/th/de/fr/es/other）：显式选择优先，缺省由服务端按标题+正文自动检测 */
@@ -710,6 +728,7 @@ export interface CreatePostReq {
   /** 附件级回复可见：勾选的附件 aid（须为 attachAids 子集），关联时写 bbs_attach.reply_hide */
   replyHideAids?: number[];
   turnstileToken?: string;
+  pow?: PowProof;
 }
 
 export interface ModThreadsReq {

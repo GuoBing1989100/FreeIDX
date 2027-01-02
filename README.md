@@ -50,7 +50,7 @@ User visits: forum.example.com
 | Database           | D1 (SQLite), KV for low-frequency write caching, Cache API for edge caching        |
 | Storage            | R2 (attachments/avatars, streamed via Worker proxy `/files/:key`)                  |
 | Auth               | JWT (httpOnly Cookie) + D1 session table, PBKDF2-SHA256                            |
-| CAPTCHA            | Cloudflare Turnstile                                                               |
+| CAPTCHA            | 同源 PoW（工作量证明）＋ Turnstile 兜底                                              |
 | Scheduled tasks    | Cron Triggers (5-minute tier + hourly reconciliation tier + daily tier)            |
 | Package management | pnpm workspace + Turborepo (monorepo: `apps/web` / `apps/api` / `packages/shared`) |
 
@@ -94,7 +94,7 @@ User visits: forum.example.com
 ### 🔐 Security & Free-Tier Adaptation
 
 - ✅ **Password security** - PBKDF2-SHA256 (WebCrypto), iteration count tuned for the Workers 10ms CPU limit, with lazy upgrade for legacy hash compatibility
-- ✅ **CAPTCHA** - Cloudflare Turnstile integrated, mounted on login/registration/posting/replying/password recovery
+- ✅ **CAPTCHA** - same-origin proof-of-work (WebCrypto SHA-256, no third-party iframe) on login/registration/posting/replying/password recovery; Cloudflare Turnstile kept only as a fallback for cached old bundles
 - ✅ **Email service** - SMTP / Email Provider account pool for reliable delivery of verification emails and password recovery
 - ✅ **Deep free-tier adaptation** - Multi-layer caching (in-Isolate LRU memory + KV + D1 cache table + Cache API), `DB.batch()` merged queries, `waitUntil` asynchronous merged counting — squeezing the most out of the 100k requests/day, 5M row reads / 100k row writes quota
 
@@ -136,7 +136,7 @@ Fork the project to your own repository. In your GitHub repository:
 | Variable Name       | Value                         | Description                                                                                                                                                                                                           | Required |
 | ------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
 | `SITE_URL`          | Site URL                      | e.g. `https://forum.example.com` (if you don't have a domain yet, **do not create this variable for now**; come back after binding the domain; do not enter the word "empty")                                         | No       |
-| `TURNSTILE_SITEKEY` | Cloudflare Turnstile Site Key | [Cloudflare Turnstile](https://dash.cloudflare.com/?to=/:account/turnstile); the verification widget won't render on the frontend if not created. Changing the value requires redeploying the frontend to take effect | No       |
+| `TURNSTILE_SITEKEY` | Cloudflare Turnstile Site Key | 已不再使用（2027-01 起前端改为同源 PoW，不再加载第三方挂件）；保留此变量不会报错 | No       |
 
 ### Step 3: First Deployment
 
@@ -154,7 +154,8 @@ After the first deployment runs green, `freeidx-api` will appear in the Workers 
 | -------------------- | -------------------------------------------------------------------------- | ------------------------------------------------- |
 | `JWT_SECRET`         | Login token / CSRF signing                                                 | Yes                                               |
 | `ADMIN_JWT_SECRET`   | Separate signing key for admin-console tokens (falls back to `JWT_SECRET` when omitted) | No (recommended) |
-| `TURNSTILE_SECRET`   | Server-side CAPTCHA verification (must be paired with `TURNSTILE_SITEKEY`) | No                                                |
+| `TURNSTILE_SECRET`   | Server-side Turnstile verification — 旧版前端包的兜底通道                | No                                                |
+| `POW_SECRET`         | 同源 PoW 挑战签名密钥；配了才启用 PoW 闸门（推荐必配）                    | No                                                |
 | `SECRETS_MASTER_KEY` | AES-GCM master key for SMTP mailbox passwords and plugin secrets | No (omitted ⇒ derived from `JWT_SECRET`) |
 
 Generate a random value locally and paste one at a time:

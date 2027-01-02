@@ -25,7 +25,6 @@ import { VBadge } from '../../../components/VBadge';
 import { UserBadge, AuthorBadgePanel, MedalPill } from '../../../components/Badge';
 import { ThreadRewards } from '../../../components/ThreadRewards';
 import { NotFoundPage } from './NotFoundPage';
-import { Turnstile, turnstileDisabled } from '../../../components/Turnstile';
 import { Alert, Breadcrumb, Button, Card, Modal, Pill, TagBadge, TitleBadge, cx, inputCls } from '../../../components/ui';
 import { GroupTag, isVipGroup, vipNameClass } from '../../../components/GroupTag';
 import { useReadUnread } from '../../../hooks/useReadUnread';
@@ -230,8 +229,6 @@ export function ThreadPage() {
   const [advanced, setAdvanced] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [quick, setQuick] = useState('');
-  const [quickTs, setQuickTs] = useState('');
-  const [quickNonce, setQuickNonce] = useState(0);
   const [quickErr, setQuickErr] = useState('');
   const { markRead } = useReadUnread();
   const me = useAuth((s) => s.me);
@@ -740,7 +737,6 @@ export function ThreadPage() {
         quotepid: vars.quotepid > 0 ? vars.quotepid : undefined,
         attachAids: vars.attachAids,
         replyHideAids: vars.replyHideAids,
-        turnstileToken: vars.turnstileToken,
       }),
     onMutate: async (vars) => {
       await qc.cancelQueries({ queryKey });
@@ -879,10 +875,6 @@ export function ThreadPage() {
       setQuickErr(t('please_input_message'));
       return;
     }
-    if (!turnstileDisabled() && !quickTs) {
-      setQuickErr(t('please_complete_captcha'));
-      return;
-    }
     const html = `<p>${text.split(/\n+/).map(esc).join('</p><p>')}</p>`;
     try {
       await reply.mutateAsync({
@@ -891,16 +883,13 @@ export function ThreadPage() {
         doctype: 0,
         attachAids: [],
         replyHideAids: [],
-        turnstileToken: quickTs,
         quotepid: quoted?.pid ?? 0,
       });
       setQuick('');
     } catch (e) {
       setQuickErr(e instanceof Error ? e.message : t('submit_failed'));
     } finally {
-      // token 一次性 ⇒ 不论成败都重挂换发
-      setQuickTs('');
-      setQuickNonce((n) => n + 1);
+      setQuickErr('');
     }
   };
 
@@ -1763,7 +1752,6 @@ export function ThreadPage() {
                       {advanced ? (
                         <div className="mt-2">
                           <LazyComposer
-                            turnstile
                             quoted={quoted}
                             placeholder={t('content_placeholder')}
                             submitLabel={t('reply_btn')}
@@ -1799,7 +1787,6 @@ export function ThreadPage() {
                             value={quick}
                             onChange={(e) => setQuick(e.target.value)}
                           />
-                          <Turnstile key={quickNonce} onToken={setQuickTs} />
                           {quickErr && <p className="mt-1 text-xs text-destructive">{quickErr}</p>}
                           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                             <button

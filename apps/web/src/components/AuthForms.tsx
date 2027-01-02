@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../store/auth';
 import { useLight } from '../store/theme';
-import { Turnstile } from './Turnstile';
 import { sendEmailCode } from '../lib/api';
 import { apiErrorMessage } from '../lib/errors';
 import { useT } from '../lib/i18n';
@@ -49,8 +48,6 @@ export function LoginForm({ onSuccess }: { onSuccess: () => void }) {
   const t = useT();
   const [account, setAccount] = useState('');
   const [password, setPassword] = useState('');
-  const [token, setToken] = useState('');
-  const [tsNonce, setTsNonce] = useState(0);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
@@ -59,14 +56,11 @@ export function LoginForm({ onSuccess }: { onSuccess: () => void }) {
     setBusy(true);
     setErr('');
     try {
-      await signIn({ account, password, turnstileToken: token || undefined });
+      await signIn({ account, password });
       onSuccess();
     } catch (ex) {
       setErr(apiErrorMessage(ex));
     } finally {
-      // token 一次性（siteverify 校验即消耗）⇒ 不论成败都重挂换发，否则密码错一次后无法重试
-      setToken('');
-      setTsNonce((n) => n + 1);
       setBusy(false);
     }
   };
@@ -91,7 +85,6 @@ export function LoginForm({ onSuccess }: { onSuccess: () => void }) {
         value={password}
         onChange={(e) => setPassword(e.target.value)}
       />
-      <Turnstile key={tsNonce} onToken={setToken} />
       {err && <p className="text-sm text-destructive">{err}</p>}
       <button type="submit" disabled={!account || !password || busy} className={authSubmitCls}>
         <SubmitInner busy={busy}>{t('login')}</SubmitInner>
@@ -114,8 +107,6 @@ export function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
   const [password, setPassword] = useState('');
   const [emailCode, setEmailCode] = useState('');
   const [inviteCode, setInviteCode] = useState('');
-  const [token, setToken] = useState('');
-  const [tsNonce, setTsNonce] = useState(0);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [notice, setNotice] = useState('');
@@ -160,16 +151,12 @@ export function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
         scene: 'user_create',
         email,
         inviteCode: inviteOn ? inviteCode.trim() : undefined,
-        turnstileToken: token || undefined,
       });
       setNotice(t('code_sent_notice'));
       startCooldown();
     } catch (ex) {
       setErr(apiErrorMessage(ex));
     } finally {
-      // token 一次性：发码即消耗 ⇒ 不论成败都重挂换发，注册提交需重新获取
-      setToken('');
-      setTsNonce((n) => n + 1);
       setSending(false);
     }
   };
@@ -185,15 +172,11 @@ export function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
         password,
         emailCode: emailOn ? emailCode : undefined,
         inviteCode: inviteOn ? inviteCode.trim() : undefined,
-        turnstileToken: token || undefined,
       });
       onSuccess();
     } catch (ex) {
       setErr(apiErrorMessage(ex));
     } finally {
-      // token 一次性 ⇒ 不论成败都重挂换发
-      setToken('');
-      setTsNonce((n) => n + 1);
       setBusy(false);
     }
   };
@@ -261,7 +244,6 @@ export function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
           </button>
         </div>
       )}
-      <Turnstile key={tsNonce} onToken={setToken} />
       {notice && <p className="text-sm text-success">{notice}</p>}
       {err && <p className="text-sm text-destructive">{err}</p>}
       <button

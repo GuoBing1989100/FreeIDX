@@ -3,7 +3,7 @@
  * 工具栏：粗体/斜体/行内码/代码块/链接/图片上传（POST /api/attachments → 插 <img>，aid 计入 attachAids）/
  *         插入视频（B 站 / YouTube / Vimeo / 优酷，落成可播放 iframe，见 VideoEmbed.ts）。
  * 引用回复：父级传 quoted 摘要展示，提交时自行带 quotepid。
- * turnstile=1 时在提交按钮上方挂人机验证挂件（发帖/回帖用）；token 一次性，提交后一律重挂换发。
+ * 人机校验已改为同源 PoW（lib/pow.ts）：证明由 api 封装层随包带上，编辑器不再挂第三方挂件。
  */
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { EditorContent, useEditor, type Editor } from '@tiptap/react';
@@ -15,7 +15,6 @@ import { deleteAttachment, uploadAttachment } from '../lib/api';
 import { apiErrorMessage } from '../lib/errors';
 import { fileToWebpThumb, fileToWebpUpload } from '../lib/image';
 import { useT } from '../lib/i18n';
-import { Turnstile, turnstileDisabled } from './Turnstile';
 import { VideoEmbed } from './VideoEmbed';
 import { Button } from './ui';
 
@@ -30,10 +29,8 @@ export interface ComposerChange {
   /** 勾选「回复可见」的附件 aid（attachAids 子集），随发帖/回帖/编辑提交 */
   replyHideAids: number[];
 }
-/** 提交载荷：发帖/回帖挂了人机验证时带上一次性 token（token 300s 过期且 siteverify 一次即消耗） */
-export interface ComposerSubmit extends ComposerChange {
-  turnstileToken: string;
-}
+/** 提交载荷：正文与附件。人机校验（PoW）由 api 封装层统一附加，编辑器不再感知 */
+export type ComposerSubmit = ComposerChange;
 export interface QuotedSummary {
   pid: number;
   username: string;
@@ -64,8 +61,6 @@ interface ComposerProps {
   placeholder?: string;
   submitLabel?: string;
   busy?: boolean;
-  /** 发帖/回帖挂 Turnstile；编辑已有内容不挂 */
-  turnstile?: boolean;
   /** 收费帖组（allowsell）：工具栏出现「插入付费内容」按钮 */
   allowSell?: boolean;
   /** 正文区高度类（默认 min-h-[8rem]；发帖页传固定高，把编辑区拉长到 700px 并在内部滚动） */
@@ -143,7 +138,6 @@ export function Composer(props: ComposerProps) {
     placeholder = t('body_placeholder'),
     submitLabel = t('publish_btn'),
     busy,
-    turnstile = false,
     allowSell = false,
     editorHeightClass = 'min-h-[8rem]',
     hideSubmitBar = false,
@@ -171,8 +165,6 @@ export function Composer(props: ComposerProps) {
   const taRef = useRef<HTMLTextAreaElement>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
-  const [tsToken, setTsToken] = useState('');
-  const [tsNonce, setTsNonce] = useState(0);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
@@ -440,11 +432,6 @@ export function Composer(props: ComposerProps) {
       setError(t('please_input_message'));
       return;
     }
-    // 挂件在场却没 token（未加载/已过期）⇒ 与服务端口径一致地拦下，省一次必然失败的请求
-    if (turnstile && !turnstileDisabled() && !tsToken) {
-      setError(t('please_complete_captcha'));
-      return;
-    }
     setError('');
     try {
       await onSubmit?.({
@@ -453,16 +440,9 @@ export function Composer(props: ComposerProps) {
         doctype: isMd ? 2 : 0,
         attachAids: attach.map((a) => a.aid),
         replyHideAids: attach.filter((a) => a.replyHide).map((a) => a.aid),
-        turnstileToken: tsToken,
       });
     } catch (e) {
       setError(apiErrorMessage(e, t('submit_failed')));
-    } finally {
-      // token 一次性（官方口径：300s 过期、siteverify 校验一次即消耗）⇒ 不论成败都重挂换发
-      if (turnstile) {
-        setTsToken('');
-        setTsNonce((n) => n + 1);
-      }
     }
   };
 
@@ -688,7 +668,6 @@ export function Composer(props: ComposerProps) {
           ))}
         </div>
       )}
-      {turnstile && <Turnstile key={tsNonce} onToken={setTsToken} />}
       {error && <p className="px-3 pb-2 text-xs text-destructive">{error}</p>}
       {!hideSubmitBar && onSubmit && (
         <div className="flex items-center gap-2 border-t border-border px-3 py-2">

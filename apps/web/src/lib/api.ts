@@ -13,9 +13,11 @@ import type {
   BountySettleResult,
   ThreadDetailMe,
   ThreadContentData,
+  PowProof,
 } from '@freeidx/shared';
 import { Code, createFrontTranslator, DEFAULT_LOCALE, type FrontKey } from '@freeidx/shared';
 import { getLoadedBundle } from '@freeidx/shared/i18n/bundles';
+import { powProof } from './pow';
 
 export class ApiError extends Error {
   constructor(
@@ -231,31 +233,45 @@ interface UpdatePostReq {
   tags?: string[];
 }
 
-export function login(req: LoginReq): Promise<LoginResult> {
-  return apiSend<LoginResult>('POST', '/api/auth/login', req);
+/**
+ * 人机闸门：PoW 证明随包带上（同源，取代 Turnstile 跨域 iframe）。
+ * 证明由 lib/pow.ts 空闲预算 + 用后即补，正常操作取用时几乎零等待；服务端未启用时原样透传。
+ */
+async function withPow<T extends object>(req: T): Promise<T & { pow?: PowProof }> {
+  const pow = await powProof();
+  return pow ? { ...req, pow } : req;
 }
-export function register(req: RegisterReq): Promise<RegisterResult> {
-  return apiSend<RegisterResult>('POST', '/api/auth/register', req);
+
+export async function login(req: LoginReq): Promise<LoginResult> {
+  return apiSend<LoginResult>('POST', '/api/auth/login', await withPow(req));
+}
+export async function register(req: RegisterReq): Promise<RegisterResult> {
+  return apiSend<RegisterResult>('POST', '/api/auth/register', await withPow(req));
 }
 export function logout(): Promise<unknown> {
   return apiSend('DELETE', '/api/auth/logout');
 }
-export function sendEmailCode(req: { scene: string; email: string; inviteCode?: string; turnstileToken?: string }): Promise<unknown> {
-  return apiSend('POST', '/api/auth/email-code', req);
+export async function sendEmailCode(req: {
+  scene: string;
+  email: string;
+  inviteCode?: string;
+  turnstileToken?: string;
+}): Promise<unknown> {
+  return apiSend('POST', '/api/auth/email-code', await withPow(req));
 }
-export function requestPasswordReset(req: { email: string; turnstileToken?: string }): Promise<unknown> {
-  return apiSend('POST', '/api/auth/password-reset/request', req);
+export async function requestPasswordReset(req: { email: string; turnstileToken?: string }): Promise<unknown> {
+  return apiSend('POST', '/api/auth/password-reset/request', await withPow(req));
 }
 export function confirmPasswordReset(req: { email: string; token: string; password: string }): Promise<unknown> {
   // password 为前端预哈希 md5(明文)（§8.4），与 login/register 口径一致
   return apiSend('POST', '/api/auth/password-reset/confirm', req);
 }
 
-export function createThread(req: CreateThreadReq): Promise<ThreadCreated> {
-  return apiSend<ThreadCreated>('POST', '/api/threads', req);
+export async function createThread(req: CreateThreadReq): Promise<ThreadCreated> {
+  return apiSend<ThreadCreated>('POST', '/api/threads', await withPow(req));
 }
-export function createReply(tid: number, req: CreatePostReq): Promise<PostMutationResult> {
-  return apiSend<PostMutationResult>('POST', `/api/threads/${tid}/posts`, req);
+export async function createReply(tid: number, req: CreatePostReq): Promise<PostMutationResult> {
+  return apiSend<PostMutationResult>('POST', `/api/threads/${tid}/posts`, await withPow(req));
 }
 export function updatePost(pid: number, req: UpdatePostReq): Promise<PostMutationResult> {
   return apiSend<PostMutationResult>('PUT', `/api/posts/${pid}`, req);

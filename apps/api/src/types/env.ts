@@ -19,6 +19,10 @@ export interface Env {
   /** 后台轨独立签名密钥（T3-3）；缺省回退 JWT_SECRET */
   ADMIN_JWT_SECRET?: string;
   TURNSTILE_SECRET?: string;
+  /** 同源 PoW 挑战签名密钥（2027-01）：配了才启用 PoW 闸门（不回退 JWT_SECRET，见 core/pow.ts） */
+  POW_SECRET?: string;
+  /** 难度覆盖（前导零位数，钳制在 8~26）；日常不用配，调高即全站变难 */
+  POW_BITS?: string;
   /**
    * 扩展/邮箱私密字段 AES-GCM 主密钥（ext:email:secret 等；base64 的 32 字节或 64 位 hex）。
    * 可选：缺省或值非法时由 JWT_SECRET 派生（SHA-256），保证「只配必填项」也能保存邮件 API Key。
