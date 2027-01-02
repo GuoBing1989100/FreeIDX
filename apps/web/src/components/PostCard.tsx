@@ -188,11 +188,17 @@ export function PostCard(props: {
             {!light.postShowTime && <span className="text-lt-grey">{fmtDate(p.createDate)}</span>}
             {p.userip !== undefined && <span title={t('ip_visible_tip')}>IP {fmtIp(p.userip)}</span>}
             {/* 楼层号（.floor-parent.badge.badge-secondary：#909399 底白字胶囊；热门回复卡 floor=0 不显示） */}
+            {/* 楼层号同时是该楼直链：右键「复制链接地址」就能把 /thread/xx#pid-152 发给别人，
+                点了自身也有 hash → URL 里留下可分享的楼层地址 */}
             {light.postShowFloors && props.floor > 0 && (
-              <span className="rounded-[3px] bg-[#909399] px-1.5 py-0.5 text-[12px] leading-none text-white tabular-nums">
+              <a
+                href={`#pid-${p.pid}`}
+                title={t('copy_floor_link')}
+                className="rounded-[3px] bg-[#909399] px-1.5 py-0.5 text-[12px] leading-none text-white tabular-nums transition-colors hover:bg-brand"
+              >
                 {props.floor}
                 {t('floor')}
-              </span>
+              </a>
             )}
             {bounty?.isAccepted && (
               <span className="inline-flex items-center gap-0.5 rounded-[3px] bg-gradient-to-r from-amber-400 to-yellow-500 px-1.5 py-0.5 text-[12px] font-bold leading-none text-white">

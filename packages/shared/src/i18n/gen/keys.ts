@@ -152,6 +152,7 @@ export type FrontKey =
   | 'content_lang_label'
   | 'content_placeholder'
   | 'contribution_rank'
+  | 'copy_floor_link'
   | 'create'
   | 'create_date'
   | 'create_ip'

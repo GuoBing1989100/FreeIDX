@@ -774,7 +774,8 @@
     "code_expand": "展开代码",
     "code_collapse": "收起代码",
     "post_expand": "展开全文",
-    "post_collapse": "收起"
+    "post_collapse": "收起",
+    "copy_floor_link": "复制本楼链接"
   },
   "admin": {
     "site_text_i18n_title": "{field}多语言",

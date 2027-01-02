@@ -774,7 +774,8 @@
     "code_expand": "展開程式碼",
     "code_collapse": "收合程式碼",
     "post_expand": "展開全文",
-    "post_collapse": "收合"
+    "post_collapse": "收合",
+    "copy_floor_link": "複製本樓連結"
   },
   "admin": {
     "site_text_i18n_title": "{field}多語言",
