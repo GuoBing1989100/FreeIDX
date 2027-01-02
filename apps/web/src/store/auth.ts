@@ -195,6 +195,8 @@ interface AuthState {
   /** 鉴权版本号：登录/注册/登出/切号/会话失效时 +1，App 用它作 key 重挂路由内容（见 load） */
   authEpoch: number;
   load: (force?: boolean) => Promise<void>;
+  /** 只回写铃铛未读数（轮询/读消息后调用），不为了一位数去整包重拉 bootstrap */
+  setUnreadNotices: (n: number) => void;
   refresh: () => Promise<void>;
   signIn: (input: { account: string; password: string; turnstileToken?: string }) => Promise<LoginResult>;
   signUp: (input: {
@@ -282,6 +284,13 @@ export const useAuth = create<AuthState>((set, get) => ({
       }
     })();
     return inflight;
+  },
+  setUnreadNotices: (n) => {
+    const me = get().me;
+    if (!me) return;
+    const next = Math.max(0, Math.trunc(Number(n) || 0));
+    if ((me.unreadNotices ?? 0) === next) return;
+    set({ me: { ...me, unreadNotices: next } });
   },
   refresh: async () => {
     await get().load(true);

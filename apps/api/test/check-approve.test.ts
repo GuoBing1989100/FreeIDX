@@ -28,6 +28,9 @@ function rules(): SqlRule[] {
     { test: /bbs_forum_access/, rows: [] },
     { test: /SELECT tid,uid,ok,create_date FROM bbs_post WHERE pid = \? AND isfirst = 0/, first: { tid: 9, uid: 7, ok: 0, create_date: 1700000000 } },
     { test: /UPDATE bbs_post|UPDATE bbs_thread/, rows: [] },
+    /* 过审补发通知：读回帖+主题，写 bbs_notice */
+    { test: /FROM bbs_post p JOIN bbs_thread th/, first: { tid: 9, uid: 7, message: '<p>回帖</p>', quotepid: 0, threadUid: 5, subject: '主题' } },
+    { test: /INSERT INTO bbs_notice/, first: { nid: 1 } },
   ];
 }
 
@@ -49,6 +52,10 @@ describe('POST /api/check（回帖过审补列）', () => {
     );
     expect(tail).toBeTruthy();
     expect(tail?.params).toEqual([100, 7, 1700000000, 7, 9, 100]);
+    /* 同一分支补发「主题作者收到评论」通知：写时因待审跳过了，不补则作者永远收不到 */
+    const notice = calls.find((c) => /INSERT INTO bbs_notice/.test(c.sql));
+    expect(notice?.params?.[0]).toBe(7);
+    expect(notice?.params?.[1]).toBe(5);
   });
 
   it('act=1 opt=-2：see_check 但无目标版块 allowdelete → 拒绝回帖真删（不执行任何删除）', async () => {

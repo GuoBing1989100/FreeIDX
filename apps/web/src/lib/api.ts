@@ -531,10 +531,13 @@ export function fetchMyNotices(type: number, beforeNid?: number): Promise<Notice
   const s = q.toString();
   return apiGet<NoticePage>(`/api/my/notices${s ? `?${s}` : ''}`);
 }
+/** 只取未读数（1 条 COUNT）：铃铛做定时轮询用，避免为了一位数去拉整段 bootstrap */
+export function fetchUnreadNotices(opts?: { signal?: AbortSignal }): Promise<{ unread: number }> {
+  return apiGet<{ unread: number }>('/api/my/notices/unread', opts);
+}
 export function readAllNotices(): Promise<{ unread: number }> {
   return apiSend('POST', '/api/my/notices/read-all');
-}
-export function readNotice(nid: number): Promise<{ nid: number; unread: number }> {
+}export function readNotice(nid: number): Promise<{ nid: number; unread: number }> {
   return apiSend('POST', `/api/my/notices/${nid}/read`);
 }
 export function deleteNotice(nid: number): Promise<{ nid: number; unread: number }> {

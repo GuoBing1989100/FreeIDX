@@ -766,6 +766,7 @@ function NoticesSection({ active }: { active: boolean }) {
   const t = useT();
   const me = useAuth((s) => s.me);
   const refreshAuth = useAuth((s) => s.refresh);
+  const setUnreadNotices = useAuth((s) => s.setUnreadNotices);
   const qc = useQueryClient();
   const [type, setType] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -777,14 +778,19 @@ function NoticesSection({ active }: { active: boolean }) {
     initialPageParam: undefined as number | undefined,
     getNextPageParam: (last) => (last.list.length >= last.size ? last.nextCursor : undefined),
     enabled: active && Boolean(me),
+    /* 消息页停留时也自动续更：别人新回帖/系统通知不必退出重进才看到 */
+    refetchInterval: active ? 60_000 : false,
+    refetchIntervalInBackground: false,
   });
   const items = q.data?.pages.flatMap((pg) => pg.list) ?? [];
   const unread = q.data?.pages[0]?.unread ?? me?.unreadNotices ?? 0;
 
-  /** 写操作后：刷新消息列表 + bootstrap（导航铃铛未读数） */
-  const afterWrite = async () => {
+  /** 写操作后：刷新消息列表 + 就地回写导航铃铛未读数
+   *  （服务端每个消息写接口都回 unread；此前整包重拉 bootstrap 只为更新一位数） */
+  const afterWrite = async (unreadCount?: number) => {
     await qc.invalidateQueries({ queryKey: ['my-notices'] });
-    await refreshAuth();
+    if (typeof unreadCount === 'number') setUnreadNotices(unreadCount);
+    else await refreshAuth();
   };
 
   type NoticeCache = InfiniteData<NoticePage>;
@@ -806,9 +812,9 @@ function NoticesSection({ active }: { active: boolean }) {
     setBusy(true);
     setFlash(null);
     try {
-      await fn();
+      const r = await fn();
       patch?.();
-      await afterWrite();
+      await afterWrite((r as { unread?: number } | undefined)?.unread);
       setFlash({ tone: 'ok', text: okText });
     } catch (e) {
       setFlash({ tone: 'err', text: apiErrorMessage(e, t('operation_failed')) });

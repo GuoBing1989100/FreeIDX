@@ -318,8 +318,55 @@ async function sendReplyNotices(
   }
 }
 
-/** SEO 产物旁路：未绑定 R2 直接跳过（与 scheduleSeo 同口径，但不依赖 Hono Context） */
-function scheduleSeo(deps: WriteDeps, tid: number, mode: 'gen' | 'del'): void {
+/**
+ * 待审回帖过审后补发通知。
+ * 写时只在 `!replyPending` 发通知（防待审内容绕过审核触达），但过审路径此前只补主题计数、不补通知，
+ * 于是开了回帖审核的板块「回了帖、作者和被引用者都收不到消息」——用户侧表现就是「回帖消息未同步」。
+ * 调用方保证只在 ok 由非 1 → 1 时调一次；被引用楼层被删/未过审则只发作者评论通知。
+ */
+export async function notifyReplyApproved(
+  core: { db: D1b; cache: Cache },
+  pid: number,
+  t: ApiT,
+): Promise<void> {
+  const p = await core.db
+    .prepare<{ tid: number; uid: number; message: string; quotepid: number; threadUid: number; subject: string }>(
+      'SELECT p.tid, p.uid, p.message, p.quotepid, th.uid AS threadUid, th.subject FROM bbs_post p JOIN bbs_thread th ON th.tid = p.tid WHERE p.pid = ? AND p.isfirst = 0',
+    )
+    .bind(pid)
+    .first<{ tid: number; uid: number; message: string; quotepid: number; threadUid: number; subject: string }>();
+  if (!p) return;
+  let quoteUid = 0;
+  let quoteMessage = '';
+  const qpid = Number(p.quotepid ?? 0);
+  if (qpid > 0) {
+    const q = await core.db
+      .prepare<{ uid: number; message: string }>('SELECT uid, message FROM bbs_post WHERE pid = ? AND ok = 1')
+      .bind(qpid)
+      .first<{ uid: number; message: string }>();
+    if (q) {
+      quoteUid = Number(q.uid);
+      quoteMessage = redactPaidBlocks(String(q.message));
+    }
+  }
+  await sendReplyNotices(
+    core,
+    {
+      tid: Number(p.tid),
+      pid,
+      fromUid: Number(p.uid),
+      threadUid: Number(p.threadUid),
+      subject: String(p.subject ?? ''),
+      message: String(p.message ?? ''),
+      quoteUid,
+      quoteMessage,
+      ts: now(),
+    },
+    t,
+  );
+}
+
+/** SEO 产物旁路：未绑定 R2 直接跳过（与 scheduleSeo 同口径，但不依赖 Hono Context） */function scheduleSeo(deps: WriteDeps, tid: number, mode: 'gen' | 'del'): void {
   const files = deps.env.FILES as unknown as { put?: unknown } | undefined;
   if (!files || typeof files.put !== 'function') return;
   const seoDeps = { db: deps.db, cache: deps.cache, env: deps.env };

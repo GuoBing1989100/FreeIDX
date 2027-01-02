@@ -165,9 +165,16 @@ async function sendPm(c: Ctx): Promise<Response> {
   return ok(c, t('notice.pmSent'), { data: { nid, uid: toUid } });
 }
 
+/** 只回未读数：给前台铃铛做轻量轮询（1 条 COUNT，不拉列表） */
+async function unreadOnly(c: Ctx): Promise<Response> {
+  const uid = await requireUid(c);
+  return ok(c, 'ok', { data: { unread: await unreadCount(c, uid) } });
+}
+
 export function noticeRoutes(): Hono<ReadEnv> {
   const app = new Hono<ReadEnv>();
   app.get('/api/my/notices', listNotices);
+  app.get('/api/my/notices/unread', unreadOnly);
   app.post('/api/my/notices/read-all', readAll);
   app.post('/api/my/notices/delete-batch', deleteBatch);
   app.post('/api/my/notices/pm', sendPm);

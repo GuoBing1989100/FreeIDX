@@ -31,6 +31,7 @@ import { scheduleSeo } from '../seo/generate';
 import { bumpListEpoch } from '../../core/cache/edge';
 import { dailyResetBoundary } from '../../core/purge';
 import { core, getExecCtx, patchRuntime, readJson, type ReadEnv } from '../shared';
+import { notifyReplyApproved } from '../write/core';
 
 type Ctx = Context<ReadEnv>;
 
@@ -199,6 +200,8 @@ export function checkRoutes(): Hono<ReadEnv> {
         }
         await db.batch(stmts);
         if (opt === 1) await bumpListEpoch(cache);
+        /* 待审回帖首次过审 → 补发「评论/引用」通知（写时因待审被跳过，不补则作者与被引用者永远收不到） */
+        if (opt === 1 && Number(p.ok) !== 1) await notifyReplyApproved({ db, cache }, id, t);
       }
     } else {
       // 用户：check_set_user_check（opt=-2 → user_delete 级联）
