@@ -89,6 +89,10 @@ export function Turnstile({ onToken }: TurnstileProps) {
   tokenCb.current = onToken;
   /* 脚本/挂件就位前先画一块等高占位：否则验证区从 0 高度突然撑开，看起来像“点了没反应” */
   const [ready, setReady] = useState(false);
+  /* 重挂计数：挑战请求偶发失败时官方只在挂件里显示「故障排除」链接，没有重试入口 */
+  const [nonce, setNonce] = useState(0);
+  const [dead, setDead] = useState(false);
+  const fails = useRef(0);
 
   useEffect(() => {
     if (!sitekey) {
@@ -98,21 +102,35 @@ export function Turnstile({ onToken }: TurnstileProps) {
     }
     let widgetId = '';
     let cancelled = false;
+    let timer = 0;
     void loadScript().then((ok) => {
       if (cancelled || !ok || !ref.current || !window.turnstile) return;
       widgetId = window.turnstile.render(ref.current, {
         sitekey,
         callback: (t) => tokenCb.current(t),
         'expired-callback': () => tokenCb.current(''),
-        'error-callback': () => tokenCb.current(''),
+        'error-callback': () => {
+          tokenCb.current('');
+          /* 只清 token 不重挂就是死路：挂件永久停在「验证失败」，提交被「请完成验证」拦住，
+             用户只能刷新整页。前两次自动退避重挂，仍失败则给一个手动重试入口。 */
+          fails.current += 1;
+          if (fails.current <= 2) {
+            timer = window.setTimeout(() => {
+              if (!cancelled) setNonce((n) => n + 1);
+            }, 700 * fails.current);
+          } else {
+            setDead(true);
+          }
+        },
       });
       setReady(true);
     });
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
       if (widgetId && window.turnstile?.remove) window.turnstile.remove(widgetId);
     };
-  }, [sitekey]);
+  }, [sitekey, nonce]);
 
   if (!sitekey) return null;
   return (
@@ -122,6 +140,19 @@ export function Turnstile({ onToken }: TurnstileProps) {
         <div className="absolute inset-0 flex items-center justify-center rounded-[4px] border border-dashed border-zh-line text-xs text-muted-foreground">
           {t('loading')}
         </div>
+      )}
+      {dead && (
+        <button
+          type="button"
+          className="mt-1 text-xs text-brand hover:underline"
+          onClick={() => {
+            fails.current = 0;
+            setDead(false);
+            setNonce((n) => n + 1);
+          }}
+        >
+          {t('retry_btn')}
+        </button>
       )}
     </div>
   );
